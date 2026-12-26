@@ -70,3 +70,4 @@ header h2{color:#4d8dff}
 #consent .glass{width:100%;max-width:380px;max-height:85vh;overflow:auto}
 #consent p{white-space:pre-line;line-height:1.5}
 #consent button{width:100%}
+.banner{background-image:url("banner.jpg");height:130px}
