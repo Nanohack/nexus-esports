@@ -625,7 +625,9 @@ async function openProfile(tab = "All") {
     const text = make("div", "", card);
     make("b", e.tournaments.name, text);
     make("p", new Date(e.tournaments.match_date).toLocaleDateString() + " • " + (e.team_name || e.players[0].name), text);
-    make("p", e.position ? "🏅 Position: " + e.position : "Status: " + e.status, text);
+    const labels = { pending: "⏳ Pending", approved: "✅ Approved", rejected: "❌ Rejected" };
+    make("span", labels[e.status], text, "status " + e.status);
+    if (e.position) make("p", "🏅 Position: " + e.position, text);
     if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0} | Prize: Rs. ${e.prize_won ?? 0}`, text);
   });
 }
