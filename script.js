@@ -116,16 +116,7 @@ async function resetPassword() {
   alert(error ? error.message : "Check your email for reset link.");
 }
 
-// Reset link se wapas aane par naya password set karna
-db.auth.onAuthStateChange(event => {
-  if (event !== "PASSWORD_RECOVERY") return;
-  setTimeout(async () => {
-    const password = prompt("Enter new password (min 6 characters)");
-    if (!password) return;
-    const { error } = await db.auth.updateUser({ password });
-    alert(error ? error.message : "Password updated.");
-  }, 0);
-});
+// Password recovery is handled by the refined auth form below.
 
 async function logout() {
   await db.auth.signOut();
