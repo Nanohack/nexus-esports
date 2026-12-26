@@ -609,6 +609,7 @@ async function openProfile(tab = "All") {
     saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim() });
 
   const entries = await myEntries();
+  const { rooms } = await myMatchRooms();
   const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
   const played = entries.filter(e => e.status === "approved" && ended(e));
   const wins = played.filter(e => e.position === 1).length;
@@ -648,6 +649,8 @@ async function openProfile(tab = "All") {
     make("p", (e.tournaments ? new Date(e.tournaments.match_date).toLocaleDateString() : "Date unavailable") + " • " + (e.team_name || e.players?.[0]?.name || "Player"), text);
     const labels = { pending: "⏳ Pending", approved: "✅ Approved", rejected: "❌ Rejected" };
     make("span", labels[e.status], text, "status " + e.status);
+    const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
+    if (room) roomDetails(text, room);
     if (e.position) make("p", "🏅 Position: " + e.position, text);
     if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0} | Prize: Rs. ${e.prize_won ?? 0}`, text);
   });
@@ -655,10 +658,7 @@ async function openProfile(tab = "All") {
 
 const headerBar = document.querySelector("header");
 const logoutButton = headerBar.lastElementChild;
-make("button", "🔔", headerBar).onclick = async () => {
-  const list = (await myEntries()).slice(0, 5).map(e => e.tournaments.name + ": " + e.status);
-  alert(list.join("\n") || "No notifications.");
-};
+make("button", "🔔", headerBar);
 make("button", "👤", headerBar).onclick = () => openProfile();
 headerBar.appendChild(logoutButton);
 
@@ -727,59 +727,108 @@ document.querySelector(".login-box .google").textContent = "Sign in with Google"
 // Support page khali: WhatsApp aur TikTok buttons hata diye
 document.querySelectorAll("#support button, #help button").forEach(el => el.remove());
 
-// Notifications: Approved / Rejected, group link sirf approved ko
+// Notifications use current registration state and private room publications.
+// Room credentials are fetched only from the RLS-protected table, never stored locally.
 const bell = [...document.querySelectorAll("header button")].find(b => b.textContent === "🔔");
 bell.setAttribute("aria-label", "Notifications");
 [...document.querySelectorAll("header button")].find(b => b.textContent === "👤").setAttribute("aria-label", "My profile");
 
-async function checkNotifications(open) {
-  if (!currentUser) return;
-  const entries = (await myEntries()).filter(e => e.status !== "pending");
-  const key = "seen-" + currentUser.id;
-  let seen = [];
-  try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch {}
-  const unseen = entries.filter(e => !seen.includes(e.id + e.status));
-  bell.textContent = unseen.length ? "🔔" + unseen.length : "🔔";
-  if (!open && !unseen.length) return;
-  if (document.getElementById("consent")) return;
+async function myMatchRooms() {
+  const { data, error } = await db.from("cms_match_rooms").select("*");
+  return { rooms: data || [], error };
+}
 
-  const { data: links } = await db.from("group_links").select("*");
-  if (document.getElementById("consent")) return;
-  const overlay = make("div", "", document.body);
-  overlay.id = "consent";
-  const box = make("div", "", overlay, "glass");
-  make("h2", "Notifications", box);
-  if (!entries.length) make("p", "No notifications yet.", box);
-  entries.forEach(e => {
-    const approved = e.status === "approved";
-    make("p", (approved ? "✅ Approved: " : "❌ Rejected: ") + e.tournaments.name, box);
-    const group = approved && (links || []).find(l => l.tournament_id === e.tournament_id);
-    if (group && group.link.startsWith("https://chat.whatsapp.com/")) {
-      make("button", "Join WhatsApp Group", box).onclick = () => location.href = group.link;
-    }
-  });
-  make("button", "Close", box).onclick = () => {
-    try { localStorage.setItem(key, JSON.stringify(entries.map(e => e.id + e.status))); } catch {}
-    bell.textContent = "🔔";
-    overlay.remove();
-  };
+function roomDetails(parent, room) {
+  const detail = make("div", "", parent, "match-room");
+  make("b", "Room details", detail);
+  make("p", "Room ID: " + room.room_id, detail);
+  make("p", "Password: " + room.room_password, detail);
+}
+
+let notificationBusy = false;
+async function checkNotifications(open) {
+  if (!currentUser || notificationBusy) return;
+  notificationBusy = true;
+  const userId = currentUser.id;
+  try {
+    const { data, error } = await db.from("registrations")
+      .select("id, status, tournament_id, created_at, tournaments(name)")
+      .eq("user_id", userId).order("created_at", { ascending: false });
+    const { rooms, error: roomError } = await myMatchRooms();
+    if (userId !== currentUser?.id) return;
+    if (error) { if (open) alert("Could not load notifications. Try again."); return; }
+    const entries = (data || []).filter(e => e.status === "approved" || e.status === "rejected");
+    const key = "seen-" + userId;
+    let seen = [];
+    try { const value = JSON.parse(localStorage.getItem(key)); if (Array.isArray(value)) seen = value; } catch {}
+    const notices = entries.flatMap(e => {
+      const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
+      const status = { key: e.id + e.status, entry: e };
+      return room ? [{ key: e.id + ":room:" + room.published_at, entry: e, room }, status] : [status];
+    });
+    const unread = notices.filter(n => !seen.includes(n.key));
+    bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
+    bell.classList.toggle("has-unread", unread.length > 0);
+    bell.setAttribute("aria-label", "Notifications" + (unread.length ? ": " + unread.length + " unread" : ""));
+    if (!open && !unread.length) return;
+    if (document.getElementById("consent")) return;
+    const { data: links } = await db.from("group_links").select("*");
+    if (userId !== currentUser?.id || document.getElementById("consent")) return;
+    const overlay = make("div", "", document.body);
+    overlay.id = "consent";
+    const box = make("div", "", overlay, "glass");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Notifications");
+    make("h2", "Notifications", box);
+    if (roomError) make("small", "Room details unavailable. Please try again later.", box);
+    if (!notices.length) make("p", "No notifications yet.", box);
+    notices.forEach(n => {
+      const e = n.entry;
+      const approved = e.status === "approved";
+      const card = make("div", "", box, "notification-card");
+      if (!seen.includes(n.key)) make("small", "New", card, "notification-new");
+      make("b", (n.room ? "🔑 Room details shared" : approved ? "✅ Registration approved" : "❌ Registration rejected"), card);
+      make("p", e.tournaments?.name || "Tournament", card);
+      if (n.room) {
+        make("small", new Date(n.room.published_at).toLocaleString(), card);
+        roomDetails(card, n.room);
+      } else {
+        make("p", approved ? "Your entry is confirmed." : "Your entry was not approved. Contact support if needed.", card);
+        const group = approved && (links || []).find(l => l.tournament_id === e.tournament_id);
+        if (group?.link?.startsWith("https://chat.whatsapp.com/")) {
+          make("button", "Join WhatsApp Group", card).onclick = () => location.href = group.link;
+        }
+      }
+    });
+    make("button", "Close", box).onclick = () => {
+      try { localStorage.setItem(key, JSON.stringify([...new Set([...seen, ...notices.map(n => n.key)])])); } catch {}
+      bell.textContent = "🔔";
+      bell.classList.remove("has-unread");
+      bell.setAttribute("aria-label", "Notifications");
+      overlay.remove();
+    };
+  } catch {
+    if (open) alert("Could not load notifications. Try again.");
+  } finally { notificationBusy = false; }
 }
 
 bell.onclick = () => checkNotifications(true);
 db.auth.onAuthStateChange((event, session) => {
-  if (session) setTimeout(() => checkNotifications(false), 1500);
+  if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(() => checkNotifications(false), 1500);
 });
-setInterval(() => checkNotifications(false), 60000);
+setInterval(() => checkNotifications(false), 15000);
+window.addEventListener("focus", () => checkNotifications(false));
 
 // Phone notifications (Web Push)
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
 
 async function enablePush() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+  if (!currentUser) return alert("Sign in first.");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     return alert("Is browser mein notifications nahi. iPhone par pehle Add to Home Screen karein.");
   }
-  if (await Notification.requestPermission() !== "granted") return alert("Notifications blocked.");
-  if (!settings.vapid_public) return alert("Notifications abhi setup nahi hui.");
+  if (!settings.vapid_public) return alert("Phone notifications are not set up yet. Website notifications still work.");
+  if (await Notification.requestPermission() !== "granted") return alert("Notifications blocked. Website notifications still work.");
   await navigator.serviceWorker.register("/sw.js");
   const worker = await navigator.serviceWorker.ready;
   const raw = atob(settings.vapid_public.replace(/-/g, "+").replace(/_/g, "/"));
