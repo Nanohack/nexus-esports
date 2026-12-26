@@ -32,3 +32,11 @@ References: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/ro
 
 ## Local checks
 Run `node --check script.js` and `node --check api/notify.js`. The optional mocked browser smoke test (`tests/cms-smoke.cjs`) requires Playwright and a Chromium executable; install Playwright locally and set CHROMIUM_PATH to your browser binary, then run `node tests/cms-smoke.cjs`. This test does not connect to Supabase and cannot replace live permission validation.
+
+## Player website visual refresh
+
+This update changes only the player-facing presentation and navigation (`index.html`, `style.css`, `script.js`). The admin CMS, Google sign-in, existing database policies, Vercel settings and records remain unchanged. No SQL migration is required for this visual refresh. The homepage shows counts from the loaded tournaments and the signed-in user's registrations, not invented platform totals. The leaderboard shows published winner rows, not a global kills/points ranking (those detailed values remain in a player's tournament history).
+
+**Preview and production:** Open the redesign pull request and use the Vercel preview deployment under its checks if the Git repository is connected. Use a staging Supabase project for any test writes; the branch uses the existing project's public configuration. If testing Google login on a preview origin, add only the exact trusted URL to Supabase's redirect allowlist. Check mobile and desktop navigation, sign-in/out, tournament registration, upload verification, profile edit/history, winners, CMS text/image settings and admin page. Merge only after reviewing the preview. Vercel should then deploy the production branch as configured; no new environment variables are needed.
+
+Run `node --check script.js` and `node tests/player-ui.test.cjs` for the local UI logic checks. Browser and real Supabase tests should also be run before release.
