@@ -47,6 +47,11 @@ async function load() {
     el("h3", r.tournaments.name + " - " + r.status.toUpperCase(), card);
     r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
     el("p", "Payment: " + r.payment_method, card);
+    if (r.whatsapp) {
+      el("a", "WhatsApp: " + r.whatsapp, card).href =
+        "https://wa.me/" + r.whatsapp.replace(/\D/g, "").replace(/^0/, "92");
+      el("br", "", card);
+    }
 
     if (r.status !== "pending") return;
 

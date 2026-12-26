@@ -233,7 +233,8 @@ function startRegistration(id) {
       </div>`;
   }
 
-  document.getElementById("players").innerHTML = html;
+  document.getElementById("players").innerHTML =
+    `<input id="whatsappNumber" type="tel" placeholder="WhatsApp Number (03XXXXXXXXX)">` + html;
   showPage("playerForm");
 }
 
@@ -246,6 +247,9 @@ function getPlayers() {
 }
 
 function nextPayment() {
+  if (!/^03\d{9}$/.test(document.getElementById("whatsappNumber").value.trim())) {
+    return alert("Enter a valid WhatsApp number, e.g. 03001234567");
+  }
   const players = getPlayers();
   const required = players.length === 1 ? players : players.slice(0, -1);
 
@@ -293,7 +297,8 @@ async function submitRegistration() {
     tournament_id: selectedTournament.id,
     players: getPlayers().filter(p => p.name && p.uid),
     payment_method: document.getElementById("paymentMethod").value,
-    payment_path: path
+    payment_path: path,
+    whatsapp: document.getElementById("whatsappNumber").value.trim()
   });
 
   if (error) {
