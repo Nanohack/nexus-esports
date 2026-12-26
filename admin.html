@@ -125,8 +125,16 @@ async function loadTours() {
   const { data, error } = await db.from("tournaments").select("*").order("match_date");
   if (error) return alert(error.message);
   $("tours").innerHTML = "";
+  const create = el("button", "➕ Create Tournament", $("tours"));
   [...data, {}].forEach(t => {
     const card = box("tours", t.id ? t.name : "New Tournament");
+    if (!t.id) {
+      card.hidden = true;
+      create.onclick = () => {
+        card.hidden = false;
+        card.scrollIntoView({ behavior: "smooth" });
+      };
+    }
     const name = field(card, "Name", t.name);
     el("label", "Mode", card);
     const mode = el("select", "", card);
@@ -156,8 +164,22 @@ async function loadTours() {
       run(t.id ? table.update(row).eq("id", t.id) : table.insert(row), loadTours);
     };
     if (t.id) el("button", "Delete", card).onclick = () =>
-      confirm("Delete tournament?") && run(db.from("tournaments").delete().eq("id", t.id), loadTours);
+      deleteTour(t.id);
   });
+}
+
+async function deleteTour(id) {
+  if (!confirm("Delete this tournament with ALL its registrations and payment screenshots?")) return;
+  const { data: gone, error } = await db.from("registrations")
+    .delete().eq("tournament_id", id).select();
+  if (error) return alert(error.message);
+  if (gone.length) await db.storage.from("payment-proofs").remove(gone.map(r => r.payment_path));
+  await db.from("winners").update({ tournament_id: null }).eq("tournament_id", id);
+  const result = await db.from("tournaments").delete().eq("id", id);
+  if (result.error) return alert(result.error.message + " (Run delete.sql first.)");
+  alert("Deleted.");
+  loadTours();
+  load();
 }
 
 async function loadWins() {
