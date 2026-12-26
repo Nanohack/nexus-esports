@@ -706,3 +706,45 @@ document.querySelector(".login-box .google").textContent = "Sign in with Google"
 
 // Support page khali: WhatsApp aur TikTok buttons hata diye
 document.querySelectorAll("#support button, #help button").forEach(el => el.remove());
+
+// Notifications: Approved / Rejected, group link sirf approved ko
+const bell = [...document.querySelectorAll("header button")].find(b => b.textContent === "🔔");
+
+async function checkNotifications(open) {
+  if (!currentUser) return;
+  const entries = (await myEntries()).filter(e => e.status !== "pending");
+  const key = "seen-" + currentUser.id;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch {}
+  const unseen = entries.filter(e => !seen.includes(e.id + e.status));
+  bell.textContent = unseen.length ? "🔔" + unseen.length : "🔔";
+  if (!open && !unseen.length) return;
+  if (document.getElementById("consent")) return;
+
+  const { data: links } = await db.from("group_links").select("*");
+  if (document.getElementById("consent")) return;
+  const overlay = make("div", "", document.body);
+  overlay.id = "consent";
+  const box = make("div", "", overlay, "glass");
+  make("h2", "Notifications", box);
+  if (!entries.length) make("p", "No notifications yet.", box);
+  entries.forEach(e => {
+    const approved = e.status === "approved";
+    make("p", (approved ? "✅ Approved: " : "❌ Rejected: ") + e.tournaments.name, box);
+    const group = approved && (links || []).find(l => l.tournament_id === e.tournament_id);
+    if (group && group.link.startsWith("https://chat.whatsapp.com/")) {
+      make("button", "Join WhatsApp Group", box).onclick = () => location.href = group.link;
+    }
+  });
+  make("button", "Close", box).onclick = () => {
+    try { localStorage.setItem(key, JSON.stringify(entries.map(e => e.id + e.status))); } catch {}
+    bell.textContent = "🔔";
+    overlay.remove();
+  };
+}
+
+bell.onclick = () => checkNotifications(true);
+db.auth.onAuthStateChange((event, session) => {
+  if (session) setTimeout(() => checkNotifications(false), 1500);
+});
+setInterval(() => checkNotifications(false), 60000);

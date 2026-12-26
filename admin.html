@@ -133,6 +133,7 @@ async function loadTours() {
   const { data, error } = await db.from("tournaments").select("*").eq("deleted", false).order("match_date");
   if (error) return alert(error.message);
   $("tours").innerHTML = "";
+  const { data: links } = await db.from("group_links").select("*");
   const create = el("button", "➕ Create Tournament", $("tours"));
   [...data, {}].forEach(t => {
     const card = box("tours", t.id ? t.name : "New Tournament");
@@ -176,8 +177,16 @@ async function loadTours() {
       const table = db.from("tournaments");
       run(t.id ? table.update(row).eq("id", t.id) : table.insert(row), loadTours);
     };
-    if (t.id) el("button", "Delete", card).onclick = () =>
-      deleteTour(t.id);
+    if (t.id) {
+      const link = field(card, "WhatsApp group link (approved players only)",
+        (links || []).find(l => l.tournament_id === t.id)?.link);
+      el("button", "Save Group Link", card).onclick = () => {
+        const value = link.value.trim();
+        if (!value.startsWith("https://chat.whatsapp.com/")) return alert("Paste a WhatsApp group invite link.");
+        run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
+      };
+      el("button", "Delete", card).onclick = () => deleteTour(t.id);
+    }
   });
 }
 
