@@ -703,3 +703,6 @@ document.querySelectorAll(
 ).forEach(el => el.remove());
 document.querySelector(".login-box h2").textContent = "Welcome";
 document.querySelector(".login-box .google").textContent = "Sign in with Google";
+
+// Support page khali: WhatsApp aur TikTok buttons hata diye
+document.querySelectorAll("#support button, #help button").forEach(el => el.remove());
