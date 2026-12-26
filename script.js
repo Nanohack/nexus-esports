@@ -140,7 +140,7 @@ async function loadTournaments() {
   const upcoming = data.filter(t => t.status === "upcoming");
 
   showMode();
-  fillList("homeTournaments", upcoming.slice(0, 3), true);
+  showHome(upcoming);
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
@@ -654,4 +654,17 @@ function checkPrivacy() {
     overlay.remove();
   };
   make("button", "Decline & Logout", box).onclick = logout;
+}
+
+// Home page par har mode ka alag section
+function showHome(upcoming) {
+  const home = document.getElementById("homeTournaments");
+  home.innerHTML = "";
+  ["Solo", "Duo", "Squad", "Clash Squad"].forEach(mode => {
+    const items = upcoming.filter(t => t.mode === mode);
+    if (!items.length) return;
+    make("h3", mode + " Tournaments", home, "mode-title");
+    items.forEach(t => home.appendChild(tournamentCard(t, true)));
+  });
+  if (!upcoming.length) make("p", "No upcoming tournaments.", home);
 }

@@ -71,3 +71,4 @@ header h2{color:#4d8dff}
 #consent p{white-space:pre-line;line-height:1.5}
 #consent button{width:100%}
 .banner{background-image:url("banner.jpg");height:130px}
+.mode-title{grid-column:1/-1;margin:8px 0 0;color:#2ac8ff}
