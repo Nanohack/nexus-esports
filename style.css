@@ -48,3 +48,21 @@ main{padding-bottom:90px}
 .row{display:flex;gap:12px;margin:10px 0}.row img{width:80px;height:80px;border-radius:10px;object-fit:cover}.row p{margin:4px 0;font-size:13px}
 .bottom{position:fixed;bottom:0;left:0;right:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1226;border-top:1px solid #1f3b66}
 .bottom button{background:none;font-size:11px;margin:0;padding:14px 2px}
+header button{width:38px;height:38px;padding:0;background:#14203d;border:1px solid #2a3d63}
+header .logo{width:36px;height:36px}
+header h2{color:#4d8dff}
+.who{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+.who>div:last-child{min-width:0;overflow-wrap:anywhere}
+.who h2{margin:0;font-size:21px}.who p{margin:2px 0 8px;color:#a9bbd8;font-size:14px}.who small{color:#a9bbd8}
+.who .team{display:flex;align-items:center;gap:6px;color:#fff}
+.team img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+.avatar{position:relative;flex:none;width:100px;height:100px;border-radius:50%;padding:3px;background:linear-gradient(135deg,#00d2ff,#7c3aed)}
+.avatar img,.avatar span{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:#0f172a;font-size:36px}
+.avatar .cam{position:absolute;right:-4px;bottom:-4px;width:34px;height:34px;padding:0;border-radius:50%}
+#pButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#pButtons button{margin:0;background:#1a2544;border:1px solid #34497a}
+#profile h2{font-size:18px}
+#pTabs{display:flex;border-bottom:1px solid #1e293b}
+#pTabs button{flex:1;margin:0;padding:10px 2px;background:none;border-radius:0;color:#8fa3c4;border-bottom:3px solid transparent}
+#pTabs button.on{color:#fff;border-bottom-color:#00b4ff}
+.bottom button{white-space:pre-line;line-height:1.7;background:none}

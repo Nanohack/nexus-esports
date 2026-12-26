@@ -538,10 +538,19 @@ async function openProfile(tab = "All") {
   const handle = currentUser.email.split("@")[0];
   const info = document.getElementById("pInfo");
   info.innerHTML = "";
-  [meta.photo, meta.team_logo].filter(Boolean).forEach(url => make("img", "", info, "pic").src = url);
-  make("h2", meta.display_name || meta.full_name || handle, info);
-  make("p", "@" + handle, info);
-  make("p", "Team: " + (meta.team_name || "Not added"), info);
+  info.className = "who";
+  const name = meta.display_name || meta.full_name || handle;
+  const avatar = make("div", "", info, "avatar");
+  if (meta.photo) make("img", "", avatar).src = meta.photo;
+  else make("span", name.charAt(0).toUpperCase(), avatar);
+  make("button", "📷", avatar, "cam").onclick = () => uploadPicture("photo");
+  const details = make("div", "", info);
+  make("h2", name, details);
+  make("p", "@" + handle, details);
+  make("small", "Team Name:", details);
+  const team = make("p", "", details, "team");
+  if (meta.team_logo) make("img", "", team).src = meta.team_logo;
+  make("b", meta.team_name || "Not added", team);
 
   const buttons = document.getElementById("pButtons");
   buttons.innerHTML = "";
@@ -551,7 +560,6 @@ async function openProfile(tab = "All") {
     const team_name = prompt("Team name", meta.team_name || "");
     if (team_name !== null) saveProfile({ display_name, team_name });
   };
-  make("button", "📷 Photo", buttons).onclick = () => uploadPicture("photo");
   make("button", "⬆️ Upload Logo", buttons).onclick = () => uploadPicture("team_logo");
 
   const entries = await myEntries();
@@ -579,7 +587,7 @@ async function openProfile(tab = "All") {
   const tabs = document.getElementById("pTabs");
   tabs.innerHTML = "";
   Object.keys(filters).forEach(name => {
-    make("button", (name === tab ? "✓ " : "") + name, tabs).onclick = () => openProfile(name);
+    make("button", name, tabs, name === tab ? "on" : "").onclick = () => openProfile(name);
   });
 
   const history = document.getElementById("pHistory");
@@ -607,6 +615,9 @@ make("button", "👤", headerBar).onclick = () => openProfile();
 headerBar.appendChild(logoutButton);
 
 const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
-[["▦ Dashboard", () => showPage("home")], ["🏆 Tournaments", () => showPage("registration")],
- ["👥 My Team", () => openProfile()], ["📊 Winners", () => showPage("winners")]]
+[["▦\nDashboard", () => showPage("home")], ["🏆\nTournaments", () => showPage("registration")],
+ ["👥\nMy Team", () => openProfile()], ["📊\nLeaderboard", () => showPage("winners")]]
   .forEach(([text, action]) => make("button", text, nav).onclick = action);
+
+logoutButton.textContent = "⎋";
+logoutButton.title = "Logout";
