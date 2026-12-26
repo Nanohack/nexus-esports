@@ -4,21 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="style.css">
-<style>body{padding:16px}.card{margin:12px 0;padding:16px}img{max-width:100%;display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:5px 0}.hidden{display:none!important}</style>
+<link rel="stylesheet" href="admin.css">
+
 </head>
 <body>
-<h1>⚡ NEXUS <span>ADMIN</span></h1>
-<p id="msg">Loading...</p>
-<div id="panel" hidden>
-  <button data-tab="pay">Payments</button>
-  <button data-tab="tour">Tournaments</button>
-  <button data-tab="win">Winners</button>
-  <button data-tab="set">Settings</button>
-  <section id="pay" class="tab"><div id="list"></div></section>
-  <section id="tour" class="tab hidden"><div id="tours"></div></section>
-  <section id="win" class="tab hidden"><div id="wins"></div></section>
-  <section id="set" class="tab hidden"><div id="sets"></div></section>
+<div id="gate" class="gate"><h1>Nexus <span>CMS</span></h1><p id="msg" role="status">Checking your session…</p><a href="/">Return to website</a></div>
+<div id="panel" class="layout" hidden>
+  <aside class="nav">
+    <a class="brand" href="/admin.html"><img src="logo.svg" alt=""> NEXUS <small>CMS</small></a>
+    <nav aria-label="Admin navigation">
+      <button data-tab="dash" class="active">◫ Dashboard</button>
+      <button data-tab="tour">◈ Tournaments</button>
+      <button data-tab="players">◎ Players</button>
+      <button data-tab="pay">▤ Payments</button>
+      <button data-tab="win">♜ Winners &amp; results</button>
+      <button data-tab="media">▧ Media library</button>
+      <button data-tab="set">✎ Website &amp; settings</button>
+    </nav>
+    <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
+  </aside>
+  <main>
+    <header class="top"><div><small>Administration</small><h1 id="pageTitle">Dashboard</h1></div><span id="adminName"></span></header>
+    <p id="feedback" role="status"></p>
+    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div></section>
+    <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search this page by player, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
+    <section id="tour" class="tab hidden"><div id="tours"></div></section>
+    <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
+    <section id="win" class="tab hidden"><div id="wins"></div></section>
+    <section id="media" class="tab hidden"><div class="card"><h2>Upload website image</h2><p>Public JPG, PNG or WebP, up to 5 MB. Do not upload private payment screenshots here.</p><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="mediaUpload">Upload image</button></div><div id="mediaList" class="media-grid"></div><div class="actions"><button id="mediaPrev">Previous</button><button id="mediaNext">Next</button></div></section>
+    <section id="set" class="tab hidden"><div id="sets"></div></section>
+  </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -49,26 +64,91 @@ async function notifyPlayer(id) {
   }
 }
 
-async function makeKeys() {
-  if (!confirm("Create new keys? Old subscriptions will stop working.")) return;
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
-  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
-  const publicKey = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const privateKey = (await crypto.subtle.exportKey("jwk", pair.privateKey)).d;
-  const { error } = await db.from("settings").upsert({ key: "vapid_public", value: publicKey });
-  if (error) return alert(error.message);
-  prompt("Copy this PRIVATE key into Vercel as VAPID_PRIVATE_KEY. Do not share it.", privateKey);
-}
-
 const opened = new Set();
+let paymentPage = 0, playerPage = 0, mediaPage = 0;
+const PAGE = 50;
+function feedback(message) { $("feedback").textContent = message; }
+function validImage(file) { return file && ["image/jpeg","image/png","image/webp"].includes(file.type) && file.size <= 5*1024*1024; }
+function checkImage(file) { if (!validImage(file)) { alert("Choose a JPG, PNG or WebP up to 5 MB."); return false; } return true; }
+async function loadDashboard() {
+  $("metrics").textContent = "Loading…";
+  const {data,error} = await db.rpc("cms_dashboard");
+  $("metrics").textContent = "";
+  if(error) return feedback(error.message);
+  const labels = [["Players",data.players],["Non-deleted tournaments",data.tournaments],["Pending payments",data.pending],["Approved registrations",data.approved],["Estimated approved entry fees (PKR)",data.approved_fees]];
+  for (const [label,value] of labels) {
+    const item = el("div","",$("metrics")); item.className="metric";
+    el("span",label,item); el("strong",Number(value || 0).toLocaleString("en-PK"),item);
+  }
+}
+async function loadPlayers() {
+  const root=$("playerList"); root.textContent="Loading…";
+  const {data,error}=await db.rpc("cms_players",{p_search:$("playerSearch").value.trim(),p_offset:playerPage*PAGE});
+  root.textContent="";
+  if(error) return feedback(error.message);
+  $("playerPrev").disabled=playerPage===0; $("playerNext").disabled=data.length<PAGE;
+  if(!data.length) el("p","No matching players.",root);
+  for(const u of data) {
+    const card=el("article","",root); card.className="card player-row";
+    const info=el("div","",card); el("h3",u.name||"Player",info); el("p",u.email||"No email",info);
+    el("small",u.user_id+" · "+u.registrations+" registrations · "+(u.blocked?"Registration blocked":"Active"),info);
+    const button=el("button",u.blocked?"Unblock registrations":"Block registrations",card);
+    button.onclick=async()=>{ if(!confirm("Change this player's registration access?"))return; button.disabled=true;
+      const {error}=await db.rpc("cms_set_player_block",{p_user:u.user_id,p_block:!u.blocked});
+      if(error){button.disabled=false;return feedback(error.message)} await loadPlayers();
+    };
+  }
+}
+async function loadMedia() {
+  const list=$("mediaList"); list.textContent="Loading…";
+  const bucket=db.storage.from("winner-images");
+  const {data,error}=await bucket.list("",{limit:PAGE,offset:mediaPage*PAGE,sortBy:{column:"created_at",order:"desc"}});
+  list.textContent="";
+  if(error)return feedback(error.message);
+  $("mediaPrev").disabled=mediaPage===0; $("mediaNext").disabled=data.length<PAGE;
+  for(const item of data.filter(x=>x.id)) {
+    const card=el("article","",list); card.className="card media-card";
+    const url=bucket.getPublicUrl(item.name).data.publicUrl;
+    const image=el("img","",card); image.src=url; image.alt=item.name; image.loading="lazy";
+    el("p",item.name,card);
+    const input=el("input","",card); input.readOnly=true; input.value=url; input.setAttribute("aria-label","Image URL");
+    el("button","Copy URL",card).onclick=async()=>{try {await navigator.clipboard.writeText(url);feedback("Image link copied.")}catch{input.select();feedback("Select and copy the image URL.")}};
+  }
+  if(!data.length)el("p","No images on this page.",list);
+}
+$("mediaUpload").onclick=async()=>{
+  const file=$("mediaFile").files[0]; if(!checkImage(file))return;
+  const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type];
+  $("mediaUpload").disabled=true;
+  try {const {error}=await db.storage.from("winner-images").upload(crypto.randomUUID()+"."+ext,file);
+    if(error)throw error; $("mediaFile").value=""; mediaPage=0; feedback("Image uploaded."); await loadMedia();
+  }catch(e){feedback(e.message)}finally{$("mediaUpload").disabled=false}
+};
+$("playerFind").onclick=()=>{playerPage=0;loadPlayers()};
+$("playerSearch").onkeydown=e=>{if(e.key==="Enter")$("playerFind").click()};
+$("playerPrev").onclick=()=>{if(playerPage){playerPage--;loadPlayers()}};
+$("playerNext").onclick=()=>{playerPage++;loadPlayers()};
+$("mediaPrev").onclick=()=>{if(mediaPage){mediaPage--;loadMedia()}};
+$("mediaNext").onclick=()=>{mediaPage++;loadMedia()};
+$("payPrev").onclick=()=>{if(paymentPage){paymentPage--;load()}};
+$("payNext").onclick=()=>{paymentPage++;load()};
+$("payReload").onclick=()=>{paymentPage=0;load()};
+$("payStatus").onchange=$("payReload").onclick;
+$("paySearch").oninput=()=>renderPayments(paymentRows);
+let paymentRows=[];
 
 async function load() {
-  const { data, error } = await db.from("registrations")
-    .select("*, tournaments(name)")
-    .eq("admin_hidden", false)
-    .order("created_at", { ascending: false });
-  if (error) return alert(error.message);
-
+  let query=db.from("registrations").select("*, tournaments(name)").eq("admin_hidden",false).order("created_at",{ascending:false}).order("id").range(paymentPage*PAGE,paymentPage*PAGE+PAGE-1);
+  if($("payStatus").value)query=query.eq("status",$("payStatus").value);
+  const {data,error}=await query;
+  if(error)return feedback(error.message);
+  paymentRows=data;
+  $("payPrev").disabled=paymentPage===0; $("payNext").disabled=data.length<PAGE;
+  renderPayments(data);
+}
+function renderPayments(rows) {
+  const term=$("paySearch").value.trim().toLowerCase();
+  const data=rows.filter(r=>!term||[r.tournaments?.name,r.whatsapp,r.team_name,...(r.players||[]).map(p=>p.name+" "+p.uid)].join(" ").toLowerCase().includes(term));
   $("list").innerHTML = data.length ? "" : "No registrations yet.";
   const groups = {};
   data.forEach(r => (groups[r.tournament_id] ||= []).push(r));
@@ -182,14 +262,16 @@ async function loadTours() {
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
     const date = field(card, "Date", local, "datetime-local");
     const tiktok = field(card, "TikTok ID (live)", t.tiktok_id);
-    const picture = field(card, "Card image", "", "file");
+    const imageUrl = field(card, "Card image URL (optional)", t.image_url);
+    const picture = field(card, "Upload card image", "", "file");
     picture.accept = "image/*";
     el("button", "Save", card).onclick = async () => {
       if (!name.value || !date.value) return alert("Enter name and date.");
       const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
-        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim() };
+        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim(), image_url: imageUrl.value.trim() || null };
       const image = picture.files[0];
       if (image) {
+        if (!checkImage(image)) return;
         const path = crypto.randomUUID();
         const images = db.storage.from("winner-images");
         const { error } = await images.upload(path, image);
@@ -238,13 +320,15 @@ async function loadWins() {
     const team = field(card, "Team name", w.team_name);
     const pos = field(card, "Position", w.position ?? 1, "number");
     if (w.image_url) el("img", "", card).src = w.image_url;
-    const file = field(card, "Image", "", "file");
+    const imageUrl = field(card, "Image URL (optional)", w.image_url);
+      const file = field(card, "Upload image", "", "file");
     file.accept = "image/*";
     el("button", "Save", card).onclick = async () => {
       if (!team.value.trim()) return alert("Enter team name.");
-      const row = { team_name: team.value.trim(), position: Number(pos.value), is_previous: w.is_previous };
+      const row = { team_name: team.value.trim(), position: Number(pos.value), is_previous: w.is_previous, image_url: imageUrl.value.trim() || null };
       const image = file.files[0];
       if (image) {
+        if (!checkImage(image)) return;
         const path = crypto.randomUUID();
         const images = db.storage.from("winner-images");
         const { error } = await images.upload(path, image);
@@ -267,8 +351,8 @@ async function loadSets() {
   const groups = {
     "Payment": { pay_name: "Account name", easypaisa: "EasyPaisa number", jazzcash: "JazzCash number", bank_name: "Bank name", bank: "Bank account / IBAN" },
     "Social Links": { whatsapp: "WhatsApp number or channel link", tiktok: "TikTok link (https://...)" },
-    "Home Page": { hero_title: "Main heading", hero_text: "Sub heading" },
-    "Pages": { rules: "Rules", help: "Help", privacy: "Privacy Policy" }
+    "Home Page": { hero_title: "Main heading", hero_text: "Sub heading", join_label: "Join button label", community_title: "Community heading" },
+    "Pages": { rules: "Rules", help: "Help", privacy: "Privacy Policy", support_text: "Support text" }
   };
   Object.entries(groups).forEach(([title, fields]) => {
     const card = box("sets", title);
@@ -278,16 +362,21 @@ async function loadSets() {
       run(db.from("settings").upsert(inputs.map(([key, i]) => ({ key, value: i.value.trim() }))));
   });
 
-  el("button", "Create Push Keys", box("sets", "Phone Notifications")).onclick = makeKeys;
+  const pushBox=box("sets","Phone notifications");
+  el("p","Generate a VAPID pair locally and keep the private key in Vercel only. See README.",pushBox);
+  const pushPublic=field(pushBox,"VAPID public key",saved.vapid_public);
+  el("button","Save public key",pushBox).onclick=()=>run(db.from("settings").upsert({key:"vapid_public",value:pushPublic.value.trim()}));
 
   const card = box("sets", "Background Photo");
   if (saved.background) el("img", "", card).src = saved.background;
   const file = field(card, "Photo", "", "file");
   file.accept = "image/*";
   const save = url => run(db.from("settings").upsert({ key: "background", value: url }), loadSets);
+  const bgUrl=field(card,"Background image URL",saved.background);
+  el("button","Save URL",card).onclick=()=>save(bgUrl.value.trim());
   el("button", "Upload Photo", card).onclick = async () => {
     const image = file.files[0];
-    if (!image) return alert("Choose a photo.");
+    if (!checkImage(image)) return;
     const path = crypto.randomUUID();
     const images = db.storage.from("winner-images");
     const { error } = await images.upload(path, image);
@@ -297,10 +386,17 @@ async function loadSets() {
   el("button", "Remove Photo", card).onclick = () => save("");
 }
 
-document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () =>
-  document.querySelectorAll(".tab").forEach(tab =>
-    tab.classList.toggle("hidden", tab.id !== button.dataset.tab)));
-
+const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,set:loadSets};
+const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",set:"Website & settings"};
+function openTab(tab) {
+  feedback(""); $("pageTitle").textContent=titles[tab];
+  document.querySelectorAll(".tab").forEach(section=>section.classList.toggle("hidden",section.id!==tab));
+  document.querySelectorAll(".nav [data-tab]").forEach(button=>{button.classList.toggle("active",button.dataset.tab===tab);button.setAttribute("aria-current",button.dataset.tab===tab?"page":"false")});
+  Promise.resolve(loaders[tab]()).catch(e=>feedback(e.message));
+}
+document.querySelectorAll("[data-tab]").forEach(button=>button.onclick=()=>openTab(button.dataset.tab));
+$("logout").onclick=async()=>{const {error}=await db.auth.signOut(); if(error)return feedback(error.message);location.href="/"};
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")location.href="/"});
 async function init() {
   const { data } = await db.auth.getSession();
   if (!data.session) {
@@ -312,14 +408,13 @@ async function init() {
     $("msg").textContent = "Access denied.";
     return;
   }
-  $("msg").textContent = "";
+  $("gate").hidden = true;
   $("panel").hidden = false;
-  load();
-  loadTours();
-  loadWins();
-  loadSets();
+  $("adminName").textContent = data.session.user.email || "Administrator";
+  openTab("dash");
 }
 init();
 </script>
 </body>
 </html>
+

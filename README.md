@@ -1,1 +1,34 @@
-# nexus-esports
+# Nexus Esports — Admin CMS
+
+The existing player site at `/` keeps its design and Google sign-in. The custom CMS is at `/admin.html`. It manages tournaments, registrations/payment screenshots, results/winners, player registration blocks, website copy and images, payment details, social links and web-push settings. The dashboard estimates approved entry fees from current tournament prices; it is not an accounting ledger.
+
+## 1. Supabase setup (required before publishing)
+1. Take a database backup, export the existing policies and admin assignments, and test on a staging Supabase project if possible. The existing live database is not represented fully by the old Database.sql. Review the migration against your deployed schema (especially existing settings, group_links, push_subscriptions and is_admin). The migration replaces policies on six app tables and adds restrictive storage guards for the three app buckets. It does not delete app rows. Do not run Database.sql again on an existing database.
+2. For a fresh project only, run Database.sql once, then run `supabase/migrations/20261227_cms.sql` in the Supabase SQL Editor. For an existing project run only the migration after review. This changes admin authorization to a private database-managed UUID allowlist, so you must re-add every intended administrator immediately.
+3. Sign in via Google once on the player site. In Supabase > Authentication > Users, copy the administrator's own user UUID, not a random user's ID. Run the following as the database owner (replace the placeholder with that UUID). Repeat for each verified admin:
+   ```sql
+   insert into public.cms_admins(user_id)
+   values ('YOUR_ADMIN_USER_UUID'::uuid)
+   on conflict do nothing;
+   ```
+   To revoke admin, delete that UUID from public.cms_admins in SQL Editor. The CMS does not grant admin roles from the browser. A player registration block prevents new registrations and proof uploads; it does not disable Google sign-in or delete past entries.
+4. Under Authentication > URL Configuration, retain your production site URL and add only the exact trusted preview/production origins that should accept redirects. Ensure Google provider credentials and the Supabase callback URL already configured in Google Cloud remain valid. The browser uses the project URL and public anon key in the existing files; never replace that key with a service-role key.
+5. Storage: payment-proofs remains private; winner-images and avatars are public image buckets. New uploads are limited to 5 MB and JPEG/PNG/WebP. Review existing file visibility and policies. Old data is retained.
+
+## 2. Vercel setup
+- Keep the existing GitHub repository connected to the Vercel project, framework preset Other, Node.js 22.x, same root directory. No new build framework is required.
+- Use this branch's preview before merging the PR to main. The existing frontend is pointed at the existing Supabase project: create a dedicated staging project and replace the public URL/anon key in preview files if testing with non-production data. Do not test mutations against production unintentionally.
+- For phone notifications only: generate a VAPID pair locally with `npx web-push generate-vapid-keys`. In Vercel > Project > Settings > Environment Variables, add VAPID_PRIVATE_KEY as a server-only sensitive variable. Save the matching public key under CMS > Website & settings > Phone notifications. If already configured, keep the existing pair; rotation invalidates old subscriptions. Redeploy when changing environment variables. Do not paste the private key into GitHub, frontend, or chat. No service-role key is required.
+- After verification merge the PR to the production branch and confirm Vercel's production deployment. Open `https://YOUR_DOMAIN/admin.html` after signing in with the approved Google account.
+
+## 3. Acceptance checklist
+- Signed-out visitor at /admin.html sees a login prompt. Signed-in non-admin is denied; direct attempts to write tournaments/settings, list all registrations, read private proofs, fetch group links for other users or send /api/notify must fail. Verify against the actual database using separate ordinary and admin test accounts.
+- Admin opens dashboard and can create/edit/soft-delete tournaments, approve/reject test payments, open 5-minute signed proof URLs, edit winners and results, search/block/unblock players and upload public media. Payment search filters the current 50-row page; status filters all pages. Media URLs can be copied into tournament/winner/background fields.
+- Blocked player cannot submit a registration even from a direct API request. Unblock and verify normal signup, tournament registration, profile history and group links work. Confirm no other player's registration, proof or push subscription is accessible.
+- Update hero text, join label, rules, help, privacy, support text, background and payment settings; reload player site and verify. Test logout, OAuth and push on production only after staging passes.
+- For rollback, revert the deploy in Vercel and restore previous DB policies/admin function from backup only after reviewing compatibility; rolling back HTML alone does not undo SQL. Keep the backup secure.
+
+References: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Storage access control](https://supabase.com/docs/guides/storage/security/access-control), [Vercel Git deployments](https://vercel.com/docs/git).
+
+## Local checks
+Run `node --check script.js` and `node --check api/notify.js`. The optional mocked browser smoke test (`tests/cms-smoke.cjs`) requires Playwright and a Chromium executable; install Playwright locally and set CHROMIUM_PATH to your browser binary, then run `node tests/cms-smoke.cjs`. This test does not connect to Supabase and cannot replace live permission validation.
