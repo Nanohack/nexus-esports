@@ -134,15 +134,46 @@ async function loadTournaments() {
     return;
   }
 
+  data.forEach(t => t.status = timeStatus(t.match_date));
   allTournaments = data;
   const upcoming = data.filter(t => t.status === "upcoming");
 
-  fillList("tournaments", upcoming, true);
+  showMode();
   fillList("homeTournaments", upcoming.slice(0, 3), true);
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
 }
+
+// Time se pehle upcoming, time par live, 1 ghante baad ended
+function timeStatus(date) {
+  const passed = Date.now() - new Date(date).getTime();
+  if (passed < 0) return "upcoming";
+  return passed < 60 * 60 * 1000 ? "live" : "ended";
+}
+
+let selectedMode = "All";
+
+function showMode() {
+  const list = document.getElementById("tournaments");
+  let bar = document.getElementById("modeBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "modeBar";
+    list.before(bar);
+  }
+  bar.innerHTML = "";
+  ["All", "Solo", "Duo", "Squad", "Clash Squad"].forEach(mode => {
+    const button = document.createElement("button");
+    button.textContent = (mode === selectedMode ? "✓ " : "") + mode;
+    button.onclick = () => { selectedMode = mode; showMode(); };
+    bar.appendChild(button);
+  });
+  fillList("tournaments", allTournaments.filter(t =>
+    t.status === "upcoming" && (selectedMode === "All" || t.mode === selectedMode)), true);
+}
+
+setInterval(() => { if (currentUser) loadTournaments(); }, 60000);
 
 function fillList(id, items, register) {
   const list = document.getElementById(id);
@@ -181,6 +212,9 @@ function tournamentCard(t, register) {
 function startRegistration(id) {
   selectedTournament = allTournaments.find(t => t.id === id);
   if (!selectedTournament) return;
+  if (timeStatus(selectedTournament.match_date) !== "upcoming") {
+    return alert("Registration closed.");
+  }
 
   document.getElementById("selectedTournament").textContent =
     selectedTournament.name;

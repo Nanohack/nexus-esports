@@ -95,17 +95,19 @@ async function loadTours() {
   [...data, {}].forEach(t => {
     const card = box("tours", t.id ? t.name : "New Tournament");
     const name = field(card, "Name", t.name);
-    const mode = field(card, "Mode (Solo, Duo, Squad, Clash Squad)", t.mode || "Squad");
+    el("label", "Mode", card);
+    const mode = el("select", "", card);
+    ["Solo", "Duo", "Squad", "Clash Squad"].forEach(m => el("option", m, mode));
+    mode.value = t.mode || "Squad";
     const fee = field(card, "Entry fee", t.entry_fee ?? 250, "number");
     const prize = field(card, "Prize", t.prize ?? 0, "number");
     const d = t.match_date ? new Date(t.match_date) : null;
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
     const date = field(card, "Date", local, "datetime-local");
-    const status = field(card, "Status (upcoming, live, ended)", t.status || "upcoming");
     el("button", "Save", card).onclick = () => {
       if (!name.value || !date.value) return alert("Enter name and date.");
       const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
-        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), status: status.value };
+        prize: Number(prize.value), match_date: new Date(date.value).toISOString() };
       const table = db.from("tournaments");
       run(t.id ? table.update(row).eq("id", t.id) : table.insert(row), loadTours);
     };
