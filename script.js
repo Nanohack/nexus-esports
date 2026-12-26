@@ -29,7 +29,10 @@ function getLogin() {
   return { email, password };
 }
 
+let signupMode = false;
+
 async function login() {
+  if (signupMode) return createAccount();
   const details = getLogin();
   if (!details) return;
 
@@ -44,7 +47,20 @@ async function login() {
   openDashboard();
 }
 
-async function signup() {
+// "Create Account" / "Back to Login" par screen badalti hai
+function signup() {
+  signupMode = !signupMode;
+  const box = document.querySelector(".login-box");
+  box.querySelector("h2").textContent = signupMode ? "Create Account" : "Welcome Back";
+  box.querySelector('button[onclick="login()"]').textContent = signupMode ? "Sign Up" : "Login";
+  box.querySelector('p[onclick="signup()"]').textContent = signupMode ? "Back to Login" : "Create Account";
+  box.querySelector('p[onclick="resetPassword()"]').classList.toggle("hidden", signupMode);
+  document.getElementById("password").placeholder = signupMode ? "New Password (min 6)" : "Password";
+  document.getElementById("password").value = "";
+  document.getElementById("authMessage").innerText = "";
+}
+
+async function createAccount() {
   const details = getLogin();
   if (!details) return;
 
