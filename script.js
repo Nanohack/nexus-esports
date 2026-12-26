@@ -163,6 +163,7 @@ async function loadTournaments() {
   showMode();
   showHome(upcoming);
   updateHomeStats(upcoming);
+  renderTournamentSpotlights(upcoming);
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
@@ -376,8 +377,16 @@ async function loadWinners() {
   const { data, error } = await db.from("winners").select("*").order("position");
   const list = document.getElementById("winnerList");
   list.replaceChildren();
-  if (error) { make("p", "Results could not be loaded. Try again later.", list, "empty"); return; }
-  if (!data || !data.length) { make("p", "No winners have been published yet.", list, "empty"); return; }
+  if (error) {
+    make("p", "Results could not be loaded. Try again later.", list, "empty");
+    renderHomeWinners([]);
+    return;
+  }
+  if (!data || !data.length) {
+    make("p", "No winners have been published yet.", list, "empty");
+    renderHomeWinners([]);
+    return;
+  }
   [false, true].forEach(previous => {
     const winners = data.filter(w => Boolean(w.is_previous) === previous);
     if (!winners.length) return;
@@ -399,7 +408,80 @@ async function loadWinners() {
       }
     });
   });
+  renderHomeWinners(data);
 }
+
+function renderTournamentSpotlights(upcoming) {
+  const freePanel = document.getElementById("freeEntryPanel");
+  const freeList = document.getElementById("freeEntryList");
+  const free = upcoming.filter(t => Number(t.entry_fee) === 0);
+  freeList.replaceChildren();
+  freePanel.classList.toggle("hidden", free.length === 0);
+  free.slice(0, 3).forEach(t => freeList.appendChild(tournamentCard(t, true)));
+  updateNextMatchCountdown();
+}
+
+function updateNextMatchCountdown() {
+  const panel = document.getElementById("nextMatchPanel");
+  if (!panel) return;
+  const next = allTournaments
+    .filter(t => t.status === "upcoming" && Number.isFinite(new Date(t.match_date).getTime()))
+    .sort((a, b) => new Date(a.match_date) - new Date(b.match_date))[0];
+  const name = document.getElementById("nextMatchName");
+  const date = document.getElementById("nextMatchDate");
+  const timer = document.getElementById("nextMatchTimer");
+  if (!next) {
+    name.textContent = "No upcoming match scheduled";
+    date.textContent = "New tournaments will appear here as soon as they are published.";
+    timer.innerHTML = "<span>—</span><small>Awaiting match</small>";
+    return;
+  }
+  name.textContent = next.name;
+  date.textContent = new Date(next.match_date).toLocaleString([], {dateStyle:"full",timeStyle:"short"});
+  const remaining = Math.max(0, new Date(next.match_date).getTime() - Date.now());
+  const days = Math.floor(remaining / 86400000);
+  const hours = Math.floor((remaining % 86400000) / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  timer.innerHTML = "";
+  [[days,"Days"],[hours,"Hours"],[minutes,"Mins"],[seconds,"Secs"]].forEach(([value,label]) => {
+    const part = document.createElement("div");
+    part.className = "countdown-part";
+    const strong = document.createElement("strong");
+    strong.textContent = String(value).padStart(2,"0");
+    const small = document.createElement("small");
+    small.textContent = label;
+    part.append(strong,small);
+    timer.appendChild(part);
+  });
+}
+
+function renderHomeWinners(data) {
+  const panel = document.getElementById("homeWinnersPanel");
+  const list = document.getElementById("homeWinners");
+  if (!panel || !list) return;
+  list.replaceChildren();
+  const champions = (data || []).filter(w => !w.is_previous).sort((a,b) => Number(a.position)-Number(b.position)).slice(0,3);
+  if (!champions.length) {
+    make("p", "Official champions will be featured here after results are published.", list, "empty");
+    return;
+  }
+  champions.forEach(w => {
+    const card = make("article", "", list, "champion-card glass rank-" + Number(w.position));
+    if (w.image_url) {
+      const img = make("img", "", card, "champion-image");
+      img.src = w.image_url; img.alt = w.team_name || "Champion team"; img.loading = "lazy";
+    } else {
+      make("span", "#" + w.position, card, "champion-rank");
+    }
+    const detail = make("div", "", card, "champion-detail");
+    make("small", Number(w.position) === 1 ? "NEXUS CHAMPION" : "TOP TEAM", detail);
+    make("h3", w.team_name || "Winning team", detail);
+    if (Number(w.prize) > 0) make("strong", money(w.prize), detail, "champion-prize");
+  });
+}
+
+setInterval(updateNextMatchCountdown, 1000);
 
 let settings = {};
 
