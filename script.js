@@ -419,3 +419,14 @@ async function init() {
 }
 
 init();
+
+// Logo lagana
+function addLogo(selector) {
+  const img = document.createElement("img");
+  img.src = "logo.svg";
+  img.alt = "Nexus Esports";
+  img.className = "logo";
+  document.querySelector(selector).before(img);
+}
+addLogo(".login-box h1");
+addLogo("header h2");

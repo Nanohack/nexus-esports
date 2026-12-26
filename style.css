@@ -26,3 +26,8 @@ main{padding:14px;max-width:900px;margin:auto}
 .badge{position:absolute;top:8px;left:8px;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;background:#0b1328dd}
 .badge.free{left:auto;right:8px;background:#22c55e;color:#04210f}
 @media(min-width:800px){#sidebar{transform:none}main{margin-left:270px}header>button:first-child{display:none}}
+body{background:#0a0f1d}
+button{background:linear-gradient(90deg,#00d2ff,#7c3aed)}
+#sidebar{background:#0c142acc;backdrop-filter:blur(14px)}
+.logo{width:44px;height:44px;border-radius:10px}
+.login-box .logo{width:150px;height:150px}
