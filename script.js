@@ -138,6 +138,7 @@ async function loadTournaments() {
 
   data.forEach(t => t.status = timeStatus(t.match_date));
   allTournaments = data;
+  joined = new Set((await myEntries()).map(e => e.tournament_id));
   const upcoming = data.filter(t => t.status === "upcoming");
 
   showMode();
@@ -176,6 +177,8 @@ function showMode() {
 }
 
 setInterval(() => { if (currentUser) loadTournaments(); }, 60000);
+
+let joined = new Set();
 
 function fillList(id, items, register) {
   const list = document.getElementById(id);
@@ -230,7 +233,8 @@ function tournamentCard(t, register) {
 
   if (register) {
     const button = document.createElement("button");
-    button.textContent = "Register Now";
+    button.textContent = joined.has(t.id) ? "✅ Registered" : "Register Now";
+    button.disabled = joined.has(t.id);
     button.onclick = () => startRegistration(t.id);
     card.appendChild(button);
   }
@@ -241,6 +245,8 @@ function tournamentCard(t, register) {
 function startRegistration(id) {
   selectedTournament = allTournaments.find(t => t.id === id);
   if (!selectedTournament) return;
+  if (joined.has(id)) return alert("You are already registered for this tournament.");
+  document.getElementById("paymentProof").value = "";
   if (timeStatus(selectedTournament.match_date) !== "upcoming") {
     return alert("Registration closed.");
   }
@@ -340,6 +346,7 @@ async function submitRegistration() {
   }
 
   alert("Registration submitted. Waiting for admin approval.");
+  await loadTournaments();
   showPage("home");
 }
 

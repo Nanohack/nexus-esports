@@ -79,3 +79,4 @@ header h2{color:#4d8dff}
 .status.pending{background:#f59e0b33;color:#fbbf24}
 .status.approved{background:#22c55e33;color:#4ade80}
 .status.rejected{background:#ef444433;color:#f87171}
+button:disabled{opacity:.55}summary{font-weight:700;cursor:pointer;line-height:1.6}
