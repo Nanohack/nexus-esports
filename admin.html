@@ -4,30 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Admin</title>
-<style>
-body{font-family:sans-serif;background:#050b18;color:#fff;margin:0;padding:16px}
-.card{border:1px solid #1d5f8a;border-radius:14px;padding:14px;margin:10px 0;background:#0b1830}
-input,select,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #2a80b8;margin:4px 0;background:#08142a;color:#fff}
-input,select{width:100%;box-sizing:border-box}
-button{background:#0d7ef5}
-img{max-width:100%;display:block}
-</style>
+<link rel="stylesheet" href="style.css">
+<style>body{padding:16px}.card{margin:12px 0;padding:16px}img{max-width:100%;display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:5px 0}.hidden{display:none!important}</style>
 </head>
 <body>
-<h1>⚡ Nexus Admin</h1>
+<h1>⚡ NEXUS <span>ADMIN</span></h1>
 <p id="msg">Loading...</p>
 <div id="panel" hidden>
-  <div class="card">
-    <h2>Add Tournament</h2>
-    <input id="tName" placeholder="Name">
-    <select id="tMode"><option>Solo</option><option>Duo</option><option selected>Squad</option><option>Clash Squad</option></select>
-    <input id="tFee" type="number" placeholder="Entry fee" value="250">
-    <input id="tPrize" type="number" placeholder="Prize" value="0">
-    <input id="tDate" type="datetime-local">
-    <button id="add">Add</button>
-  </div>
-  <h2>Registrations</h2>
-  <div id="list"></div>
+  <button data-tab="pay">Payments</button>
+  <button data-tab="tour">Tournaments</button>
+  <button data-tab="win">Winners</button>
+  <button data-tab="set">Settings</button>
+  <section id="pay" class="tab"><div id="list"></div></section>
+  <section id="tour" class="tab hidden"><div id="tours"></div></section>
+  <section id="win" class="tab hidden"><div id="wins"></div></section>
+  <section id="set" class="tab hidden"><div id="sets"></div></section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -52,7 +43,7 @@ async function load() {
   $("list").innerHTML = data.length ? "" : "No registrations yet.";
   data.forEach(r => {
     const card = el("div", "", $("list"));
-    card.className = "card";
+    card.className = "glass card";
     el("h3", r.tournaments.name + " (" + r.status + ")", card);
     r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
     el("p", "Payment: " + r.payment_method, card);
@@ -74,19 +65,96 @@ async function load() {
   });
 }
 
-$("add").onclick = async () => {
-  const name = $("tName").value.trim();
-  const date = $("tDate").value;
-  if (!name || !date) return alert("Enter name and date.");
-  const { error } = await db.from("tournaments").insert({
-    name,
-    mode: $("tMode").value,
-    entry_fee: Number($("tFee").value),
-    prize: Number($("tPrize").value),
-    match_date: new Date(date).toISOString()
+function box(parent, title) {
+  const card = el("div", "", $(parent));
+  card.className = "glass card";
+  el("h3", title, card);
+  return card;
+}
+
+function field(card, label, value, type) {
+  el("label", label, card);
+  const input = document.createElement(type === "area" ? "textarea" : "input");
+  if (type && type !== "area") input.type = type;
+  input.value = value ?? "";
+  card.appendChild(input);
+  return input;
+}
+
+async function run(query, reload) {
+  const { error } = await query;
+  if (error) return alert(error.message);
+  alert("Saved.");
+  if (reload) reload();
+}
+
+async function loadTours() {
+  const { data, error } = await db.from("tournaments").select("*").order("match_date");
+  if (error) return alert(error.message);
+  $("tours").innerHTML = "";
+  [...data, {}].forEach(t => {
+    const card = box("tours", t.id ? t.name : "New Tournament");
+    const name = field(card, "Name", t.name);
+    const mode = field(card, "Mode (Solo, Duo, Squad, Clash Squad)", t.mode || "Squad");
+    const fee = field(card, "Entry fee", t.entry_fee ?? 250, "number");
+    const prize = field(card, "Prize", t.prize ?? 0, "number");
+    const d = t.match_date ? new Date(t.match_date) : null;
+    const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+    const date = field(card, "Date", local, "datetime-local");
+    const status = field(card, "Status (upcoming, live, ended)", t.status || "upcoming");
+    el("button", "Save", card).onclick = () => {
+      if (!name.value || !date.value) return alert("Enter name and date.");
+      const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
+        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), status: status.value };
+      const table = db.from("tournaments");
+      run(t.id ? table.update(row).eq("id", t.id) : table.insert(row), loadTours);
+    };
+    if (t.id) el("button", "Delete", card).onclick = () =>
+      confirm("Delete tournament?") && run(db.from("tournaments").delete().eq("id", t.id), loadTours);
   });
-  alert(error ? error.message : "Tournament added.");
-};
+}
+
+async function loadWins() {
+  const { data, error } = await db.from("winners").select("*").order("position");
+  if (error) return alert(error.message);
+  $("wins").innerHTML = "";
+  [...data, {}].forEach(w => {
+    const card = box("wins", w.id ? w.team_name : "New Winner");
+    const team = field(card, "Team name", w.team_name);
+    const pos = field(card, "Position", w.position ?? 1, "number");
+    el("button", "Save", card).onclick = () => {
+      const row = { team_name: team.value, position: Number(pos.value) };
+      const table = db.from("winners");
+      run(w.id ? table.update(row).eq("id", w.id) : table.insert(row), loadWins);
+    };
+    if (w.id) el("button", "Delete", card).onclick = () =>
+      confirm("Delete winner?") && run(db.from("winners").delete().eq("id", w.id), loadWins);
+  });
+}
+
+async function loadSets() {
+  const { data, error } = await db.from("settings").select("*");
+  if (error) return alert(error.message);
+  const saved = Object.fromEntries(data.map(r => [r.key, r.value]));
+  $("sets").innerHTML = "";
+  const groups = {
+    "Payment": { pay_name: "Account name", easypaisa: "EasyPaisa number", jazzcash: "JazzCash number", bank: "Bank account / IBAN" },
+    "Social Links": { whatsapp: "WhatsApp number or channel link", tiktok: "TikTok link (https://...)" },
+    "Home Page": { hero_title: "Main heading", hero_text: "Sub heading" },
+    "Pages": { rules: "Rules", help: "Help", privacy: "Privacy Policy" }
+  };
+  Object.entries(groups).forEach(([title, fields]) => {
+    const card = box("sets", title);
+    const inputs = Object.entries(fields).map(([key, label]) =>
+      [key, field(card, label, saved[key], title === "Pages" ? "area" : "text")]);
+    el("button", "Save " + title, card).onclick = () =>
+      run(db.from("settings").upsert(inputs.map(([key, i]) => ({ key, value: i.value.trim() }))));
+  });
+}
+
+document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () =>
+  document.querySelectorAll(".tab").forEach(tab =>
+    tab.classList.toggle("hidden", tab.id !== button.dataset.tab)));
 
 async function init() {
   const { data } = await db.auth.getSession();
@@ -102,6 +170,9 @@ async function init() {
   $("msg").textContent = "";
   $("panel").hidden = false;
   load();
+  loadTours();
+  loadWins();
+  loadSets();
 }
 init();
 </script>

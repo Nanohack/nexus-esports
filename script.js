@@ -118,6 +118,7 @@ async function logout() {
 async function openDashboard() {
   document.getElementById("loginPage").classList.add("hidden");
   document.getElementById("dashboard").classList.remove("hidden");
+  await loadSettings();
   await loadTournaments();
   await loadWinners();
 }
@@ -288,12 +289,52 @@ async function loadWinners() {
   });
 }
 
+let settings = {};
+
+async function loadSettings() {
+  const { data } = await db.from("settings").select("*");
+  (data || []).forEach(r => settings[r.key] = r.value);
+  const set = (selector, key) => {
+    const el = document.querySelector(selector);
+    if (el && settings[key]) {
+      el.textContent = settings[key];
+      el.style.whiteSpace = "pre-line";
+    }
+  };
+  set("#home .hero h1", "hero_title");
+  set("#home .hero p", "hero_text");
+  set("#rules .card", "rules");
+  set("#help p", "help");
+  set("#privacy p", "privacy");
+  document.getElementById("paymentMethod").onchange = showPayment;
+  showPayment();
+}
+
+function showPayment() {
+  const method = document.getElementById("paymentMethod").value;
+  const key = { EasyPaisa: "easypaisa", JazzCash: "jazzcash", "Bank Transfer": "bank" }[method];
+  const lines = document.querySelectorAll(".payment-info p");
+  lines[0].textContent = "Account: " + (settings.pay_name || "Not added yet");
+  lines[1].textContent = "Number: " + (settings[key] || "Not added yet");
+}
+
+function openLink(value) {
+  if (!value) return alert("Link not added yet.");
+  if (!value.startsWith("https://")) {
+    value = "https://wa.me/" + value.replace(/\D/g, "").replace(/^0/, "92");
+  }
+  location.href = value;
+}
+
 function openCommunity() {
-  alert("Add your WhatsApp link in script.js");
+  openLink(settings.whatsapp);
 }
 
 function openTikTok() {
-  alert("Add your TikTok link in script.js");
+  if (settings.tiktok && !settings.tiktok.startsWith("https://")) {
+    return alert("TikTok link is not valid.");
+  }
+  openLink(settings.tiktok);
 }
 
 async function init() {
