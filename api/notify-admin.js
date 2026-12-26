@@ -1,7 +1,7 @@
 const webpush = require("web-push");
 const { createClient } = require("@supabase/supabase-js");
 const SUPABASE_URL = "https://rkklgzckvnzpzbsijxdi.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJybGtsZ3pja3ZuenB6YnNpanhkaSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzk4Mjc3MDI5LCJleHAiOjIxMTM4NTMwMjl9.Rzlcgx4gcRK8I8Y94PJ7gONDjZXdjZ0";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJya2tsZ3pja3ZuenB6YnNpanhkaSIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzk4Mjc3MDI5LCJleHAiOjIxMTM4NTMwMjl9.Rzlcgx4gcRK8I8Y94PJ7gONDjZXdjZ0";
 
 function validSubscription(s) {
   try {
