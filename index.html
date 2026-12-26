@@ -11,6 +11,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="script.js"></script>
+  <script defer src="leaderboard.js"></script>
 </head>
 <body>
 
@@ -61,6 +62,7 @@
     <a onclick="showPage('live')">🔴 Live Tournament</a>
     <a onclick="showPage('ended')">🏁 Ended</a>
     <a onclick="showPage('winners')">🏆 Winners</a>
+    <a onclick="showPage('leaderboard'); loadSeasonLeaderboard()">📊 Season Leaderboard</a>
     <a onclick="showPage('help')">❓ Help</a>
     <a onclick="showPage('support')">🎧 Support</a>
     <a onclick="showPage('contact')">📞 Contact Us</a>
@@ -175,6 +177,27 @@
       <div class="page-heading"><div><div class="eyebrow">MATCH RESULTS</div><h2>Leaderboard</h2></div></div>
       <p class="page-description">Official winners published by Nexus Esports.</p>
       <div id="winnerList" class="leaderboard"><p class="empty">Loading results…</p></div>
+    </div>
+
+    <div id="leaderboard" class="page hidden">
+      <div class="page-heading">
+        <div><div class="eyebrow">SEASON RANKINGS</div><h2>Season Leaderboard</h2></div>
+        <span class="heading-sub">Official tournament performance</span>
+      </div>
+      <p class="page-description">Rankings use results saved by Nexus admins. Only approved registrations with published match results count.</p>
+      <div class="season-toolbar glass">
+        <label for="seasonSelect">Select season</label>
+        <select id="seasonSelect" aria-label="Select leaderboard season"></select>
+        <button class="secondary" id="seasonRefresh" type="button" onclick="loadSeasonLeaderboard()">Refresh</button>
+      </div>
+      <div id="seasonPodium" class="season-podium" aria-live="polite"></div>
+      <div class="season-table-wrap glass">
+        <div class="section-heading"><h2>Season standings</h2><span id="seasonSummary" class="heading-sub"></span></div>
+        <div id="seasonLeaderboardRows" class="season-table">
+          <p class="empty">Loading season rankings…</p>
+        </div>
+      </div>
+      <p class="season-note">Points are the primary ranking factor. Ties are broken by kills, wins, then team name. A season follows the calendar year.</p>
     </div>
 
     <div id="help" class="page hidden">
