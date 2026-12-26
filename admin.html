@@ -26,7 +26,7 @@
   <main>
     <header class="top"><div><small>Administration</small><h1 id="pageTitle">Dashboard</h1></div><span id="adminName"></span></header>
     <p id="feedback" role="status"></p>
-    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div></section>
+    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div><div class="card" id="newRegistrationCard"><div class="toolbar"><div><h2>🔔 New registrations</h2><p>Live updates every 15 seconds while this dashboard is open.</p></div><span id="newRegistrationCount" class="status pending">Checking…</span></div><div id="newRegistrationList" aria-live="polite">Loading registrations…</div><div class="actions"><button id="markRegistrationsSeen" type="button">Mark all as seen</button><button id="reviewPending" type="button">Review pending entries →</button></div></div></section>
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search this page by player, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
@@ -474,7 +474,62 @@ async function loadSets() {
   el("button", "Remove Photo", card).onclick = () => save("");
 }
 
-const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,set:loadSets};
+let newRegistrationRows = [];
+let seenRegistrationIds = new Set();
+function registrationSeenKey() { return "nexus-admin-seen-registrations-" + adminUserId; }
+function readSeenRegistrations() {
+  try {
+    const value = JSON.parse(localStorage.getItem(registrationSeenKey()) || "[]");
+    seenRegistrationIds = new Set(Array.isArray(value) ? value : []);
+  } catch { seenRegistrationIds = new Set(); }
+}
+function saveSeenRegistrations() {
+  try { localStorage.setItem(registrationSeenKey(), JSON.stringify([...seenRegistrationIds].slice(-500))); } catch {}
+}
+async function loadNewRegistrations() {
+  if (!adminUserId) return;
+  const root = $("newRegistrationList");
+  const { data, error } = await db.from("registrations")
+    .select("id,created_at,status,players,team_name,whatsapp,tournaments(name)")
+    .eq("status", "pending").eq("admin_hidden", false)
+    .order("created_at", { ascending: false }).limit(12);
+  if (error) { root.textContent = "Could not load new registrations: " + error.message; return; }
+  newRegistrationRows = data || [];
+  const unread = newRegistrationRows.filter(row => !seenRegistrationIds.has(row.id));
+  $("newRegistrationCount").textContent = unread.length ? unread.length + " new" : newRegistrationRows.length + " pending";
+  $("newRegistrationCount").className = "status " + (unread.length ? "pending" : "approved");
+  root.textContent = "";
+  if (!newRegistrationRows.length) {
+    el("p", "No pending registrations right now.", root);
+    return;
+  }
+  newRegistrationRows.forEach(row => {
+    const item = el("article", "", root);
+    item.className = "card";
+    const heading = el("div", "", item);
+    heading.className = "toolbar";
+    el("h3", row.tournaments?.name || "Tournament", heading);
+    if (!seenRegistrationIds.has(row.id)) {
+      const badge = el("span", "NEW", heading);
+      badge.className = "status pending";
+    }
+    const names = (row.players || []).map(player => player.name + (player.uid ? " · UID " + player.uid : "")).join(" / ");
+    el("p", row.team_name ? "Team: " + row.team_name : (names || "Player registration"), item);
+    if (row.whatsapp) el("p", "WhatsApp: " + row.whatsapp, item);
+    el("small", "Submitted: " + new Date(row.created_at).toLocaleString(), item);
+  });
+}
+$("markRegistrationsSeen").onclick = () => {
+  newRegistrationRows.forEach(row => seenRegistrationIds.add(row.id));
+  saveSeenRegistrations();
+  loadNewRegistrations();
+};
+$("reviewPending").onclick = () => {
+  $("payStatus").value = "pending";
+  paymentPage = 0;
+  openTab("pay");
+};
+const loaders={dash:async()=>{await loadDashboard();await loadNewRegistrations();},pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,set:loadSets};
 const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",set:"Website & settings"};
 function openTab(tab) {
   feedback(""); $("pageTitle").textContent=titles[tab];
@@ -500,7 +555,9 @@ async function init() {
   $("gate").hidden = true;
   $("panel").hidden = false;
   $("adminName").textContent = data.session.user.email || "Administrator";
+  readSeenRegistrations();
   openTab("dash");
+  setInterval(loadNewRegistrations, 15000);
 }
 init();
 </script>
