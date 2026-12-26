@@ -16,14 +16,14 @@ function validSubscription(s) {
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const authorization = req.headers.authorization || "";
-  if (!/^Bearer [^\\s]+$/i.test(authorization)) return res.status(401).json({ error: "Login required" });
+  if (!/^Bearer [^\s]+$/i.test(authorization)) return res.status(401).json({ error: "Login required" });
   const { id } = req.body || {};
   if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
     return res.status(400).json({ error: "Invalid registration" });
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.VAPID_PRIVATE_KEY)
     return res.status(503).json({ error: "Server push configuration is incomplete" });
 
-  const token = authorization.replace(/^Bearer\\s+/i, "");
+  const token = authorization.replace(/^Bearer\s+/i, "");
   const userDb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authorization } } });
   const { data: authData, error: authError } = await userDb.auth.getUser(token);
   if (authError || !authData?.user) return res.status(401).json({ error: "Invalid session" });
