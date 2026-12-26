@@ -44,9 +44,11 @@ async function load() {
   data.forEach(r => {
     const card = el("div", "", $("list"));
     card.className = "glass card";
-    el("h3", r.tournaments.name + " (" + r.status + ")", card);
+    el("h3", r.tournaments.name + " - " + r.status.toUpperCase(), card);
     r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
     el("p", "Payment: " + r.payment_method, card);
+
+    if (r.status !== "pending") return;
 
     el("button", "View Screenshot", card).onclick = async () => {
       const { data, error } = await db.storage.from("payment-proofs")
@@ -120,12 +122,25 @@ async function loadWins() {
   const { data, error } = await db.from("winners").select("*").order("position");
   if (error) return alert(error.message);
   $("wins").innerHTML = "";
-  [...data, {}].forEach(w => {
-    const card = box("wins", w.id ? w.team_name : "New Winner");
+  [...data, { is_previous: false }, { is_previous: true }].forEach(w => {
+    const kind = w.is_previous ? "Previous Winner" : "Winner";
+    const card = box("wins", w.id ? kind + ": " + w.team_name : "Add " + kind);
     const team = field(card, "Team name", w.team_name);
     const pos = field(card, "Position", w.position ?? 1, "number");
-    el("button", "Save", card).onclick = () => {
-      const row = { team_name: team.value, position: Number(pos.value) };
+    if (w.image_url) el("img", "", card).src = w.image_url;
+    const file = field(card, "Image", "", "file");
+    file.accept = "image/*";
+    el("button", "Save", card).onclick = async () => {
+      if (!team.value.trim()) return alert("Enter team name.");
+      const row = { team_name: team.value.trim(), position: Number(pos.value), is_previous: w.is_previous };
+      const image = file.files[0];
+      if (image) {
+        const path = crypto.randomUUID();
+        const images = db.storage.from("winner-images");
+        const { error } = await images.upload(path, image);
+        if (error) return alert(error.message);
+        row.image_url = images.getPublicUrl(path).data.publicUrl;
+      }
       const table = db.from("winners");
       run(w.id ? table.update(row).eq("id", w.id) : table.insert(row), loadWins);
     };
@@ -140,7 +155,7 @@ async function loadSets() {
   const saved = Object.fromEntries(data.map(r => [r.key, r.value]));
   $("sets").innerHTML = "";
   const groups = {
-    "Payment": { pay_name: "Account name", easypaisa: "EasyPaisa number", jazzcash: "JazzCash number", bank: "Bank account / IBAN" },
+    "Payment": { pay_name: "Account name", easypaisa: "EasyPaisa number", jazzcash: "JazzCash number", bank_name: "Bank name", bank: "Bank account / IBAN" },
     "Social Links": { whatsapp: "WhatsApp number or channel link", tiktok: "TikTok link (https://...)" },
     "Home Page": { hero_title: "Main heading", hero_text: "Sub heading" },
     "Pages": { rules: "Rules", help: "Help", privacy: "Privacy Policy" }

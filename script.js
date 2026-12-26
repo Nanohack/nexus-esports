@@ -315,11 +315,27 @@ async function loadWinners() {
   const list = document.getElementById("winnerList");
   list.innerHTML = "";
 
-  data.forEach(winner => {
-    const card = document.createElement("div");
-    card.className = "glass card";
-    card.textContent = `Position ${winner.position}: ${winner.team_name}`;
-    list.appendChild(card);
+  [false, true].forEach(previous => {
+    const winners = data.filter(w => Boolean(w.is_previous) === previous);
+    if (previous && winners.length) {
+      const title = document.createElement("h2");
+      title.textContent = "Previous Winners";
+      list.appendChild(title);
+    }
+    winners.forEach(winner => {
+      const card = document.createElement("div");
+      card.className = "glass card";
+      if (winner.image_url) {
+        const img = document.createElement("img");
+        img.src = winner.image_url;
+        img.style.maxWidth = "100%";
+        card.appendChild(img);
+      }
+      const text = document.createElement("p");
+      text.textContent = `Position ${winner.position}: ${winner.team_name}`;
+      card.appendChild(text);
+      list.appendChild(card);
+    });
   });
 }
 
@@ -348,7 +364,8 @@ function showPayment() {
   const method = document.getElementById("paymentMethod").value;
   const key = { EasyPaisa: "easypaisa", JazzCash: "jazzcash", "Bank Transfer": "bank" }[method];
   const lines = document.querySelectorAll(".payment-info p");
-  lines[0].textContent = "Account: " + (settings.pay_name || "Not added yet");
+  lines[0].textContent = "Account: " + (settings.pay_name || "Not added yet")
+    + (method === "Bank Transfer" && settings.bank_name ? " (" + settings.bank_name + ")" : "");
   lines[1].textContent = "Number: " + (settings[key] || "Not added yet");
 }
 
