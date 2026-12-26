@@ -26,7 +26,7 @@
   <main>
     <header class="top"><div><small>Administration</small><h1 id="pageTitle">Dashboard</h1></div><span id="adminName"></span></header>
     <p id="feedback" role="status"></p>
-    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div></section>
+    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div></section>
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search this page by player, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
@@ -73,6 +73,51 @@ const PAGE = 50;
 function feedback(message) { $("feedback").textContent = message; }
 function validImage(file) { return file && ["image/jpeg","image/png","image/webp"].includes(file.type) && file.size <= 5*1024*1024; }
 function checkImage(file) { if (!validImage(file)) { alert("Choose a JPG, PNG or WebP up to 5 MB."); return false; } return true; }
+
+async function getAdminVapidPublic() {
+  const { data, error } = await db.from("settings").select("value").eq("key", "vapid_public").single();
+  if (error || !data?.value) throw new Error("VAPID public key missing. Add it in Website & settings → Phone notifications.");
+  return data.value;
+}
+async function refreshAdminPushStatus() {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      $("adminPushStatus").textContent = "This browser does not support web push notifications.";
+      return;
+    }
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const subscription = registration && await registration.pushManager.getSubscription();
+    $("adminPushStatus").textContent = subscription
+      ? "This device is subscribed. New tournament registrations can alert this phone."
+      : "Not enabled on this device yet. Tap the button and allow notifications.";
+  } catch { $("adminPushStatus").textContent = "Push status could not be checked."; }
+}
+async function enableAdminPush() {
+  const button = $("enableAdminPush"); button.disabled = true;
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      throw new Error("This browser does not support push notifications. Try Chrome on Android.");
+    const publicKey = await getAdminVapidPublic();
+    if (await Notification.requestPermission() !== "granted") throw new Error("Allow notifications in Chrome and phone settings.");
+    await navigator.serviceWorker.register("/sw.js");
+    const worker = await navigator.serviceWorker.ready;
+    const raw = atob(publicKey.replace(/-/g, "+").replace(/_/g, "/"));
+    const subscription = await worker.pushManager.getSubscription() || await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0))
+    });
+    const { error } = await db.from("push_subscriptions").upsert({
+      endpoint: subscription.endpoint, user_id: adminUserId, subscription: subscription.toJSON()
+    });
+    if (error) throw error;
+    $("adminPushStatus").textContent = "Notifications enabled on this device. You can close the website now.";
+    alert("Admin phone notifications enabled.");
+  } catch (error) {
+    $("adminPushStatus").textContent = error.message || "Could not enable notifications.";
+    alert(error.message || "Could not enable notifications.");
+  } finally { button.disabled = false; }
+}
+
 async function loadDashboard() {
   $("metrics").textContent = "Loading…";
   const {data,error} = await db.rpc("cms_dashboard");
@@ -500,6 +545,8 @@ async function init() {
   $("gate").hidden = true;
   $("panel").hidden = false;
   $("adminName").textContent = data.session.user.email || "Administrator";
+  $("enableAdminPush").onclick = enableAdminPush;
+  refreshAdminPushStatus();
   openTab("dash");
 }
 init();

@@ -338,7 +338,7 @@ async function submitRegistration() {
     return;
   }
 
-  const { error } = await db.from("registrations").insert({
+  const { data: newRegistration, error } = await db.from("registrations").insert({
     user_id: currentUser.id,
     status: "pending", admin_hidden: false, position: null, kills: null, points: null, prize_won: null,
     tournament_id: selectedTournament.id,
@@ -347,7 +347,7 @@ async function submitRegistration() {
     payment_path: path,
     team_name: currentUser.user_metadata.team_name || null,
     whatsapp: document.getElementById("whatsappNumber").value.trim()
-  });
+  }).select("id").single();
 
   if (error) {
     await db.storage.from("payment-proofs").remove([path]);
@@ -356,6 +356,16 @@ async function submitRegistration() {
       : error.message);
     return;
   }
+
+  // Notify subscribed admin devices in the background; registration success must not depend on push delivery.
+  try {
+    const { data: sessionData } = await db.auth.getSession();
+    await fetch("/api/notify-admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token },
+      body: JSON.stringify({ id: newRegistration.id })
+    });
+  } catch (pushError) { console.warn("Admin push notification could not be sent.", pushError); }
 
   alert("Registration submitted. Waiting for admin approval.");
   await loadTournaments();
