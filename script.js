@@ -377,8 +377,16 @@ async function loadWinners() {
   const { data, error } = await db.from("winners").select("*").order("position");
   const list = document.getElementById("winnerList");
   list.replaceChildren();
-  if (error) { make("p", "Results could not be loaded. Try again later.", list, "empty"); return; }
-  if (!data || !data.length) { make("p", "No winners have been published yet.", list, "empty"); return; }
+  if (error) {
+    make("p", "Results could not be loaded. Try again later.", list, "empty");
+    renderHomeWinners([]);
+    return;
+  }
+  if (!data || !data.length) {
+    make("p", "No winners have been published yet.", list, "empty");
+    renderHomeWinners([]);
+    return;
+  }
   [false, true].forEach(previous => {
     const winners = data.filter(w => Boolean(w.is_previous) === previous);
     if (!winners.length) return;
