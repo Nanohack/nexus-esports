@@ -193,6 +193,19 @@ function tournamentCard(t, register) {
     ["p", new Date(t.match_date).toLocaleString()]
   ];
 
+  const banner = document.createElement("div");
+  banner.className = "banner";
+  if (t.image_url) banner.style.backgroundImage = `url("${t.image_url}")`;
+  const badge = (text, style) => {
+    const span = document.createElement("span");
+    span.className = "badge " + style;
+    span.textContent = text;
+    banner.appendChild(span);
+  };
+  badge(t.status.toUpperCase(), "");
+  if (Number(t.entry_fee) === 0) badge("FREE ENTRY", "free");
+  card.appendChild(banner);
+
   lines.forEach(([tag, text]) => {
     const el = document.createElement(tag);
     el.textContent = text;
