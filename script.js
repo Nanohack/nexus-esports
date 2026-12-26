@@ -773,3 +773,8 @@ async function enablePush() {
 }
 
 make("button", "🔔 Allow Phone Notifications", document.getElementById("home")).onclick = enablePush;
+
+// Login screen par website ki maloomat
+document.querySelector(".login-box").insertAdjacentHTML("beforeend",
+  '<small>Free Fire tournament registration by Qasim Khan. We never ask for your game or bank password.</small>' +
+  '<p><a href="/about.html" style="color:#4cd2ff">About, Rules, Refunds, Privacy &amp; Contact</a></p>');
