@@ -566,16 +566,26 @@ async function openProfile(tab = "All") {
   const team = make("p", "", details, "team");
   if (meta.team_logo) make("img", "", team).src = meta.team_logo;
   make("b", meta.team_name || "Not added", team);
+  make("button", "✏️", team, "pencil").onclick = () => {
+    const team_name = prompt("Team name", meta.team_name || "");
+    if (team_name !== null) saveProfile({ team_name: team_name.trim() });
+  };
 
   const buttons = document.getElementById("pButtons");
   buttons.innerHTML = "";
-  make("button", "✏️ Edit Profile", buttons).onclick = () => {
-    const display_name = prompt("Your name", meta.display_name || meta.full_name || handle);
-    if (display_name === null) return;
-    const team_name = prompt("Team name", meta.team_name || "");
-    if (team_name !== null) saveProfile({ display_name, team_name });
-  };
-  make("button", "⬆️ Upload Logo", buttons).onclick = () => uploadPicture("team_logo");
+  const panel = document.createElement("div");
+  panel.className = "hidden";
+  make("button", "✏️ Edit Profile", buttons).onclick = () => panel.classList.toggle("hidden");
+  buttons.appendChild(panel);
+  make("small", "Name", panel);
+  const nameInput = make("input", "", panel);
+  nameInput.value = name;
+  make("small", "Team Name", panel);
+  const teamInput = make("input", "", panel);
+  teamInput.value = meta.team_name || "";
+  make("button", "⬆️ Upload Logo", panel).onclick = () => uploadPicture("team_logo");
+  make("button", "💾 Save", panel).onclick = () =>
+    saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim() });
 
   const entries = await myEntries();
   const ended = e => timeStatus(e.tournaments.match_date) === "ended";

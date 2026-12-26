@@ -72,3 +72,6 @@ header h2{color:#4d8dff}
 #consent button{width:100%}
 .banner{background-image:url("banner.jpg");height:130px}
 .mode-title{grid-column:1/-1;margin:8px 0 0;color:#2ac8ff}
+#pButtons{display:block}
+#pButtons button{width:100%;margin:4px 0}
+.who .team .pencil{width:30px;height:30px;padding:0;background:#1a2544}
