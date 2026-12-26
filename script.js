@@ -119,6 +119,7 @@ async function openDashboard() {
   document.getElementById("loginPage").classList.add("hidden");
   document.getElementById("dashboard").classList.remove("hidden");
   await loadSettings();
+  checkPrivacy();
   await loadTournaments();
   await loadWinners();
 }
@@ -635,3 +636,22 @@ const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
 
 logoutButton.textContent = "⎋";
 logoutButton.title = "Logout";
+
+// Login ke baad privacy policy (har account se sirf ek dafa)
+function checkPrivacy() {
+  if (currentUser.user_metadata.privacy_accepted || document.getElementById("consent")) return;
+  const overlay = make("div", "", document.body);
+  overlay.id = "consent";
+  const box = make("div", "", overlay, "glass");
+  make("h2", "Privacy Policy", box);
+  make("p", settings.privacy || "We collect your email, game names, Free Fire UIDs, WhatsApp number and payment screenshot to register you, verify payment and contact you about matches.", box);
+  make("button", "Accept & Continue", box).onclick = async () => {
+    const { data, error } = await db.auth.updateUser({
+      data: { privacy_accepted: new Date().toISOString() }
+    });
+    if (error) return alert(error.message);
+    currentUser = data.user;
+    overlay.remove();
+  };
+  make("button", "Decline & Logout", box).onclick = logout;
+}
