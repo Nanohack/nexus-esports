@@ -37,6 +37,7 @@ function el(tag, text, parent) {
 async function load() {
   const { data, error } = await db.from("registrations")
     .select("*, tournaments(name)")
+    .eq("admin_hidden", false)
     .order("created_at", { ascending: false });
   if (error) return alert(error.message);
 
@@ -54,14 +55,9 @@ async function load() {
     }
 
     el("button", "Delete Entry", card).onclick = async () => {
-      if (!confirm("Delete this entry and screenshot permanently?")) return;
-      const { data: gone, error } = await db.from("registrations")
-        .delete().eq("id", r.id).select();
+      if (!confirm("Remove from admin? Player will still see it in profile.")) return;
+      const { error } = await db.from("registrations").update({ admin_hidden: true }).eq("id", r.id);
       if (error) return alert(error.message);
-      if (!gone.length) return alert("Not deleted. Run delete.sql first.");
-      const { error: fileError } = await db.storage.from("payment-proofs")
-        .remove([r.payment_path]);
-      if (fileError) alert(fileError.message);
       load();
     };
 
@@ -122,7 +118,7 @@ async function run(query, reload) {
 }
 
 async function loadTours() {
-  const { data, error } = await db.from("tournaments").select("*").order("match_date");
+  const { data, error } = await db.from("tournaments").select("*").eq("deleted", false).order("match_date");
   if (error) return alert(error.message);
   $("tours").innerHTML = "";
   const create = el("button", "➕ Create Tournament", $("tours"));
@@ -169,14 +165,11 @@ async function loadTours() {
 }
 
 async function deleteTour(id) {
-  if (!confirm("Delete this tournament with ALL its registrations and payment screenshots?")) return;
-  const { data: gone, error } = await db.from("registrations")
-    .delete().eq("tournament_id", id).select();
+  if (!confirm("Delete this tournament? Players will keep it in their history.")) return;
+  const result = await db.from("tournaments").update({ deleted: true }).eq("id", id);
+  if (result.error) return alert(result.error.message);
+  const { error } = await db.from("registrations").update({ admin_hidden: true }).eq("tournament_id", id);
   if (error) return alert(error.message);
-  if (gone.length) await db.storage.from("payment-proofs").remove(gone.map(r => r.payment_path));
-  await db.from("winners").update({ tournament_id: null }).eq("tournament_id", id);
-  const result = await db.from("tournaments").delete().eq("id", id);
-  if (result.error) return alert(result.error.message + " (Run delete.sql first.)");
   alert("Deleted.");
   loadTours();
   load();

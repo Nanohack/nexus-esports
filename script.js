@@ -128,6 +128,7 @@ async function loadTournaments() {
   const { data, error } = await db
     .from("tournaments")
     .select("*")
+    .eq("deleted", false)
     .order("match_date", { ascending: true });
 
   if (error) {
