@@ -53,6 +53,18 @@ async function load() {
       el("br", "", card);
     }
 
+    el("button", "Delete Entry", card).onclick = async () => {
+      if (!confirm("Delete this entry and screenshot permanently?")) return;
+      const { data: gone, error } = await db.from("registrations")
+        .delete().eq("id", r.id).select();
+      if (error) return alert(error.message);
+      if (!gone.length) return alert("Not deleted. Run delete.sql first.");
+      const { error: fileError } = await db.storage.from("payment-proofs")
+        .remove([r.payment_path]);
+      if (fileError) alert(fileError.message);
+      load();
+    };
+
     if (r.status !== "pending") return;
 
     el("button", "View Screenshot", card).onclick = async () => {
