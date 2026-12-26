@@ -49,18 +49,21 @@ function el(tag, text, parent) {
   return e;
 }
 
-async function notifyPlayer(id) {
+async function notifyPlayer(id, kind = "status") {
   try {
     const { data } = await db.auth.getSession();
     const response = await fetch("/api/notify", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + data.session.access_token },
-      body: JSON.stringify({ id })
+      body: JSON.stringify({ id, kind })
     });
     const result = await response.json();
-    alert(response.ok ? "Notification sent to " + result.sent + " device(s)." : result.error);
+    alert(response.ok
+      ? "Saved. Website notification available. Phone push: " + result.sent + " device(s)." +
+        (result.warning ? "\n" + result.warning : "")
+      : "Saved. Phone push unavailable: " + (result.error || "Unknown error"));
   } catch {
-    alert("Saved, but notification not sent.");
+    alert("Saved. Website notification available; phone push could not be confirmed.");
   }
 }
 
@@ -254,11 +257,19 @@ function renderPayments(rows) {
     };
 
     ["approved", "rejected"].forEach(status => {
-      el("button", status === "approved" ? "Approve" : "Reject", card).onclick = async () => {
-        const { error } = await db.from("registrations").update({ status }).eq("id", r.id);
-        if (error) return alert(error.message);
-        await notifyPlayer(r.id);
-        load();
+      const action = el("button", status === "approved" ? "Approve" : "Reject", card);
+      action.onclick = async () => {
+        if (!confirm("Mark this registration as " + status + "?")) return;
+        const pendingActions = [...card.querySelectorAll("button")];
+        pendingActions.forEach(b => b.disabled = true);
+        try {
+          const { data, error } = await db.from("registrations").update({ status })
+            .eq("id", r.id).eq("status", "pending").select("id");
+          if (error) return alert(error.message);
+          if (!data?.length) { alert("Registration already reviewed. Refreshing."); return await load(); }
+          await notifyPlayer(r.id);
+          await load();
+        } finally { pendingActions.forEach(b => b.disabled = false); }
       };
     });
   });
@@ -293,6 +304,8 @@ async function loadTours() {
   if (error) return alert(error.message);
   $("tours").innerHTML = "";
   const { data: links } = await db.from("group_links").select("*");
+  const { data: rooms, error: roomError } = await db.from("cms_match_rooms").select("*");
+  if (roomError) feedback("Room publishing unavailable: apply the match rooms SQL migration.");
   const create = el("button", "➕ Create Tournament", $("tours"));
   [...data, {}].forEach(t => {
     const card = box("tours", t.id ? t.name : "New Tournament");
@@ -345,6 +358,29 @@ async function loadTours() {
         const value = link.value.trim();
         if (!value.startsWith("https://chat.whatsapp.com/")) return alert("Paste a WhatsApp group invite link.");
         run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
+      };
+      const room = (rooms || []).find(r => r.tournament_id === t.id);
+      el("h3", "Private match room", card);
+      el("p", "Publish the room ID and password to approved players only. A new notification appears when details change.", card);
+      const roomId = field(card, "Room ID", room?.room_id);
+      const password = field(card, "Room password", room?.room_password);
+      roomId.maxLength = password.maxLength = 100;
+      password.autocomplete = "off";
+      const publish = el("button", room ? "Update room & notify" : "Publish room & notify", card);
+      publish.disabled = !!roomError;
+      publish.onclick = async () => {
+        if (!roomId.value.trim() || !password.value.trim()) return alert("Enter both room ID and password.");
+        if (!confirm("Share these room details with approved players and notify them?")) return;
+        publish.disabled = true;
+        try {
+          const { data: changed, error } = await db.rpc("cms_publish_room", {
+            p_tournament: t.id, p_room_id: roomId.value.trim(), p_password: password.value.trim()
+          });
+          if (error) return alert(error.message);
+          if (!changed) return alert("Room details are unchanged. No new notification sent.");
+          await notifyPlayer(t.id, "room");
+          await loadTours();
+        } finally { publish.disabled = false; }
       };
       el("button", "Delete", card).onclick = () => deleteTour(t.id);
     }
