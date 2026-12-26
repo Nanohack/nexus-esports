@@ -666,5 +666,13 @@ function showHome(upcoming) {
     make("h3", mode + " Tournaments", home, "mode-title");
     items.forEach(t => home.appendChild(tournamentCard(t, true)));
   });
-  if (!upcoming.length) make("p", "No upcoming tournaments.", home);
+  if (!upcoming.length) make("p", "No upcoming tournaments.", home, "mode-title");
+
+  const live = allTournaments.filter(t => t.status === "live");
+  const ended = allTournaments.filter(t => t.status === "ended").slice(-4).reverse();
+  [["🔴 Live Now", live], ["🏁 Recently Ended", ended]].forEach(([title, items]) => {
+    if (!items.length) return;
+    make("h3", title, home, "mode-title");
+    items.forEach(t => home.appendChild(tournamentCard(t, false)));
+  });
 }
