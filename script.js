@@ -303,6 +303,8 @@ function nextPayment() {
 
 async function submitRegistration() {
   if (!currentUser || !selectedTournament) return;
+  const permission = await db.rpc("cms_can_register");
+  if (permission.error || !permission.data) return alert("Registration unavailable. Contact support.");
 
   const file = document.getElementById("paymentProof").files[0];
   if (!file) {
@@ -329,6 +331,7 @@ async function submitRegistration() {
 
   const { error } = await db.from("registrations").insert({
     user_id: currentUser.id,
+    status: "pending", admin_hidden: false, position: null, kills: null, points: null, prize_won: null,
     tournament_id: selectedTournament.id,
     players: getPlayers().filter(p => p.name && p.uid),
     payment_method: document.getElementById("paymentMethod").value,
@@ -401,6 +404,12 @@ async function loadSettings() {
   set("#home .hero p", "hero_text");
   set("#rules .card", "rules");
   set("#help p", "help");
+  if (settings.support_text && !document.querySelector("#support p")) {
+    document.querySelector("#support").appendChild(document.createElement("p"));
+  }
+  set("#support p", "support_text");
+  set("#home .hero button", "join_label");
+  set("#home > h2:last-of-type", "community_title");
   set("#privacy p", "privacy");
   document.getElementById("paymentMethod").onchange = showPayment;
   showPayment();
@@ -778,3 +787,4 @@ make("button", "🔔 Allow Phone Notifications", document.getElementById("home")
 document.querySelector(".login-box").insertAdjacentHTML("beforeend",
   '<small>Free Fire tournament registration by Qasim Khan. We never ask for your game or bank password.</small>' +
   '<p><a href="/about.html" style="color:#4cd2ff">About, Rules, Refunds, Privacy &amp; Contact</a></p>');
+
