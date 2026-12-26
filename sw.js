@@ -4,5 +4,6 @@ self.addEventListener("push", event => {
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  event.waitUntil(clients.openWindow("/"));
+  const target = event.notification.data?.url === "/admin.html" ? "/admin.html" : "/";
+  event.waitUntil(clients.openWindow(target));
 });
