@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nexus Esports</title>
+  <link rel="stylesheet" href="style.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="loginPage" class="auth">
+  <div class="glass login-box">
+    <h1>⚡ NEXUS <span>ESPORTS</span></h1>
+    <h2>Welcome Back</h2>
+
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+
+    <button onclick="login()">Login</button>
+    <button class="google" onclick="googleLogin()">
+      Continue with Google
+    </button>
+
+    <p onclick="signup()">Create Account</p>
+    <p onclick="resetPassword()">Forgot Password?</p>
+
+    <div id="authMessage"></div>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="hidden">
+
+  <header>
+    <button onclick="toggleMenu()">☰</button>
+    <h2>NEXUS ESPORTS</h2>
+    <button onclick="logout()">Logout</button>
+  </header>
+
+  <aside id="sidebar">
+    <a onclick="showPage('home')">🏠 Home</a>
+    <a onclick="showPage('registration')">🎮 Registrations</a>
+    <a onclick="showPage('rules')">📜 Rules</a>
+    <a onclick="showPage('upcoming')">⏳ Upcoming</a>
+    <a onclick="showPage('live')">🔴 Live Tournament</a>
+    <a onclick="showPage('ended')">🏁 Ended</a>
+    <a onclick="showPage('winners')">🏆 Winners</a>
+    <a onclick="showPage('help')">❓ Help</a>
+    <a onclick="showPage('support')">🎧 Support</a>
+    <a onclick="showPage('contact')">📞 Contact Us</a>
+    <a onclick="showPage('community')">🌐 Community</a>
+    <a onclick="showPage('privacy')">🔒 Privacy Policy</a>
+  </aside>
+
+  <main>
+
+    <div id="home" class="page">
+      <div class="hero glass">
+        <h1>THE BATTLE STARTS HERE</h1>
+        <p>Compete. Conquer. Win.</p>
+        <button onclick="showPage('registration')">
+          Join Tournament
+        </button>
+      </div>
+
+      <h2>Upcoming Tournaments</h2>
+      <div id="homeTournaments" class="cards"></div>
+
+      <h2>Join Our Community</h2>
+      <button onclick="openCommunity()">WhatsApp</button>
+      <button onclick="openTikTok()">TikTok</button>
+    </div>
+
+    <div id="registration" class="page hidden">
+      <h2>Tournament Registration</h2>
+      <div id="tournaments" class="cards"></div>
+    </div>
+
+    <div id="playerForm" class="page hidden">
+      <h2 id="selectedTournament"></h2>
+      <div id="players"></div>
+      <button onclick="nextPayment()">Next</button>
+    </div>
+
+    <div id="payment" class="page hidden">
+      <h2>Payment Verification</h2>
+
+      <select id="paymentMethod">
+        <option>EasyPaisa</option>
+        <option>JazzCash</option>
+        <option>Bank Transfer</option>
+      </select>
+
+      <div class="glass payment-info">
+        <p>Account: ADD YOUR NAME</p>
+        <p>Number: ADD YOUR NUMBER</p>
+      </div>
+
+      <label>Upload payment screenshot</label>
+      <input id="paymentProof" type="file"
+        accept="image/png,image/jpeg,image/webp">
+
+      <button onclick="submitRegistration()">
+        Submit Registration
+      </button>
+    </div>
+
+    <div id="rules" class="page hidden">
+      <h2>Tournament Rules</h2>
+      <div class="glass card">
+        <p>1. Hacking is prohibited.</p>
+        <p>2. Teaming is prohibited.</p>
+        <p>3. Fake payment screenshots are prohibited.</p>
+        <p>4. Players must join on time.</p>
+        <p>5. Admin decision will be final.</p>
+      </div>
+    </div>
+
+    <div id="upcoming" class="page hidden">
+      <h2>Upcoming Tournaments</h2>
+      <div id="upcomingList" class="cards"></div>
+    </div>
+
+    <div id="live" class="page hidden">
+      <h2>Live Tournaments</h2>
+      <div id="liveList" class="cards"></div>
+    </div>
+
+    <div id="ended" class="page hidden">
+      <h2>Ended Tournaments</h2>
+      <div id="endedList" class="cards"></div>
+    </div>
+
+    <div id="winners" class="page hidden">
+      <h2>🏆 Winners</h2>
+      <div id="winnerList" class="cards"></div>
+    </div>
+
+    <div id="help" class="page hidden">
+      <h2>Help Center</h2>
+      <p>Select a tournament, enter your game details and upload payment proof.</p>
+    </div>
+
+    <div id="support" class="page hidden">
+      <h2>Support</h2>
+      <button onclick="openCommunity()">WhatsApp Channel</button>
+      <button onclick="openTikTok()">TikTok</button>
+    </div>
+
+    <div id="contact" class="page hidden">
+      <h2>Contact Us</h2>
+      <input placeholder="Your Name">
+      <input placeholder="Your Email">
+      <textarea placeholder="Your Message"></textarea>
+      <button onclick="alert('Contact backend abhi connect nahi hai')">
+        Send Message
+      </button>
+    </div>
+
+    <div id="community" class="page hidden">
+      <h2>Join Our Community</h2>
+      <button onclick="openCommunity()">WhatsApp Channel</button>
+      <button onclick="openTikTok()">TikTok</button>
+    </div>
+
+    <div id="privacy" class="page hidden">
+      <h2>Privacy Policy</h2>
+      <p>Your information is used for tournament registration and verification.</p>
+    </div>
+
+  </main>
+</section>
+
+</body>
+</html>
