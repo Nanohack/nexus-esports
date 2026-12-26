@@ -10,7 +10,7 @@ revoke all on schema private from public, anon, authenticated;
 
 create table if not exists private.tournament_push_state (
   tournament_id uuid primary key references public.tournaments(id) on delete cascade,
-  last_status text not null check (last_status in ('upcoming', 'live', 'ended')),
+  last_status text not null check (last_status in ('scheduled', 'upcoming', 'live', 'ended')),
   updated_at timestamptz not null default now()
 );
 revoke all on table private.tournament_push_state from public, anon, authenticated;
@@ -56,7 +56,7 @@ as $$
 begin
   if not new.deleted then
     insert into private.tournament_push_state(tournament_id, last_status)
-    values (new.id, 'upcoming')
+    values (new.id, 'scheduled')
     on conflict (tournament_id) do nothing;
 
     perform private.send_tournament_push(
@@ -78,6 +78,7 @@ for each row execute function private.on_tournament_insert_push();
 insert into private.tournament_push_state(tournament_id, last_status)
 select id,
   case
+    when now() < match_date - interval '30 minutes' then 'scheduled'
     when now() < match_date then 'upcoming'
     when now() < match_date + interval '1 hour' then 'live'
     else 'ended'
@@ -103,6 +104,7 @@ begin
     where deleted = false
   loop
     v_status := case
+      when now() < r.match_date - interval '30 minutes' then 'scheduled'
       when now() < r.match_date then 'upcoming'
       when now() < r.match_date + interval '1 hour' then 'live'
       else 'ended'
