@@ -430,3 +430,57 @@ function addLogo(selector) {
 }
 addLogo(".login-box h1");
 addLogo("header h2");
+
+// Side menu
+const ICONS = {
+  home: "M3 11l9-8 9 8M5 10v10h14V10",
+  game: "M7 7h10a5 5 0 010 10H7A5 5 0 017 7zM6 12h4M8 10v4M16 12h1",
+  trophy: "M8 4h8v5a4 4 0 01-8 0zM8 6H4a4 4 0 004 5M16 6h4a4 4 0 01-4 5M12 13v5M8 20h8",
+  rules: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4",
+  chat: "M4 5h16v11H9l-5 4z",
+  help: "M4 14v-2a8 8 0 0116 0v2M4 14h4v5H4zM16 14h4v5h-4z",
+  lock: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"
+};
+
+function menuItem(page, text, icon) {
+  const svg = icon
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${ICONS[icon]}"/></svg>`
+    : "";
+  return `<a data-page="${page}" onclick="showPage('${page}')">${svg}${text}</a>`;
+}
+
+document.getElementById("sidebar").innerHTML =
+  `<div class="profile glass"><span id="avatar">N</span><b id="userName">Player</b></div>` +
+  menuItem("home", "Home", "home") +
+  menuItem("registration", "Tournaments", "game") +
+  `<div class="sub">` +
+    menuItem("registration", "Registrations") +
+    menuItem("upcoming", "Upcoming") +
+    menuItem("live", "Live") +
+    menuItem("ended", "Ended") +
+  `</div>` +
+  menuItem("winners", "Winners &amp; Leaderboard", "trophy") +
+  menuItem("rules", "Rules &amp; Fair Play", "rules") +
+  menuItem("community", "Community", "chat") +
+  menuItem("support", "Support &amp; Help", "help") +
+  menuItem("privacy", "Privacy Policy", "lock");
+
+document.querySelector('#sidebar a[data-page="home"]').classList.add("active");
+
+document.addEventListener("click", event => {
+  const link = event.target.closest("#sidebar a");
+  if (link) {
+    document.querySelectorAll("#sidebar a").forEach(a => a.classList.toggle("active", a === link));
+  }
+  if (!event.target.closest("#sidebar, header")) {
+    document.getElementById("sidebar").classList.remove("open");
+  }
+});
+
+db.auth.onAuthStateChange((event, session) => {
+  if (!session) return;
+  const user = session.user;
+  const name = user.user_metadata.full_name || user.email.split("@")[0];
+  document.getElementById("userName").textContent = name;
+  document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
+});
