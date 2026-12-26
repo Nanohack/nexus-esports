@@ -65,6 +65,20 @@ async function load() {
       load();
     };
 
+    if (r.status === "approved") {
+      const inputs = ["position", "kills", "points", "prize_won"].map(key => {
+        el("label", key.replace("_", " "), card);
+        const input = el("input", "", card);
+        input.type = "number";
+        input.value = r[key] ?? "";
+        return [key, input];
+      });
+      el("button", "Save Result", card).onclick = async () => {
+        const row = Object.fromEntries(inputs.map(([k, i]) => [k, i.value === "" ? null : Number(i.value)]));
+        const { error } = await db.from("registrations").update(row).eq("id", r.id);
+        alert(error ? error.message : "Saved.");
+      };
+    }
     if (r.status !== "pending") return;
 
     el("button", "View Screenshot", card).onclick = async () => {

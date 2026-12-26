@@ -311,6 +311,7 @@ async function submitRegistration() {
     players: getPlayers().filter(p => p.name && p.uid),
     payment_method: document.getElementById("paymentMethod").value,
     payment_path: path,
+    team_name: currentUser.user_metadata.team_name || null,
     whatsapp: document.getElementById("whatsappNumber").value.trim()
   });
 
@@ -484,3 +485,128 @@ db.auth.onAuthStateChange((event, session) => {
   document.getElementById("userName").textContent = name;
   document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
 });
+
+// My Profile
+document.querySelector("main").insertAdjacentHTML("beforeend", `
+  <div id="profile" class="page hidden">
+    <div class="glass hero"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pButtons"></div></div>
+    <h2>🏆 Tournament History &amp; Results</h2>
+    <div id="pTabs"></div><div id="pHistory"></div>
+  </div>`);
+
+function make(tag, text, parent, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.appendChild(el);
+  return el;
+}
+
+async function saveProfile(data) {
+  const { data: result, error } = await db.auth.updateUser({ data });
+  if (error) return alert(error.message);
+  currentUser = result.user;
+  openProfile();
+}
+
+function uploadPicture(key) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.onchange = async () => {
+    const path = `${currentUser.id}/${crypto.randomUUID()}`;
+    const bucket = db.storage.from("avatars");
+    const { error } = await bucket.upload(path, input.files[0]);
+    if (error) return alert(error.message);
+    saveProfile({ [key]: bucket.getPublicUrl(path).data.publicUrl });
+  };
+  input.click();
+}
+
+async function myEntries() {
+  const { data, error } = await db.from("registrations")
+    .select("*, tournaments(name, match_date, image_url)")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: false });
+  if (error) alert(error.message);
+  return data || [];
+}
+
+async function openProfile(tab = "All") {
+  showPage("profile");
+  const meta = currentUser.user_metadata;
+  const handle = currentUser.email.split("@")[0];
+  const info = document.getElementById("pInfo");
+  info.innerHTML = "";
+  [meta.photo, meta.team_logo].filter(Boolean).forEach(url => make("img", "", info, "pic").src = url);
+  make("h2", meta.display_name || meta.full_name || handle, info);
+  make("p", "@" + handle, info);
+  make("p", "Team: " + (meta.team_name || "Not added"), info);
+
+  const buttons = document.getElementById("pButtons");
+  buttons.innerHTML = "";
+  make("button", "✏️ Edit Profile", buttons).onclick = () => {
+    const display_name = prompt("Your name", meta.display_name || meta.full_name || handle);
+    if (display_name === null) return;
+    const team_name = prompt("Team name", meta.team_name || "");
+    if (team_name !== null) saveProfile({ display_name, team_name });
+  };
+  make("button", "📷 Photo", buttons).onclick = () => uploadPicture("photo");
+  make("button", "⬆️ Upload Logo", buttons).onclick = () => uploadPicture("team_logo");
+
+  const entries = await myEntries();
+  const ended = e => timeStatus(e.tournaments.match_date) === "ended";
+  const played = entries.filter(e => e.status === "approved" && ended(e));
+  const wins = played.filter(e => e.position === 1).length;
+  const earned = played.reduce((sum, e) => sum + Number(e.prize_won || 0), 0);
+
+  const stats = document.getElementById("pStats");
+  stats.innerHTML = "";
+  [["Tournaments", played.length], ["Wins", wins],
+   ["Win Rate", (played.length ? Math.round(wins / played.length * 100) : 0) + "%"],
+   ["Earnings", "Rs. " + earned]].forEach(([label, value]) => {
+    const box = make("div", "", stats, "glass");
+    make("small", label, box);
+    make("b", value, box);
+  });
+
+  const filters = {
+    All: () => true,
+    Played: e => e.status === "approved" && ended(e),
+    Ended: ended,
+    Upcoming: e => timeStatus(e.tournaments.match_date) === "upcoming"
+  };
+  const tabs = document.getElementById("pTabs");
+  tabs.innerHTML = "";
+  Object.keys(filters).forEach(name => {
+    make("button", (name === tab ? "✓ " : "") + name, tabs).onclick = () => openProfile(name);
+  });
+
+  const history = document.getElementById("pHistory");
+  history.innerHTML = "";
+  const shown = entries.filter(filters[tab]);
+  if (!shown.length) make("p", "No tournaments yet.", history);
+  shown.forEach(e => {
+    const card = make("div", "", history, "glass row");
+    if (e.tournaments.image_url) make("img", "", card).src = e.tournaments.image_url;
+    const text = make("div", "", card);
+    make("b", e.tournaments.name, text);
+    make("p", new Date(e.tournaments.match_date).toLocaleDateString() + " • " + (e.team_name || e.players[0].name), text);
+    make("p", e.position ? "🏅 Position: " + e.position : "Status: " + e.status, text);
+    if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0} | Prize: Rs. ${e.prize_won ?? 0}`, text);
+  });
+}
+
+const headerBar = document.querySelector("header");
+const logoutButton = headerBar.lastElementChild;
+make("button", "🔔", headerBar).onclick = async () => {
+  const list = (await myEntries()).slice(0, 5).map(e => e.tournaments.name + ": " + e.status);
+  alert(list.join("\n") || "No notifications.");
+};
+make("button", "👤", headerBar).onclick = () => openProfile();
+headerBar.appendChild(logoutButton);
+
+const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
+[["▦ Dashboard", () => showPage("home")], ["🏆 Tournaments", () => showPage("registration")],
+ ["👥 My Team", () => openProfile()], ["📊 Winners", () => showPage("winners")]]
+  .forEach(([text, action]) => make("button", text, nav).onclick = action);

@@ -39,3 +39,12 @@ button{background:linear-gradient(90deg,#00d2ff,#7c3aed)}
 #sidebar a.active{background:#1c2c4d}
 #sidebar .sub{margin-left:24px;border-left:2px solid #2a3d63;padding-left:8px}
 #sidebar .sub a{padding:9px 13px;color:#a9bbd8}
+header button{padding:9px 10px;margin:0}
+header h2{font-size:15px;white-space:nowrap;overflow:hidden}
+main{padding-bottom:90px}
+.pic{width:80px;height:80px;border-radius:50%;object-fit:cover;margin-right:8px;border:2px solid #00d2ff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.stats .glass{padding:8px 2px}.stats small,.stats b{display:block;font-size:12px}
+.row{display:flex;gap:12px;margin:10px 0}.row img{width:80px;height:80px;border-radius:10px;object-fit:cover}.row p{margin:4px 0;font-size:13px}
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1226;border-top:1px solid #1f3b66}
+.bottom button{background:none;font-size:11px;margin:0;padding:14px 2px}
