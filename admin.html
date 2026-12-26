@@ -34,6 +34,8 @@ function el(tag, text, parent) {
   return e;
 }
 
+const opened = new Set();
+
 async function load() {
   const { data, error } = await db.from("registrations")
     .select("*, tournaments(name)")
@@ -42,8 +44,17 @@ async function load() {
   if (error) return alert(error.message);
 
   $("list").innerHTML = data.length ? "" : "No registrations yet.";
-  data.forEach(r => {
-    const card = el("div", "", $("list"));
+  const groups = {};
+  data.forEach(r => (groups[r.tournament_id] ||= []).push(r));
+  Object.entries(groups).forEach(([id, entries]) => {
+    const group = el("details", "", $("list"));
+    group.className = "glass card";
+    group.open = opened.has(id);
+    group.ontoggle = () => group.open ? opened.add(id) : opened.delete(id);
+    const count = status => entries.filter(r => r.status === status).length;
+    el("summary", `${entries[0].tournaments.name} | Pending ${count("pending")} | Approved ${count("approved")} | Rejected ${count("rejected")}`, group);
+    entries.forEach(r => {
+    const card = el("div", "", group);
     card.className = "glass card";
     el("h3", r.tournaments.name + " - " + r.status.toUpperCase(), card);
     r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
@@ -91,6 +102,7 @@ async function load() {
         load();
       };
     });
+  });
   });
 }
 
@@ -156,6 +168,11 @@ async function loadTours() {
         if (error) return alert(error.message);
         row.image_url = images.getPublicUrl(path).data.publicUrl;
       }
+      const start = new Date(row.match_date).getTime(), hour = 60 * 60 * 1000;
+      const clash = data.find(x => x.id !== t.id &&
+        Math.abs(new Date(x.match_date).getTime() - start) < hour);
+      if (clash) return alert("Time clash: " + clash.name + " is at " +
+        new Date(clash.match_date).toLocaleString() + ". Choose a time at least 1 hour apart.");
       const table = db.from("tournaments");
       run(t.id ? table.update(row).eq("id", t.id) : table.insert(row), loadTours);
     };
