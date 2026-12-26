@@ -51,7 +51,7 @@ module.exports = async (req, res) => {
 
   const tournamentName = registration.tournaments?.name || "Tournament";
   const playerName = registration.team_name || registration.players?.[0]?.name || "A player";
-  const payload = JSON.stringify({ title: "New tournament registration", body: playerName + " registered for " + tournamentName + ". Open Nexus Admin to review." });
+  const payload = JSON.stringify({ title: "New tournament registration", body: playerName + " registered for " + tournamentName + ". Tap to review.", url: "/admin.html" });
   let sent = 0, failed = 0;
   const expired = [];
   for (let i = 0; i < (devices || []).length; i += 20) {
