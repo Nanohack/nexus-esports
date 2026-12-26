@@ -132,6 +132,7 @@ async function openDashboard() {
   document.getElementById("welcomeName").textContent = "Welcome, " + name;
   await loadTournaments();
   await loadWinners();
+  setTimeout(maybeShowNotificationPrompt, 1800);
 }
 
 async function loadTournaments() {
@@ -917,6 +918,54 @@ async function enablePush() {
     endpoint: subscription.endpoint, user_id: currentUser.id, subscription: subscription.toJSON()
   });
   alert(error ? error.message : "Notifications ON ho gayi.");
+}
+
+function maybeShowNotificationPrompt() {
+  if (!currentUser || !settings.vapid_public ||
+      !("Notification" in window) || !("serviceWorker" in navigator) ||
+      !("PushManager" in window) || Notification.permission !== "default") return;
+  const dismissedKey = "nexus-push-prompt-dismissed:" + currentUser.id;
+  if (localStorage.getItem(dismissedKey) === "1") return;
+  if (document.getElementById("consent")) {
+    setTimeout(maybeShowNotificationPrompt, 1200);
+    return;
+  }
+  if (document.getElementById("nexusPushPrompt")) return;
+
+  const overlay = make("div", "", document.body, "push-prompt-overlay");
+  overlay.id = "nexusPushPrompt";
+  const box = make("div", "", overlay, "glass push-prompt-card");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-labelledby", "pushPromptTitle");
+  make("div", "🔔", box, "push-prompt-icon");
+  const heading = make("h2", "Never miss a tournament update", box);
+  heading.id = "pushPromptTitle";
+  make("p", "Allow notifications for registration approvals, match room details, tournament announcements and important updates from Nexus Esports.", box);
+  const allow = make("button", "Allow Notifications", box, "primary");
+  allow.onclick = async () => {
+    allow.disabled = true;
+    allow.textContent = "Enabling…";
+    try {
+      await enablePush();
+      if (Notification.permission === "granted") {
+        localStorage.setItem(dismissedKey, "1");
+        overlay.remove();
+      } else {
+        localStorage.setItem(dismissedKey, "1");
+        overlay.remove();
+      }
+    } catch (error) {
+      allow.disabled = false;
+      allow.textContent = "Try Again";
+      make("p", error.message || "Could not enable notifications. Please try again.", box, "push-prompt-error");
+    }
+  };
+  const later = make("button", "Not Now", box, "secondary");
+  later.onclick = () => {
+    localStorage.setItem(dismissedKey, "1");
+    overlay.remove();
+  };
 }
 
 make("button", "Enable phone notifications", document.querySelector("#home .community-strip .actions"), "secondary").onclick = enablePush;
