@@ -137,12 +137,13 @@ async function loadTours() {
     const d = t.match_date ? new Date(t.match_date) : null;
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
     const date = field(card, "Date", local, "datetime-local");
+    const tiktok = field(card, "TikTok ID (live)", t.tiktok_id);
     const picture = field(card, "Card image", "", "file");
     picture.accept = "image/*";
     el("button", "Save", card).onclick = async () => {
       if (!name.value || !date.value) return alert("Enter name and date.");
       const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
-        prize: Number(prize.value), match_date: new Date(date.value).toISOString() };
+        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim() };
       const image = picture.files[0];
       if (image) {
         const path = crypto.randomUUID();

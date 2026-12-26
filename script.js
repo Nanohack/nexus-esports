@@ -212,6 +212,20 @@ function tournamentCard(t, register) {
     card.appendChild(el);
   });
 
+  const tiktok = (t.tiktok_id || "").trim().replace(/^@/, "");
+  if (tiktok && t.status !== "ended") {
+    const id = document.createElement("p");
+    id.textContent = "TikTok: @" + tiktok;
+    card.appendChild(id);
+    if (t.status === "live") {
+      const watch = document.createElement("button");
+      watch.textContent = "🔴 Watch Live";
+      watch.onclick = () => location.href =
+        "https://www.tiktok.com/@" + encodeURIComponent(tiktok) + "/live";
+      card.appendChild(watch);
+    }
+  }
+
   if (register) {
     const button = document.createElement("button");
     button.textContent = "Register Now";
