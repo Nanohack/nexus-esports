@@ -5,6 +5,7 @@ This feature sends browser push notifications to every player who has enabled **
 ## Events
 - A newly published paid tournament: **New Tournament**
 - A newly published free tournament: **New Free Tournament**
+- 30 minutes before match time: **Tournament Coming Up**
 - At the match start time: **Tournament is LIVE**
 - One hour after the match start time: **Tournament Ended**
 
