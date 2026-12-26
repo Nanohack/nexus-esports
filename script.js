@@ -696,3 +696,10 @@ function showHome(upcoming) {
     items.forEach(t => home.appendChild(tournamentCard(t, false)));
   });
 }
+
+// Sirf Google login: email, password aur Create Account hata diye
+document.querySelectorAll(
+  '#email, #password, button[onclick="login()"], p[onclick="signup()"], p[onclick="resetPassword()"]'
+).forEach(el => el.remove());
+document.querySelector(".login-box h2").textContent = "Welcome";
+document.querySelector(".login-box .google").textContent = "Sign in with Google";
