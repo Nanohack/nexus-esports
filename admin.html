@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus Admin</title>
+<style>
+body{font-family:sans-serif;background:#050b18;color:#fff;margin:0;padding:16px}
+.card{border:1px solid #1d5f8a;border-radius:14px;padding:14px;margin:10px 0;background:#0b1830}
+input,select,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #2a80b8;margin:4px 0;background:#08142a;color:#fff}
+input,select{width:100%;box-sizing:border-box}
+button{background:#0d7ef5}
+img{max-width:100%;display:block}
+</style>
+</head>
+<body>
+<h1>⚡ Nexus Admin</h1>
+<p id="msg">Loading...</p>
+<div id="panel" hidden>
+  <div class="card">
+    <h2>Add Tournament</h2>
+    <input id="tName" placeholder="Name">
+    <select id="tMode"><option>Solo</option><option>Duo</option><option selected>Squad</option><option>Clash Squad</option></select>
+    <input id="tFee" type="number" placeholder="Entry fee" value="250">
+    <input id="tPrize" type="number" placeholder="Prize" value="0">
+    <input id="tDate" type="datetime-local">
+    <button id="add">Add</button>
+  </div>
+  <h2>Registrations</h2>
+  <div id="list"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://rkklgzckvnzpzbsijxdi.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJra2xnemNrdm56cHpic2lqeGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNzcwMjksImV4cCI6MjExMzg1MzAyOX0.Rzlcgx4gcRK8I8Y94PJ7gONDjTZwTPwM7BoV5c3J0NM";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+
+function el(tag, text, parent) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+
+async function load() {
+  const { data, error } = await db.from("registrations")
+    .select("*, tournaments(name)")
+    .order("created_at", { ascending: false });
+  if (error) return alert(error.message);
+
+  $("list").innerHTML = data.length ? "" : "No registrations yet.";
+  data.forEach(r => {
+    const card = el("div", "", $("list"));
+    card.className = "card";
+    el("h3", r.tournaments.name + " (" + r.status + ")", card);
+    r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
+    el("p", "Payment: " + r.payment_method, card);
+
+    el("button", "View Screenshot", card).onclick = async () => {
+      const { data, error } = await db.storage.from("payment-proofs")
+        .createSignedUrl(r.payment_path, 300);
+      if (error) return alert(error.message);
+      el("img", "", card).src = data.signedUrl;
+    };
+
+    ["approved", "rejected"].forEach(status => {
+      el("button", status === "approved" ? "Approve" : "Reject", card).onclick = async () => {
+        const { error } = await db.from("registrations").update({ status }).eq("id", r.id);
+        if (error) return alert(error.message);
+        load();
+      };
+    });
+  });
+}
+
+$("add").onclick = async () => {
+  const name = $("tName").value.trim();
+  const date = $("tDate").value;
+  if (!name || !date) return alert("Enter name and date.");
+  const { error } = await db.from("tournaments").insert({
+    name,
+    mode: $("tMode").value,
+    entry_fee: Number($("tFee").value),
+    prize: Number($("tPrize").value),
+    match_date: new Date(date).toISOString()
+  });
+  alert(error ? error.message : "Tournament added.");
+};
+
+async function init() {
+  const { data } = await db.auth.getSession();
+  if (!data.session) {
+    $("msg").innerHTML = 'Pehle <a href="/" style="color:#4cf">website par login</a> karein, phir yeh page kholein.';
+    return;
+  }
+  const { data: admin, error } = await db.rpc("is_admin");
+  if (error || !admin) {
+    $("msg").textContent = "Access denied.";
+    return;
+  }
+  $("msg").textContent = "";
+  $("panel").hidden = false;
+  load();
+}
+init();
+</script>
+</body>
+</html>
