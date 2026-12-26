@@ -56,3 +56,25 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 .steps-grid article{padding:15px;border:1px solid #3b3050;border-radius:12px;background:#151222;display:grid;gap:6px}
 .steps-grid b{color:var(--purple);font-size:12px;letter-spacing:.12em}.steps-grid strong{font-size:14px}.steps-grid small{font-size:12px;line-height:1.45}
 @media(max-width:700px){.countdown-panel{align-items:flex-start;flex-direction:column;padding:18px}.countdown-timer{width:100%;grid-template-columns:repeat(4,minmax(0,1fr))}.countdown-part{min-width:0}.countdown-part strong{font-size:20px}.champion-grid{grid-template-columns:1fr}.champion-card{padding:12px}.champion-image,.champion-rank{width:54px;height:54px}.steps-grid{grid-template-columns:1fr}.join-steps{padding:17px}}
+
+/* Professional centered authentication */
+.auth{min-height:100svh;display:grid;grid-template-columns:1fr;place-items:center;max-width:560px;margin:0 auto;padding:24px}
+.auth-feature{display:none}
+.login-box{max-width:480px;padding:clamp(26px,5vw,42px);border-radius:22px}
+.login-box .logo{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 16px}
+.login-box h1,.login-box h2,.login-box .login-intro{text-align:center}
+.login-box h2{margin:22px 0 8px}.login-box .login-intro{margin-bottom:24px}
+.login-box label{display:block;font-size:13px;font-weight:700;margin-top:12px;color:#d7cbed}
+.login-box input{margin:7px 0 4px}
+.login-box #loginButton,.login-box #phoneAction,.login-box #resetPasswordWrap button{width:100%;margin-top:16px;min-height:50px}
+.login-box .forgot-link{display:block;margin:8px 0 0 auto;padding:5px 0;border:0;background:transparent;color:#c7b5ff;min-height:34px}
+.auth-hint{font-size:12px;line-height:1.5;margin:8px 0 12px}
+.auth-divider{display:flex;align-items:center;gap:12px;color:#817792;font-size:11px;margin:18px 0 4px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;background:#342b46;flex:1}
+.login-box .google{margin:8px 0 14px}.auth-switch{text-align:center;font-size:13px;margin:8px 0 16px}
+.link-button{border:0;background:none;color:#b99aff;padding:4px;min-height:32px}
+#authMessage{font-size:13px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}
+#authMessage:empty{display:none}#authMessage.error-message{color:#ff9da9}#authMessage.success-message{color:#83e7c1}
+.auth-legal{font-size:11px!important;text-align:center;color:#9288a5;line-height:1.6!important;margin-top:10px}
+.auth-about{text-align:center;margin-top:10px!important}
+@media(max-width:520px){.auth{padding:18px;min-height:100svh}.login-box{padding:25px 21px}.login-box h2{font-size:28px}}
