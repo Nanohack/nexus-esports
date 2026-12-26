@@ -34,6 +34,32 @@ function el(tag, text, parent) {
   return e;
 }
 
+async function notifyPlayer(id) {
+  try {
+    const { data } = await db.auth.getSession();
+    const response = await fetch("/api/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + data.session.access_token },
+      body: JSON.stringify({ id })
+    });
+    const result = await response.json();
+    alert(response.ok ? "Notification sent to " + result.sent + " device(s)." : result.error);
+  } catch {
+    alert("Saved, but notification not sent.");
+  }
+}
+
+async function makeKeys() {
+  if (!confirm("Create new keys? Old subscriptions will stop working.")) return;
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  const publicKey = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const privateKey = (await crypto.subtle.exportKey("jwk", pair.privateKey)).d;
+  const { error } = await db.from("settings").upsert({ key: "vapid_public", value: publicKey });
+  if (error) return alert(error.message);
+  prompt("Copy this PRIVATE key into Vercel as VAPID_PRIVATE_KEY. Do not share it.", privateKey);
+}
+
 const opened = new Set();
 
 async function load() {
@@ -99,6 +125,7 @@ async function load() {
       el("button", status === "approved" ? "Approve" : "Reject", card).onclick = async () => {
         const { error } = await db.from("registrations").update({ status }).eq("id", r.id);
         if (error) return alert(error.message);
+        await notifyPlayer(r.id);
         load();
       };
     });
@@ -250,6 +277,8 @@ async function loadSets() {
     el("button", "Save " + title, card).onclick = () =>
       run(db.from("settings").upsert(inputs.map(([key, i]) => ({ key, value: i.value.trim() }))));
   });
+
+  el("button", "Create Push Keys", box("sets", "Phone Notifications")).onclick = makeKeys;
 
   const card = box("sets", "Background Photo");
   if (saved.background) el("img", "", card).src = saved.background;

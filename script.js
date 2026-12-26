@@ -748,3 +748,28 @@ db.auth.onAuthStateChange((event, session) => {
   if (session) setTimeout(() => checkNotifications(false), 1500);
 });
 setInterval(() => checkNotifications(false), 60000);
+
+// Phone notifications (Web Push)
+document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
+
+async function enablePush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return alert("Is browser mein notifications nahi. iPhone par pehle Add to Home Screen karein.");
+  }
+  if (await Notification.requestPermission() !== "granted") return alert("Notifications blocked.");
+  if (!settings.vapid_public) return alert("Notifications abhi setup nahi hui.");
+  await navigator.serviceWorker.register("/sw.js");
+  const worker = await navigator.serviceWorker.ready;
+  const raw = atob(settings.vapid_public.replace(/-/g, "+").replace(/_/g, "/"));
+  const subscription = await worker.pushManager.getSubscription() ||
+    await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0))
+    });
+  const { error } = await db.from("push_subscriptions").upsert({
+    endpoint: subscription.endpoint, user_id: currentUser.id, subscription: subscription.toJSON()
+  });
+  alert(error ? error.message : "Notifications ON ho gayi.");
+}
+
+make("button", "🔔 Allow Phone Notifications", document.getElementById("home")).onclick = enablePush;
