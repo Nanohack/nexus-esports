@@ -167,6 +167,22 @@ async function loadSets() {
     el("button", "Save " + title, card).onclick = () =>
       run(db.from("settings").upsert(inputs.map(([key, i]) => ({ key, value: i.value.trim() }))));
   });
+
+  const card = box("sets", "Background Photo");
+  if (saved.background) el("img", "", card).src = saved.background;
+  const file = field(card, "Photo", "", "file");
+  file.accept = "image/*";
+  const save = url => run(db.from("settings").upsert({ key: "background", value: url }), loadSets);
+  el("button", "Upload Photo", card).onclick = async () => {
+    const image = file.files[0];
+    if (!image) return alert("Choose a photo.");
+    const path = crypto.randomUUID();
+    const images = db.storage.from("winner-images");
+    const { error } = await images.upload(path, image);
+    if (error) return alert(error.message);
+    save(images.getPublicUrl(path).data.publicUrl);
+  };
+  el("button", "Remove Photo", card).onclick = () => save("");
 }
 
 document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () =>

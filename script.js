@@ -351,6 +351,10 @@ async function loadSettings() {
       el.style.whiteSpace = "pre-line";
     }
   };
+  if (settings.background) {
+    document.body.style.background =
+      `linear-gradient(rgba(5,11,24,.7), rgba(5,11,24,.7)), url("${settings.background}") center / cover fixed`;
+  }
   set("#home .hero h1", "hero_title");
   set("#home .hero p", "hero_text");
   set("#rules .card", "rules");
