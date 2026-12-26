@@ -16,32 +16,31 @@
 
 <!-- LOGIN -->
 <section id="loginPage" class="auth">
-  <div class="auth-feature">
-    <div class="auth-feature-content">
-      <div class="eyebrow"><span class="dot"></span> FREE FIRE COMMUNITY TOURNAMENTS</div>
-      <h2>Your arena.<br>Your legacy.</h2>
-      <p>Register your squad, compete in tournaments and follow every result in one place.</p>
-      <div class="auth-modes"><span>SOLO</span><span>DUO</span><span>SQUAD</span><span>CLASH SQUAD</span></div>
-    </div>
+ <div class="glass login-box">
+  <img class="logo" src="logo.svg" alt="Nexus Esports logo">
+  <h1>⚡ NEXUS <span>ESPORTS</span></h1>
+  <h2 id="authTitle">Welcome Back</h2>
+  <p class="login-intro" id="authIntro">Sign in to your Nexus player account.</p>
+  <div id="emailAuthFields">
+   <label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+   <button id="loginButton" class="primary" onclick="login()">Sign In</button>
+   <button class="text-button forgot-link" onclick="resetPassword()">Forgot password?</button>
   </div>
-  <div class="glass login-box">
-    <h1>⚡ NEXUS <span>ESPORTS</span></h1>
-    <h2>Welcome Back</h2>
-    <p class="login-intro">Sign in to your Nexus player account.</p>
-
-    <input id="email" type="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Password">
-
-    <button onclick="login()">Login</button>
-    <button class="google" onclick="googleLogin()">
-      Continue with Google
-    </button>
-
-    <p onclick="signup()">Create Account</p>
-    <p onclick="resetPassword()">Forgot Password?</p>
-
-    <div id="authMessage"></div>
+  <div id="phoneAuthFields" class="hidden">
+   <label for="phone">Mobile number</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+92 3XX XXXXXXX">
+   <p class="auth-hint">Enter your number with country code. We will send a verification code by SMS.</p>
+   <div id="phoneOtpWrap" class="hidden"><label for="phoneOtp">SMS verification code</label><input id="phoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"></div>
+   <button id="phoneAction" class="primary" onclick="startPhoneSignup()">Send verification code</button>
   </div>
+  <div id="resetPasswordWrap" class="hidden"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button class="primary" onclick="saveNewPassword()">Update password</button></div>
+  <div class="auth-divider"><span>OR</span></div>
+  <button class="google" onclick="googleLogin()">Continue with Google</button>
+  <p class="auth-switch"><span id="authSwitchText">New to Nexus?</span> <button class="link-button" id="authSwitch" onclick="signup()">Sign up with phone</button></p>
+  <div id="authMessage" role="status" aria-live="polite"></div>
+  <small class="auth-legal">Free Fire tournament registration by Nexus Esports. We never ask for your game or bank password.</small>
+  <p class="auth-about"><a href="/about.html">About, Rules, Refunds, Privacy &amp; Contact</a></p>
+ </div>
 </section>
 
 <!-- DASHBOARD -->
