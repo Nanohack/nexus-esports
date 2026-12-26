@@ -82,4 +82,3 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 #emailSignupFields{border:1px solid #342b46;border-radius:14px;padding:15px;margin:10px 0 16px;background:#100e1b}
 #emailSignupFields #emailSignupButton{width:100%;margin-top:14px;min-height:48px}
 #emailSignupFields .auth-hint{margin:9px 0 0}
-#phoneAuthFields{border:1px solid #342b46;border-radius:14px;padding:15px;margin:10px 0 16px;background:#100e1b}
