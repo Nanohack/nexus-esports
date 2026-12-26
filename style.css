@@ -113,3 +113,13 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
  .season-row .season-team{font-size:12px}
  .season-row .season-metric{font-size:11px}
 }
+
+
+/* First-visit player notification permission prompt */
+.push-prompt-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:#070510e8;backdrop-filter:blur(8px);animation:appear .2s ease}
+.push-prompt-card{width:min(100%,440px);padding:28px;text-align:center;border:1px solid #69508e;background:linear-gradient(155deg,#211833,#12101f);box-shadow:0 22px 80px #0009}
+.push-prompt-icon{width:62px;height:62px;display:grid;place-items:center;margin:0 auto 16px;border-radius:18px;background:#34234f;border:1px solid #7053a2;font-size:29px}
+.push-prompt-card h2{font-size:23px;margin:8px 0 10px}
+.push-prompt-card p{font-size:13px;line-height:1.65;color:#c2b7d5;margin:0 0 17px}
+.push-prompt-card button{width:100%;margin-top:9px;min-height:46px}
+.push-prompt-card .push-prompt-error{color:#ffabb4;margin:10px 0 0}
