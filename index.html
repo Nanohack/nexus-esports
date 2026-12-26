@@ -27,6 +27,13 @@
    <button id="loginButton" class="primary" onclick="login()">Sign In</button>
    <button class="text-button forgot-link" onclick="resetPassword()">Forgot password?</button>
   </div>
+  <div id="emailSignupFields" class="hidden">
+   <label for="signupEmail">Email address</label><input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com">
+   <label for="signupPassword">Create password</label><input id="signupPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+   <label for="signupPasswordConfirm">Confirm password</label><input id="signupPasswordConfirm" type="password" autocomplete="new-password" placeholder="Re-enter your password">
+   <button id="emailSignupButton" class="primary" onclick="emailSignup()">Create account with email</button>
+   <p class="auth-hint">We will send a confirmation link to your email address.</p>
+  </div>
   <div id="phoneAuthFields" class="hidden">
    <label for="phone">Mobile number</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+92 3XX XXXXXXX">
    <p class="auth-hint">Enter your number with country code. We will send a verification code by SMS.</p>
