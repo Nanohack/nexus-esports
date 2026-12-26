@@ -82,3 +82,34 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 #emailSignupFields{border:1px solid #342b46;border-radius:14px;padding:15px;margin:10px 0 16px;background:#100e1b}
 #emailSignupFields #emailSignupButton{width:100%;margin-top:14px;min-height:48px}
 #emailSignupFields .auth-hint{margin:9px 0 0}
+
+
+/* Season leaderboard */
+.season-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 17px;margin:16px 0}
+.season-toolbar label{font-size:13px;font-weight:750;color:#d8cbed}
+.season-toolbar select{min-width:145px;max-width:100%;padding:10px 12px;border:1px solid #4a3a67;border-radius:9px;background:#171326;color:#f2eaff}
+.season-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.season-podium-card{padding:18px;text-align:center;border:1px solid #403452;border-radius:14px;background:linear-gradient(145deg,#241a38,#151221);min-width:0}
+.season-podium-card:first-child{border-color:#8a6a42;background:linear-gradient(145deg,#382a36,#171321)}
+.season-podium-rank{font-size:26px;font-weight:950;color:var(--gold)}
+.season-podium-card strong{display:block;font-size:16px;overflow-wrap:anywhere;margin:8px 0}
+.season-podium-card small{color:#bdb2d0;font-size:11px}
+.season-table-wrap{padding:17px;margin:18px 0}
+.season-table{display:grid;gap:8px}
+.season-row{display:grid;grid-template-columns:48px minmax(0,1.8fr) repeat(4,minmax(55px,.7fr));gap:10px;align-items:center;padding:13px 12px;border:1px solid #342b46;border-radius:10px;background:#171425;min-width:0}
+.season-row.header{background:transparent;border:0;color:#9f94b5;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.season-row .season-rank{font-size:19px;font-weight:900;color:#c7b7e6}
+.season-row .season-team{font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.season-row .season-metric{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.season-row.top-one{border-color:#7a603e}
+.season-note{font-size:12px;color:#a89dbb;line-height:1.6;margin-top:12px}
+@media(max-width:650px){
+ .season-podium{grid-template-columns:1fr}
+ .season-podium-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px;padding:12px}
+ .season-podium-card strong{margin:0}
+ .season-row{grid-template-columns:30px minmax(0,1fr) repeat(3,45px);gap:6px;padding:11px 8px}
+ .season-row .season-prize{display:none}
+ .season-row.header{font-size:8px}
+ .season-row .season-team{font-size:12px}
+ .season-row .season-metric{font-size:11px}
+}
