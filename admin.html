@@ -81,6 +81,42 @@ async function loadDashboard() {
     el("span",label,item); el("strong",Number(value || 0).toLocaleString("en-PK"),item);
   }
 }
+let adminUserId = null;
+async function deletePlayer(user, button, blockButton) {
+  const name = user.email || user.name || user.user_id;
+  if (!confirm("Permanently delete the player account " + name + "? This cannot be undone. Accounts with registrations or uploaded files are protected.")) return;
+  button.disabled = true;
+  blockButton.disabled = true;
+  try {
+    const {error} = await db.rpc("cms_delete_player", {p_user:user.user_id});
+    if (error) throw error;
+    playerPage=0;
+    await loadPlayers();
+    feedback("Player account deleted.");
+  } catch(error) {
+    feedback(error.message || "Could not delete the player.");
+    button.disabled = false;
+    blockButton.disabled = false;
+  }
+}
+async function deleteMedia(item, bucket, button) {
+  if (!confirm("Permanently delete image " + item.name + "? Existing links may stop working. This cannot be undone.")) return;
+  button.disabled=true;
+  try {
+    const {data:inUse,error:checkError} = await db.rpc("cms_media_in_use",{p_name:item.name});
+    if(checkError) throw checkError;
+    if(inUse !== false) throw new Error("Image is used by a tournament, winner or website setting. Replace or remove that reference first.");
+    const {data,error} = await bucket.remove([item.name]);
+    if(error) throw error;
+    if(!Array.isArray(data) || data.length===0) throw new Error("Image was not deleted. It may be in use, already removed or you may not have permission.");
+    mediaPage=0;
+    await loadMedia();
+    feedback("Image deleted.");
+  } catch(error) {
+    feedback(error.message || "Could not delete the image.");
+    button.disabled=false;
+  }
+}
 async function loadPlayers() {
   const root=$("playerList"); root.textContent="Loading…";
   const {data,error}=await db.rpc("cms_players",{p_search:$("playerSearch").value.trim(),p_offset:playerPage*PAGE});
@@ -92,10 +128,23 @@ async function loadPlayers() {
     const card=el("article","",root); card.className="card player-row";
     const info=el("div","",card); el("h3",u.name||"Player",info); el("p",u.email||"No email",info);
     el("small",u.user_id+" · "+u.registrations+" registrations · "+(u.blocked?"Registration blocked":"Active"),info);
-    const button=el("button",u.blocked?"Unblock registrations":"Block registrations",card);
-    button.onclick=async()=>{ if(!confirm("Change this player's registration access?"))return; button.disabled=true;
-      const {error}=await db.rpc("cms_set_player_block",{p_user:u.user_id,p_block:!u.blocked});
-      if(error){button.disabled=false;return feedback(error.message)} await loadPlayers();
+    const actions=el("div","",card); actions.className="item-actions";
+    const button=el("button",u.blocked?"Unblock registrations":"Block registrations",actions);
+    const remove=el("button","Delete Player",actions); remove.className="danger";
+    const own = u.user_id===adminUserId;
+    const hasHistory = Number(u.registrations)!==0;
+    remove.disabled = own || hasHistory;
+    button.disabled = own;
+    if(own || hasHistory) {
+      const hint=el("small",own?"Your admin account is protected.":"Registration history is protected.",actions);
+      hint.className="action-hint";
+    }
+    remove.onclick=()=>deletePlayer(u,remove,button);
+    button.onclick=async()=>{ if(!confirm("Change this player's registration access?"))return; button.disabled=true; remove.disabled=true;
+      try {
+        const {error}=await db.rpc("cms_set_player_block",{p_user:u.user_id,p_block:!u.blocked});
+        if(error)throw error; await loadPlayers();
+      }catch(e){feedback(e.message);button.disabled=own;remove.disabled=own||hasHistory}
     };
   }
 }
@@ -112,7 +161,10 @@ async function loadMedia() {
     const image=el("img","",card); image.src=url; image.alt=item.name; image.loading="lazy";
     el("p",item.name,card);
     const input=el("input","",card); input.readOnly=true; input.value=url; input.setAttribute("aria-label","Image URL");
-    el("button","Copy URL",card).onclick=async()=>{try {await navigator.clipboard.writeText(url);feedback("Image link copied.")}catch{input.select();feedback("Select and copy the image URL.")}};
+    const actions=el("div","",card); actions.className="item-actions";
+    el("button","Copy URL",actions).onclick=async()=>{try {await navigator.clipboard.writeText(url);feedback("Image link copied.")}catch{input.select();feedback("Select and copy the image URL.")}};
+    const remove=el("button","Delete Image",actions); remove.className="danger";
+    remove.onclick=()=>deleteMedia(item,bucket,remove);
   }
   if(!data.length)el("p","No images on this page.",list);
 }
@@ -408,6 +460,7 @@ async function init() {
     $("msg").textContent = "Access denied.";
     return;
   }
+  adminUserId = data.session.user.id;
   $("gate").hidden = true;
   $("panel").hidden = false;
   $("adminName").textContent = data.session.user.email || "Administrator";
@@ -417,4 +470,5 @@ init();
 </script>
 </body>
 </html>
+
 
