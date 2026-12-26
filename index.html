@@ -4,7 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nexus Esports</title>
+  <title>Nexus Esports | Free Fire Tournaments</title>
+  <meta name="theme-color" content="#100e1b">
+  <meta name="description" content="Compete in Free Fire community tournaments, track your entries and see the latest Nexus Esports results.">
   <link rel="stylesheet" href="style.css">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -14,9 +16,18 @@
 
 <!-- LOGIN -->
 <section id="loginPage" class="auth">
+  <div class="auth-feature">
+    <div class="auth-feature-content">
+      <div class="eyebrow"><span class="dot"></span> FREE FIRE COMMUNITY TOURNAMENTS</div>
+      <h2>Your arena.<br>Your legacy.</h2>
+      <p>Register your squad, compete in tournaments and follow every result in one place.</p>
+      <div class="auth-modes"><span>SOLO</span><span>DUO</span><span>SQUAD</span><span>CLASH SQUAD</span></div>
+    </div>
+  </div>
   <div class="glass login-box">
     <h1>⚡ NEXUS <span>ESPORTS</span></h1>
     <h2>Welcome Back</h2>
+    <p class="login-intro">Sign in to your Nexus player account.</p>
 
     <input id="email" type="email" placeholder="Email">
     <input id="password" type="password" placeholder="Password">
@@ -37,12 +48,12 @@
 <section id="dashboard" class="hidden">
 
   <header>
-    <button onclick="toggleMenu()">☰</button>
+    <button id="menuButton" class="icon-button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleMenu()">☰</button>
     <h2>NEXUS ESPORTS</h2>
-    <button onclick="logout()">Logout</button>
+    <button class="icon-button" aria-label="Sign out" onclick="logout()">Logout</button>
   </header>
 
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="Main navigation">
     <a onclick="showPage('home')">🏠 Home</a>
     <a onclick="showPage('registration')">🎮 Registrations</a>
     <a onclick="showPage('rules')">📜 Rules</a>
@@ -57,38 +68,45 @@
     <a onclick="showPage('privacy')">🔒 Privacy Policy</a>
   </aside>
 
-  <main>
+  <div id="navBackdrop" class="nav-backdrop hidden" onclick="closeMenu()"></div>
+  <main id="mainContent">
 
     <div id="home" class="page">
+      <div class="page-heading"><div><div class="eyebrow"><span class="dot"></span> PLAYER DASHBOARD</div><h2 id="welcomeName">Welcome, player</h2></div><span class="heading-sub">Nexus competition hub</span></div>
       <div class="hero glass">
-        <h1>THE BATTLE STARTS HERE</h1>
-        <p>Compete. Conquer. Win.</p>
-        <button onclick="showPage('registration')">
-          Join Tournament
-        </button>
+        <div class="hero-content">
+          <div class="eyebrow">NEXUS ESPORTS • FREE FIRE</div>
+          <h1>THE BATTLE<br>STARTS HERE</h1>
+          <p>Compete. Conquer. Win.</p>
+          <button class="primary" onclick="showPage('registration')">Join Tournament <span aria-hidden="true">→</span></button>
+        </div>
       </div>
-
-      <h2>Upcoming Tournaments</h2>
-      <div id="homeTournaments" class="cards"></div>
-
-      <h2>Join Our Community</h2>
-      <button onclick="openCommunity()">WhatsApp</button>
-      <button onclick="openTikTok()">TikTok</button>
+      <div id="homeStats" class="dashboard-stats" aria-live="polite">
+        <article class="stat"><small>Upcoming tournaments</small><strong>—</strong></article>
+        <article class="stat"><small>My registrations</small><strong>—</strong></article>
+        <article class="stat"><small>Live tournaments</small><strong>—</strong></article>
+      </div>
+      <div class="section-heading"><h2>Upcoming &amp; live tournaments</h2><button class="text-button" onclick="showPage('registration')">View all →</button></div>
+      <div id="homeTournaments" class="cards"><p class="empty">Loading tournaments…</p></div>
+      <div class="community-strip glass"><div><h2 id="communityTitle">Join Our Community</h2><p>Stay connected and follow match updates.</p></div><div class="actions"><button class="secondary" onclick="openCommunity()">WhatsApp</button><button class="secondary" onclick="openTikTok()">TikTok</button></div></div>
     </div>
 
     <div id="registration" class="page hidden">
-      <h2>Tournament Registration</h2>
+      <div class="page-heading"><div><div class="eyebrow">COMPETE</div><h2>Tournaments</h2></div></div>
+      <p class="page-description">Choose a mode and register for an upcoming tournament.</p>
       <div id="tournaments" class="cards"></div>
     </div>
 
     <div id="playerForm" class="page hidden">
-      <h2 id="selectedTournament"></h2>
+      <div class="eyebrow">REGISTRATION • STEP 1</div><h2 id="selectedTournament"></h2>
       <div id="players"></div>
-      <button onclick="nextPayment()">Next</button>
+      <button class="primary" onclick="nextPayment()">Continue to payment →</button>
     </div>
 
     <div id="payment" class="page hidden">
-      <h2>Payment Verification</h2>
+      <div class="page-heading"><div><div class="eyebrow">REGISTRATION • STEP 2</div><h2>Payment Verification</h2></div></div>
+      <p class="page-description">Pay using your selected method and upload your screenshot for admin review.</p>
+      <label for="paymentMethod">Payment method</label>
 
       <select id="paymentMethod">
         <option>EasyPaisa</option>
@@ -101,11 +119,11 @@
         <p>Number: ADD YOUR NUMBER</p>
       </div>
 
-      <label>Upload payment screenshot</label>
+      <label for="paymentProof">Upload payment screenshot (JPG, PNG or WebP, max 5 MB)</label>
       <input id="paymentProof" type="file"
         accept="image/png,image/jpeg,image/webp">
 
-      <button onclick="submitRegistration()">
+      <button class="primary" onclick="submitRegistration()">
         Submit Registration
       </button>
     </div>
@@ -137,8 +155,9 @@
     </div>
 
     <div id="winners" class="page hidden">
-      <h2>🏆 Winners</h2>
-      <div id="winnerList" class="cards"></div>
+      <div class="page-heading"><div><div class="eyebrow">MATCH RESULTS</div><h2>Leaderboard</h2></div></div>
+      <p class="page-description">Official winners published by Nexus Esports.</p>
+      <div id="winnerList" class="leaderboard"><p class="empty">Loading results…</p></div>
     </div>
 
     <div id="help" class="page hidden">

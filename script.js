@@ -7,17 +7,34 @@ let currentUser = null;
 let selectedTournament = null;
 let allTournaments = [];
 
+function closeMenu() {
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("navBackdrop").classList.add("hidden");
+  document.getElementById("menuButton").setAttribute("aria-expanded", "false");
+}
 function showPage(id) {
+  const target = document.getElementById(id);
+  if (!target) return;
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
-  document.getElementById(id).classList.remove("hidden");
-  if (window.innerWidth < 800) {
-    document.getElementById("sidebar").classList.remove("open");
-  }
+  target.classList.remove("hidden");
+  const navPage = ["playerForm", "payment"].includes(id) ? "registration" : id;
+  document.querySelectorAll("[data-page]").forEach(link => {
+    const active = link.dataset.page === navPage;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  closeMenu();
+  window.scrollTo(0, 0);
 }
-
 function toggleMenu() {
-  document.getElementById("sidebar").classList.toggle("open");
+  const open = document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("menuButton").setAttribute("aria-expanded", String(open));
+  document.getElementById("navBackdrop").classList.toggle("hidden", !open);
 }
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeMenu();
+});
 
 function getLogin() {
   const email = document.getElementById("email").value.trim();
@@ -120,6 +137,8 @@ async function openDashboard() {
   document.getElementById("dashboard").classList.remove("hidden");
   await loadSettings();
   checkPrivacy();
+  const name = currentUser.user_metadata.display_name || currentUser.user_metadata.full_name || currentUser.email.split("@")[0];
+  document.getElementById("welcomeName").textContent = "Welcome, " + name;
   await loadTournaments();
   await loadWinners();
 }
@@ -143,6 +162,7 @@ async function loadTournaments() {
 
   showMode();
   showHome(upcoming);
+  updateHomeStats(upcoming);
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
@@ -168,7 +188,9 @@ function showMode() {
   bar.innerHTML = "";
   ["All", "Solo", "Duo", "Squad", "Clash Squad"].forEach(mode => {
     const button = document.createElement("button");
-    button.textContent = (mode === selectedMode ? "✓ " : "") + mode;
+    button.textContent = mode;
+    button.className = "filter-button" + (mode === selectedMode ? " active" : "");
+    button.setAttribute("aria-pressed", String(mode === selectedMode));
     button.onclick = () => { selectedMode = mode; showMode(); };
     bar.appendChild(button);
   });
@@ -180,65 +202,52 @@ setInterval(() => { if (currentUser) loadTournaments(); }, 60000);
 
 let joined = new Set();
 
+function money(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? "Rs. " + amount.toLocaleString("en-PK") : "—";
+}
+function updateHomeStats(upcoming) {
+  const stats = document.getElementById("homeStats").querySelectorAll("strong");
+  [upcoming.length, joined.size, allTournaments.filter(t => t.status === "live").length]
+    .forEach((value, i) => stats[i].textContent = value.toLocaleString("en-PK"));
+}
 function fillList(id, items, register) {
   const list = document.getElementById(id);
-  list.innerHTML = "";
+  list.replaceChildren();
+  if (!items.length) make("p", "No tournaments available here right now.", list, "empty");
   items.forEach(t => list.appendChild(tournamentCard(t, register)));
 }
 
 function tournamentCard(t, register) {
-  const card = document.createElement("div");
-  card.className = "glass card";
-
-  const lines = [
-    ["h3", t.name],
-    ["p", t.mode],
-    ["p", "Prize: Rs. " + t.prize],
-    ["p", "Entry: Rs. " + t.entry_fee],
-    ["p", new Date(t.match_date).toLocaleString()]
-  ];
-
-  const banner = document.createElement("div");
-  banner.className = "banner";
-  if (t.image_url) banner.style.backgroundImage = `url("${t.image_url}")`;
-  const badge = (text, style) => {
-    const span = document.createElement("span");
-    span.className = "badge " + style;
-    span.textContent = text;
-    banner.appendChild(span);
-  };
-  badge(t.status.toUpperCase(), "");
-  if (Number(t.entry_fee) === 0) badge("FREE ENTRY", "free");
-  card.appendChild(banner);
-
-  lines.forEach(([tag, text]) => {
-    const el = document.createElement(tag);
-    el.textContent = text;
-    card.appendChild(el);
-  });
-
+  const card = document.createElement("article");
+  card.className = "glass card tournament-card";
+  const banner = make("div", "", card, "banner");
+  if (t.image_url && /^https?:\/\//i.test(t.image_url)) banner.style.backgroundImage = `url(${JSON.stringify(t.image_url)})`;
+  const status = make("span", t.status === "upcoming" ? "Registration open" : t.status === "live" ? "Live now" : "Ended", banner, "badge " + t.status);
+  if (Number(t.entry_fee) === 0) make("span", "Free entry", banner, "badge free");
+  const content = make("div", "", card, "tournament-content");
+  make("span", t.mode, content, "mode-chip");
+  make("h3", t.name, content);
+  const date = new Date(t.match_date);
+  make("p", Number.isNaN(date.getTime()) ? "Match date to be announced" : date.toLocaleString([], {dateStyle:"medium",timeStyle:"short"}), content, "match-date");
+  const amounts = make("div", "", content, "card-amounts");
+  for (const [label, value, type] of [["Prize pool", t.prize, "prize"], ["Entry fee", t.entry_fee, "fee"]]) {
+    const metric = make("div", "", amounts, type);
+    make("small", label, metric); make("strong", money(value), metric);
+  }
   const tiktok = (t.tiktok_id || "").trim().replace(/^@/, "");
   if (tiktok && t.status !== "ended") {
-    const id = document.createElement("p");
-    id.textContent = "TikTok: @" + tiktok;
-    card.appendChild(id);
+    make("p", "TikTok: @" + tiktok, content, "stream-name");
     if (t.status === "live") {
-      const watch = document.createElement("button");
-      watch.textContent = "🔴 Watch Live";
-      watch.onclick = () => location.href =
-        "https://www.tiktok.com/@" + encodeURIComponent(tiktok) + "/live";
-      card.appendChild(watch);
+      const watch = make("button", "Watch live →", content, "primary");
+      watch.onclick = () => location.href = "https://www.tiktok.com/@" + encodeURIComponent(tiktok) + "/live";
     }
   }
-
   if (register) {
-    const button = document.createElement("button");
-    button.textContent = joined.has(t.id) ? "✅ Registered" : "Register Now";
+    const button = make("button", joined.has(t.id) ? "✓ Registered" : "Register now →", content, "primary");
     button.disabled = joined.has(t.id);
     button.onclick = () => startRegistration(t.id);
-    card.appendChild(button);
   }
-
   return card;
 }
 
@@ -355,31 +364,29 @@ async function submitRegistration() {
 
 async function loadWinners() {
   const { data, error } = await db.from("winners").select("*").order("position");
-  if (error) return;
-
   const list = document.getElementById("winnerList");
-  list.innerHTML = "";
-
+  list.replaceChildren();
+  if (error) { make("p", "Results could not be loaded. Try again later.", list, "empty"); return; }
+  if (!data || !data.length) { make("p", "No winners have been published yet.", list, "empty"); return; }
   [false, true].forEach(previous => {
     const winners = data.filter(w => Boolean(w.is_previous) === previous);
-    if (previous && winners.length) {
-      const title = document.createElement("h2");
-      title.textContent = "Previous Winners";
-      list.appendChild(title);
-    }
+    if (!winners.length) return;
+    const section = make("section", "", list, "result-group");
+    make("h3", previous ? "Previous winners" : "Latest winners", section, "result-heading");
     winners.forEach(winner => {
-      const card = document.createElement("div");
-      card.className = "glass card";
+      const card = make("article", "", section, "result-row glass rank-" + Number(winner.position));
+      make("span", "#" + winner.position, card, "rank");
       if (winner.image_url) {
-        const img = document.createElement("img");
-        img.src = winner.image_url;
-        img.style.maxWidth = "100%";
-        card.appendChild(img);
+        const img = make("img", "", card, "winner-photo");
+        img.src = winner.image_url; img.alt = ""; img.loading = "lazy";
+      } else { make("span", String(winner.team_name || "?").charAt(0).toUpperCase(), card, "winner-placeholder"); }
+      const details = make("div", "", card, "result-detail");
+      make("strong", winner.team_name, details);
+      make("small", Number(winner.position) === 1 ? "Champion" : "Published result", details);
+      if (Number(winner.prize) > 0) {
+        const prize = make("div", "", card, "result-prize");
+        make("small","Prize",prize); make("strong",money(winner.prize),prize);
       }
-      const text = document.createElement("p");
-      text.textContent = `Position ${winner.position}: ${winner.team_name}`;
-      card.appendChild(text);
-      list.appendChild(card);
     });
   });
 }
@@ -396,9 +403,9 @@ async function loadSettings() {
       el.style.whiteSpace = "pre-line";
     }
   };
-  if (settings.background) {
+  if (settings.background && /^https?:\/\//i.test(settings.background)) {
     document.body.style.background =
-      `linear-gradient(rgba(5,11,24,.7), rgba(5,11,24,.7)), url("${settings.background}") center / cover fixed`;
+      `linear-gradient(rgba(5,11,24,.7), rgba(5,11,24,.7)), url(${JSON.stringify(settings.background)}) center / cover fixed`;
   }
   set("#home .hero h1", "hero_title");
   set("#home .hero p", "hero_text");
@@ -409,7 +416,7 @@ async function loadSettings() {
   }
   set("#support p", "support_text");
   set("#home .hero button", "join_label");
-  set("#home > h2:last-of-type", "community_title");
+  set("#communityTitle", "community_title");
   set("#privacy p", "privacy");
   document.getElementById("paymentMethod").onchange = showPayment;
   showPayment();
@@ -479,15 +486,15 @@ function menuItem(page, text, icon) {
   const svg = icon
     ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${ICONS[icon]}"/></svg>`
     : "";
-  return `<a data-page="${page}" onclick="showPage('${page}')">${svg}${text}</a>`;
+  return `<a href="#${page}" data-page="${page}" onclick="event.preventDefault(); ${page === "profile" ? "openProfile()" : "showPage('" + page + "')"}">${svg}${text}</a>`;
 }
 
 document.getElementById("sidebar").innerHTML =
   `<div class="profile glass"><span id="avatar">N</span><b id="userName">Player</b></div>` +
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
+  menuItem("profile", "My profile", "home") +
   `<div class="sub">` +
-    menuItem("registration", "Registrations") +
     menuItem("upcoming", "Upcoming") +
     menuItem("live", "Live") +
     menuItem("ended", "Ended") +
@@ -501,19 +508,12 @@ document.getElementById("sidebar").innerHTML =
 document.querySelector('#sidebar a[data-page="home"]').classList.add("active");
 
 document.addEventListener("click", event => {
-  const link = event.target.closest("#sidebar a");
-  if (link) {
-    document.querySelectorAll("#sidebar a").forEach(a => a.classList.toggle("active", a === link));
-  }
-  if (!event.target.closest("#sidebar, header")) {
-    document.getElementById("sidebar").classList.remove("open");
-  }
+  if (!event.target.closest("#sidebar, header")) closeMenu();
 });
-
 db.auth.onAuthStateChange((event, session) => {
   if (!session) return;
   const user = session.user;
-  const name = user.user_metadata.full_name || user.email.split("@")[0];
+  const name = user.user_metadata.display_name || user.user_metadata.full_name || user.email.split("@")[0];
   document.getElementById("userName").textContent = name;
   document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
 });
@@ -521,8 +521,9 @@ db.auth.onAuthStateChange((event, session) => {
 // My Profile
 document.querySelector("main").insertAdjacentHTML("beforeend", `
   <div id="profile" class="page hidden">
-    <div class="glass hero"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pButtons"></div></div>
-    <h2>🏆 Tournament History &amp; Results</h2>
+    <div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h2>Player profile</h2></div></div>
+    <div class="glass profile-panel"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pButtons"></div></div>
+    <div class="section-heading"><h2>Tournament history &amp; results</h2></div>
     <div id="pTabs"></div><div id="pHistory"></div>
   </div>`);
 
@@ -544,8 +545,11 @@ async function saveProfile(data) {
 function uploadPicture(key) {
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = "image/*";
+  input.accept = "image/jpeg,image/png,image/webp";
   input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) return alert("Choose JPG, PNG or WebP up to 5 MB.");
     const path = `${currentUser.id}/${crypto.randomUUID()}`;
     const bucket = db.storage.from("avatars");
     const { error } = await bucket.upload(path, input.files[0]);
@@ -605,7 +609,7 @@ async function openProfile(tab = "All") {
     saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim() });
 
   const entries = await myEntries();
-  const ended = e => timeStatus(e.tournaments.match_date) === "ended";
+  const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
   const played = entries.filter(e => e.status === "approved" && ended(e));
   const wins = played.filter(e => e.position === 1).length;
   const earned = played.reduce((sum, e) => sum + Number(e.prize_won || 0), 0);
@@ -624,7 +628,7 @@ async function openProfile(tab = "All") {
     All: () => true,
     Played: e => e.status === "approved" && ended(e),
     Ended: ended,
-    Upcoming: e => timeStatus(e.tournaments.match_date) === "upcoming"
+    Upcoming: e => e.tournaments && timeStatus(e.tournaments.match_date) === "upcoming"
   };
   const tabs = document.getElementById("pTabs");
   tabs.innerHTML = "";
@@ -638,10 +642,10 @@ async function openProfile(tab = "All") {
   if (!shown.length) make("p", "No tournaments yet.", history);
   shown.forEach(e => {
     const card = make("div", "", history, "glass row");
-    if (e.tournaments.image_url) make("img", "", card).src = e.tournaments.image_url;
+    if (e.tournaments?.image_url) make("img", "", card, "history-image").src = e.tournaments.image_url;
     const text = make("div", "", card);
-    make("b", e.tournaments.name, text);
-    make("p", new Date(e.tournaments.match_date).toLocaleDateString() + " • " + (e.team_name || e.players[0].name), text);
+    make("b", e.tournaments?.name || "Tournament", text);
+    make("p", (e.tournaments ? new Date(e.tournaments.match_date).toLocaleDateString() : "Date unavailable") + " • " + (e.team_name || e.players?.[0]?.name || "Player"), text);
     const labels = { pending: "⏳ Pending", approved: "✅ Approved", rejected: "❌ Rejected" };
     make("span", labels[e.status], text, "status " + e.status);
     if (e.position) make("p", "🏅 Position: " + e.position, text);
@@ -659,10 +663,17 @@ make("button", "👤", headerBar).onclick = () => openProfile();
 headerBar.appendChild(logoutButton);
 
 const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
-[["▦\nDashboard", () => showPage("home")], ["🏆\nTournaments", () => showPage("registration")],
- ["👥\nMy Team", () => openProfile()], ["📊\nLeaderboard", () => showPage("winners")]]
-  .forEach(([text, action]) => make("button", text, nav).onclick = action);
-
+nav.setAttribute("aria-label", "Quick navigation");
+[["home", "Dashboard", "home", () => showPage("home")],
+ ["registration", "Tournaments", "game", () => showPage("registration")],
+ ["profile", "My profile", "home", () => openProfile()],
+ ["winners", "Leaderboard", "trophy", () => showPage("winners")]].forEach(([page, label, icon, action]) => {
+   const button = make("button", "", nav);
+   button.dataset.page = page;
+   button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${ICONS[icon]}"/></svg><span>${label}</span>`;
+   button.onclick = action;
+   if(page === "home") {button.classList.add("active");button.setAttribute("aria-current","page")}
+ });
 logoutButton.textContent = "⎋";
 logoutButton.title = "Logout";
 
@@ -695,7 +706,7 @@ function showHome(upcoming) {
     make("h3", mode + " Tournaments", home, "mode-title");
     items.forEach(t => home.appendChild(tournamentCard(t, true)));
   });
-  if (!upcoming.length) make("p", "No upcoming tournaments.", home, "mode-title");
+  if (!upcoming.length) make("p", "No upcoming tournaments. Check back for the next event.", home, "empty");
 
   const live = allTournaments.filter(t => t.status === "live");
   const ended = allTournaments.filter(t => t.status === "ended").slice(-4).reverse();
@@ -718,6 +729,8 @@ document.querySelectorAll("#support button, #help button").forEach(el => el.remo
 
 // Notifications: Approved / Rejected, group link sirf approved ko
 const bell = [...document.querySelectorAll("header button")].find(b => b.textContent === "🔔");
+bell.setAttribute("aria-label", "Notifications");
+[...document.querySelectorAll("header button")].find(b => b.textContent === "👤").setAttribute("aria-label", "My profile");
 
 async function checkNotifications(open) {
   if (!currentUser) return;
@@ -781,7 +794,7 @@ async function enablePush() {
   alert(error ? error.message : "Notifications ON ho gayi.");
 }
 
-make("button", "🔔 Allow Phone Notifications", document.getElementById("home")).onclick = enablePush;
+make("button", "Enable phone notifications", document.querySelector("#home .community-strip .actions"), "secondary").onclick = enablePush;
 
 // Login screen par website ki maloomat
 document.querySelector(".login-box").insertAdjacentHTML("beforeend",
