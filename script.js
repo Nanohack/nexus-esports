@@ -133,6 +133,15 @@ async function openDashboard() {
   document.getElementById("welcomeName").textContent = "Welcome, " + name;
   await loadTournaments();
   await loadWinners();
+  const pageParams = new URLSearchParams(location.search);
+  const joinId = pageParams.get("join");
+  const requestedPage = pageParams.get("page");
+  if (joinId) {
+    const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
+    if (target) startRegistration(joinId);
+    else { showPage("registration"); alert("This tournament is no longer open for registration."); }
+  } else if (requestedPage === "profile") openProfile();
+  else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
 }
 
@@ -1087,4 +1096,67 @@ async function submitSupportTicket() {
     await loadSupportTickets();
   } catch (error) { feedback.textContent = error.message || "Ticket could not be sent. Please try again."; }
   finally { button.disabled = false; }
+}
+
+
+const nexusAiHistory = [];
+function appendNexusAiMessage(role, content) {
+  const box = document.getElementById("nexusAiMessages");
+  if (!box) return;
+  const bubble = document.createElement("div");
+  bubble.className = "ai-bubble " + role;
+  if (role === "user") {
+    bubble.textContent = content;
+  } else {
+    const pattern = /\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g;
+    let cursor = 0, match;
+    while ((match = pattern.exec(content)) !== null) {
+      if (match.index > cursor) bubble.appendChild(document.createTextNode(content.slice(cursor, match.index)));
+      try {
+        const url = new URL(match[2]);
+        if (url.hostname === "www.masoomakhan.site" || url.hostname === "masoomakhan.site") {
+          const link = document.createElement("a");
+          link.href = url.href; link.textContent = match[1]; link.className = "ai-answer-link";
+          bubble.appendChild(link);
+        } else bubble.appendChild(document.createTextNode(match[1]));
+      } catch { bubble.appendChild(document.createTextNode(match[1])); }
+      cursor = pattern.lastIndex;
+    }
+    if (cursor < content.length) bubble.appendChild(document.createTextNode(content.slice(cursor)));
+    bubble.style.whiteSpace = "pre-wrap";
+  }
+  box.appendChild(bubble);
+  box.scrollTop = box.scrollHeight;
+}
+async function sendNexusAiQuestion(event) {
+  if (event) event.preventDefault();
+  const input = document.getElementById("nexusAiInput");
+  const button = document.getElementById("nexusAiSend");
+  const question = input.value.trim();
+  if (!question || button.disabled) return;
+  appendNexusAiMessage("user", question);
+  nexusAiHistory.push({role:"user",content:question});
+  input.value = ""; button.disabled = true;
+  const waiting = document.createElement("div");
+  waiting.className = "ai-bubble assistant ai-thinking";
+  waiting.textContent = "Nexus AI is thinking…";
+  document.getElementById("nexusAiMessages").appendChild(waiting);
+  try {
+    const { data, error } = await db.functions.invoke("nexus-ai-support", {
+      body: { question, history: nexusAiHistory.slice(-6) }
+    });
+    waiting.remove();
+    if (error) throw error;
+    if (!data || !data.answer) throw new Error(data?.error || "AI response unavailable.");
+    appendNexusAiMessage("assistant", data.answer);
+    nexusAiHistory.push({role:"assistant",content:data.answer});
+  } catch (err) {
+    waiting.remove();
+    appendNexusAiMessage("assistant", err.message || "AI is not available right now. Please try again.");
+  } finally { button.disabled = false; input.focus(); }
+}
+function askNexusSuggestion(question) {
+  const input = document.getElementById("nexusAiInput");
+  input.value = question;
+  sendNexusAiQuestion();
 }
