@@ -657,49 +657,30 @@ async function loadSets() {
 }
 
 
-async function loadSupport() {
-  $("supportList").textContent = "Loading support tickets…";
-  const { data, error } = await db.rpc("cms_support_tickets");
-  if (error) { $("supportList").textContent = error.message; return; }
-  const filter = $("supportFilter").value;
-  const tickets = (data || []).filter(t => !filter || t.status === filter);
-  $("supportList").innerHTML = "";
-  if (!tickets.length) { el("p", "No support tickets in this view.", $("supportList")); return; }
-  tickets.forEach(async ticket => {
-    const card = el("article", "", $("supportList")); card.className = "card support-admin-card";
-    const head = el("div", "", card); head.className = "support-admin-head";
-    el("h2", ticket.subject, head);
-    const badge = el("span", ticket.status.replace("_"," "), head); badge.className = "entry-status status-" + (ticket.status === "resolved" ? "approved" : "pending");
-    el("p", "Category: " + ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card);
-    el("p", "Player ID: " + ticket.user_id, card);
-    const message = el("blockquote", ticket.message, card);
-    if (ticket.attachment_path) {
-      const { data: fileLink } = await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path, 600);
-      if (fileLink?.signedUrl) {
-        const image = document.createElement("img"); image.src = fileLink.signedUrl; image.alt = "Player support screenshot";
-        image.style.cssText = "display:block;max-width:min(100%,420px);max-height:280px;object-fit:contain;border-radius:12px;margin:12px 0;border:1px solid #55436e";
-        card.appendChild(image);
-        const link = el("a", "Open full screenshot", card); link.href = fileLink.signedUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
-      }
-    }
-    const reply = document.createElement("textarea"); reply.rows = 4; reply.maxLength = 2000; reply.placeholder = "Write your reply to the player…"; reply.value = ticket.admin_reply || ""; card.appendChild(reply);
-    const actions = el("div", "", card); actions.className = "actions";
-    const status = document.createElement("select");
-    [["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});
-    status.value = ticket.status === "resolved" ? "resolved" : "in_progress"; actions.appendChild(status);
-    const save = el("button", "Send reply & update", actions);
-    save.onclick = async () => {
-      if (!reply.value.trim()) return alert("Write a reply before saving.");
-      save.disabled = true;
-      try {
-        const { error } = await db.rpc("cms_reply_support_ticket", {p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});
-        if (error) throw error;
-        feedback("Reply sent and ticket updated.");
-        await loadSupport();
-      } catch (e) { alert(e.message || "Could not update ticket."); }
-      finally { save.disabled = false; }
-    };
-  });
+async function loadSupport(){
+ $("supportList").textContent="Loading support tickets…";
+ const {data,error}=await db.rpc("cms_support_tickets");if(error){$("supportList").textContent=error.message;return}
+ const filter=$("supportFilter").value,tickets=(data||[]).filter(t=>!filter||t.status===filter);$("supportList").innerHTML="";
+ if(!tickets.length){el("p","No support tickets in this view.",$("supportList"));return}
+ for(const ticket of tickets){
+  const card=el("article","",$("supportList"));card.className="card support-admin-card";
+  const head=el("div","",card);head.className="support-admin-head";el("h2",ticket.subject,head);
+  const badge=el("span",ticket.status.replace("_"," "),head);badge.className="entry-status status-"+(ticket.status==="resolved"?"approved":"pending");
+  el("p","Category: "+ticket.category+" • "+new Date(ticket.created_at).toLocaleString(),card);
+  const {data:contact}=await db.rpc("cms_support_ticket_contact",{p_ticket:ticket.id}),person=contact||{};
+  const details=el("div","",card);details.className="support-contact-details";
+  el("p","Player: "+(person.name||"Not provided"),details);el("p","Phone: "+(person.phone||"Not provided"),details);el("p","Email: "+(person.email||"Not provided"),details);el("p","Player ID: "+ticket.user_id,card);
+  const thread=el("div","",card);thread.className="support-chat-thread";
+  const {data:messages,error:msgError}=await db.rpc("cms_support_ticket_messages",{p_ticket:ticket.id});
+  if(msgError)el("p","Chat history could not be loaded: "+msgError.message,thread);
+  (messages||[]).forEach(m=>{const line=el("div","",thread);line.className="support-chat-line";el("strong",m.sender_role==="admin"?"Nexus Admin":(person.name||"Player"),line);el("p",m.message,line);el("small",new Date(m.created_at).toLocaleString(),line)});
+  if(!(messages||[]).length)el("blockquote",ticket.message,thread);
+  if(ticket.attachment_path){const {data:fileLink}=await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path,600);if(fileLink?.signedUrl){const image=document.createElement("img");image.src=fileLink.signedUrl;image.alt="Player support screenshot";image.style.cssText="display:block;max-width:min(100%,420px);max-height:280px;object-fit:contain;border-radius:12px;margin:12px 0;border:1px solid #55436e";card.appendChild(image)}}
+  const reply=document.createElement("textarea");reply.rows=3;reply.maxLength=2000;reply.placeholder="Write your reply to the player…";card.appendChild(reply);
+  const actions=el("div","",card);actions.className="actions";const status=document.createElement("select");
+  [["open","Open"],["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});status.value=ticket.status||"open";actions.appendChild(status);
+  const save=el("button","Send reply & update",actions);save.onclick=async()=>{if(!reply.value.trim())return alert("Write a reply before saving.");save.disabled=true;try{const {error:sendError}=await db.rpc("cms_send_support_message",{p_ticket:ticket.id,p_message:reply.value.trim()});if(sendError)throw sendError;const {error:statusError}=await db.rpc("cms_reply_support_ticket",{p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});if(statusError)throw statusError;feedback("Reply sent and ticket updated.");await loadSupport()}catch(e){alert(e.message||"Could not update ticket.")}finally{save.disabled=false}};
+ }
 }
 $("supportReload").onclick = loadSupport;
 $("supportFilter").onchange = loadSupport;
