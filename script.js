@@ -26,6 +26,7 @@ function showPage(id) {
   });
   closeMenu();
   window.scrollTo(0, 0);
+  if (id === "support" && currentUser) loadSupportTickets();
 }
 function toggleMenu() {
   const open = document.getElementById("sidebar").classList.toggle("open");
@@ -1036,3 +1037,54 @@ async function saveNewPassword(){const password=document.getElementById("newPass
 db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){document.getElementById("emailAuthFields").classList.add("hidden");document.getElementById("emailSignupFields").classList.add("hidden");document.getElementById("authTitle").textContent="Reset your password";document.getElementById("authIntro").textContent="Choose a new password for your account.";document.getElementById("resetPasswordWrap").classList.remove("hidden");}});
 
 async function emailSignup(){const email=document.getElementById("signupEmail").value.trim();const password=document.getElementById("signupPassword").value;const confirm=document.getElementById("signupPasswordConfirm").value;if(!email||!password||!confirm)return authMessage("Fill in all email signup fields.",true);if(password.length<8)return authMessage("Password must be at least 8 characters.",true);if(password!==confirm)return authMessage("Passwords do not match.",true);const b=document.getElementById("emailSignupButton");b.disabled=true;b.textContent="Creating account…";const{data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin}});b.disabled=false;b.textContent="Create account with email";if(error)return authMessage(error.message,true);if(data.session){currentUser=data.user;openDashboard();}else{authMessage("Account created. Check your email and click the confirmation link before signing in.");document.getElementById("emailSignupFields").classList.add("hidden");document.getElementById("emailAuthFields").classList.remove("hidden");document.getElementById("authTitle").textContent="Check your email";document.getElementById("authIntro").textContent="Confirm your email address, then sign in.";}}
+
+
+async function loadSupportTickets() {
+  const list = document.getElementById("mySupportTickets");
+  if (!list || !currentUser) return;
+  list.replaceChildren();
+  make("p", "Loading your tickets…", list, "empty");
+  const { data, error } = await db.from("support_tickets")
+    .select("id,category,subject,message,status,admin_reply,replied_at,created_at")
+    .eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(30);
+  list.replaceChildren();
+  if (error) { make("p", "Tickets could not be loaded: " + error.message, list, "empty"); return; }
+  if (!data?.length) { make("p", "No support tickets yet. If you need help, submit the form above.", list, "empty"); return; }
+  data.forEach(ticket => {
+    const card = make("article", "", list, "support-ticket glass");
+    const head = make("div", "", card, "support-ticket-head");
+    make("strong", ticket.subject, head);
+    const status = make("span", ticket.status.replace("_", " "), head, "support-status " + ticket.status);
+    make("small", ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card, "support-ticket-meta");
+    make("p", ticket.message, card);
+    if (ticket.admin_reply) {
+      const reply = make("div", "", card, "support-reply");
+      make("strong", "Nexus Support replied", reply);
+      make("p", ticket.admin_reply, reply);
+      if (ticket.replied_at) make("small", new Date(ticket.replied_at).toLocaleString(), reply);
+    } else make("small", "Our team has not replied yet.", card, "support-ticket-meta");
+  });
+}
+
+async function submitSupportTicket() {
+  if (!currentUser) return alert("Please sign in again.");
+  const button = document.getElementById("supportSubmit");
+  const category = document.getElementById("supportCategory").value;
+  const subject = document.getElementById("supportSubject").value.trim();
+  const message = document.getElementById("supportMessage").value.trim();
+  const feedback = document.getElementById("supportFeedback");
+  if (subject.length < 3) { feedback.textContent = "Subject must be at least 3 characters."; return; }
+  if (message.length < 10) { feedback.textContent = "Please describe your issue in at least 10 characters."; return; }
+  button.disabled = true; feedback.textContent = "Sending your ticket…";
+  try {
+    const { error } = await db.from("support_tickets").insert({
+      user_id: currentUser.id, category, subject, message
+    });
+    if (error) throw error;
+    document.getElementById("supportSubject").value = "";
+    document.getElementById("supportMessage").value = "";
+    feedback.textContent = "Your ticket has been sent. You can track the reply below.";
+    await loadSupportTickets();
+  } catch (error) { feedback.textContent = error.message || "Ticket could not be sent. Please try again."; }
+  finally { button.disabled = false; }
+}
