@@ -405,6 +405,16 @@ async function run(query, reload) {
   if (reload) reload();
 }
 
+// Pakistan Standard Time is UTC+05:00, independent of the administrator's device zone.
+function roomTimeInput(value) {
+  return new Date(new Date(value).getTime() + 5 * 60 * 60000).toISOString().slice(0, 16);
+}
+function parseRoomTime(value) {
+  return value ? Date.parse(value + ":00+05:00") : NaN;
+}
+function formatRoomTime(value) {
+  return new Date(value).toLocaleString("en-PK", {timeZone:"Asia/Karachi",dateStyle:"medium",timeStyle:"short"}) + " PKT";
+}
 async function loadTours() {
   const { data, error } = await db.from("tournaments").select("*").eq("deleted", false).order("match_date");
   if (error) return alert(error.message);
@@ -466,28 +476,78 @@ async function loadTours() {
         run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
       };
       const room = (rooms || []).find(r => r.tournament_id === t.id);
-      el("h3", "Private match room", card);
-      el("p", "Publish the room ID and password to approved players only. A new notification appears when details change.", card);
+      const scheduled = room && Date.parse(room.published_at) > Date.now();
+      el("h3", "Room ID Scheduler", card);
+      el("p", "Save private room credentials now and release them automatically to approved players at the selected Pakistan time.", card);
       const roomId = field(card, "Room ID", room?.room_id);
       const password = field(card, "Room password", room?.room_password);
       roomId.maxLength = password.maxLength = 100;
       password.autocomplete = "off";
-      const publish = el("button", room ? "Update room & notify" : "Publish room & notify", card);
-      publish.disabled = !!roomError;
+      const status = el("p", room ? (scheduled ? "Scheduled for " : "Published at ") + formatRoomTime(room.published_at) : "Not scheduled", card);
+      status.setAttribute("role", "status");
+      const release = field(card, "Release date & time (PKT)", roomTimeInput(scheduled ? room.published_at : Date.parse(t.match_date) - 10 * 60000), "datetime-local");
+      const presets = el("div", "", card); presets.className = "item-actions";
+      [5, 10, 15, 30].forEach(minutes => {
+        const preset = el("button", minutes + " min before match", presets);
+        preset.onclick = () => { release.value = roomTimeInput(Date.parse(t.match_date) - minutes * 60000); };
+      });
+      const actions = el("div", "", card); actions.className = "item-actions";
+      const schedule = el("button", scheduled ? "Update schedule" : "Save schedule", actions);
+      const publish = el("button", "Publish now & notify", actions);
+      const cancel = scheduled ? el("button", "Cancel schedule", actions) : null;
+      if (cancel) cancel.className = "danger";
+      const setBusy = busy => [schedule, publish, cancel].filter(Boolean).forEach(b => b.disabled = busy || !!roomError);
+      const valid = () => {
+        if (!roomId.value.trim() || !password.value.trim()) { alert("Enter both room ID and password."); return false; }
+        return true;
+      };
+      setBusy(false);
+      schedule.onclick = async () => {
+        if (!valid()) return;
+        const when = parseRoomTime(release.value);
+        if (!Number.isFinite(when) || when <= Date.now() || when > Date.parse(t.match_date))
+          return alert("Choose a future release time no later than the saved match time (PKT).");
+        if (!confirm("Release room details automatically on " + formatRoomTime(when) + "?")) return;
+        setBusy(true);
+        try {
+          const { error } = await db.rpc("cms_schedule_room", {
+            p_tournament: t.id, p_room_id: roomId.value.trim(),
+            p_password: password.value.trim(), p_release_at: new Date(when).toISOString()
+          });
+          if (error) throw error;
+          feedback("Room schedule saved. Approved players can see it when the time arrives.");
+          await loadTours();
+        } catch (e) { alert(e.message || "Could not save schedule."); }
+        finally { setBusy(false); }
+      };
       publish.onclick = async () => {
-        if (!roomId.value.trim() || !password.value.trim()) return alert("Enter both room ID and password.");
-        if (!confirm("Share these room details with approved players and notify them?")) return;
-        publish.disabled = true;
+        if (!valid()) return;
+        if (!confirm("Share these room details immediately with approved players and notify them?")) return;
+        setBusy(true);
         try {
           const { data: changed, error } = await db.rpc("cms_publish_room", {
             p_tournament: t.id, p_room_id: roomId.value.trim(), p_password: password.value.trim()
           });
-          if (error) return alert(error.message);
+          if (error) throw error;
           if (!changed) return alert("Room details are unchanged. No new notification sent.");
           await notifyPlayer(t.id, "room");
           await loadTours();
-        } finally { publish.disabled = false; }
+        } catch (e) { alert(e.message || "Could not publish room."); }
+        finally { setBusy(false); }
       };
+      if (cancel) cancel.onclick = async () => {
+        if (!confirm("Cancel this unpublished room schedule?")) return;
+        setBusy(true);
+        try {
+          const { data, error } = await db.from("cms_match_rooms").delete().eq("tournament_id", t.id).select("tournament_id");
+          if (error) throw error;
+          if (!data?.length) throw new Error("The schedule may already have been released. Refresh and check.");
+          feedback("Room schedule cancelled.");
+          await loadTours();
+        } catch (e) { alert(e.message || "Could not cancel schedule."); }
+        finally { setBusy(false); }
+      };
+      el("small", "Scheduled releases update the website automatically. Phone push is sent only when using Publish now & notify. Save any match date edits before scheduling.", card);
       el("button", "Delete", card).onclick = () => deleteTour(t.id);
     }
   });
