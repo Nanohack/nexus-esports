@@ -27,6 +27,7 @@ function showPage(id) {
   closeMenu();
   window.scrollTo(0, 0);
   if (id === "support" && currentUser) loadSupportTickets();
+  if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
 function toggleMenu() {
   const open = document.getElementById("sidebar").classList.toggle("open");
@@ -141,7 +142,7 @@ async function openDashboard() {
     if (target) startRegistration(joinId);
     else { showPage("registration"); alert("This tournament is no longer open for registration."); }
   } else if (requestedPage === "profile") openProfile();
-  else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
+  else if (["home","registration","support","nexusAiPage"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
 }
 
@@ -1054,18 +1055,22 @@ async function loadSupportTickets() {
   list.replaceChildren();
   make("p", "Loading your tickets…", list, "empty");
   const { data, error } = await db.from("support_tickets")
-    .select("id,category,subject,message,status,admin_reply,replied_at,created_at")
+    .select("id,category,subject,message,status,admin_reply,replied_at,created_at,attachment_path")
     .eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(30);
   list.replaceChildren();
   if (error) { make("p", "Tickets could not be loaded: " + error.message, list, "empty"); return; }
   if (!data?.length) { make("p", "No support tickets yet. If you need help, submit the form above.", list, "empty"); return; }
-  data.forEach(ticket => {
+  data.forEach(async ticket => {
     const card = make("article", "", list, "support-ticket glass");
     const head = make("div", "", card, "support-ticket-head");
     make("strong", ticket.subject, head);
     const status = make("span", ticket.status.replace("_", " "), head, "support-status " + ticket.status);
     make("small", ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card, "support-ticket-meta");
     make("p", ticket.message, card);
+    if (ticket.attachment_path) {
+      const { data: fileLink } = await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path, 600);
+      if (fileLink?.signedUrl) { const link = make("a", "View attached screenshot", card, "support-attachment-link"); link.href=fileLink.signedUrl; link.target="_blank"; link.rel="noopener noreferrer"; }
+    }
     if (ticket.admin_reply) {
       const reply = make("div", "", card, "support-reply");
       make("strong", "Nexus Support replied", reply);
@@ -1100,63 +1105,66 @@ async function submitSupportTicket() {
 
 
 const nexusAiHistory = [];
-function appendNexusAiMessage(role, content) {
-  const box = document.getElementById("nexusAiMessages");
-  if (!box) return;
-  const bubble = document.createElement("div");
-  bubble.className = "ai-bubble " + role;
-  if (role === "user") {
-    bubble.textContent = content;
-  } else {
-    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
-    let cursor = 0, match;
-    while ((match = pattern.exec(content)) !== null) {
-      if (match.index > cursor) bubble.appendChild(document.createTextNode(content.slice(cursor, match.index)));
-      try {
-        const url = new URL(match[2]);
-        if (url.hostname === "www.masoomakhan.site" || url.hostname === "masoomakhan.site") {
-          const link = document.createElement("a");
-          link.href = url.href; link.textContent = match[1]; link.className = "ai-answer-link";
-          bubble.appendChild(link);
-        } else bubble.appendChild(document.createTextNode(match[1]));
-      } catch { bubble.appendChild(document.createTextNode(match[1])); }
-      cursor = pattern.lastIndex;
-    }
-    if (cursor < content.length) bubble.appendChild(document.createTextNode(content.slice(cursor)));
-    bubble.style.whiteSpace = "pre-wrap";
-  }
-  box.appendChild(bubble);
-  box.scrollTop = box.scrollHeight;
+let nexusAiSelectedImage = null;
+let nexusAiLastAttachmentPath = null;
+function openNexusAI(){showPage("nexusAiPage");history.replaceState(null,"",window.location.pathname+"?page=nexusAiPage");}
+function previewNexusAiImage(event){
+ const file=event.target.files?.[0],preview=document.getElementById("nexusAiAttachmentPreview");if(!file)return;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){event.target.value="";appendNexusAiMessage("assistant","Please choose a JPG, PNG or WEBP image under 5 MB.");return;}
+ nexusAiSelectedImage=file;preview.replaceChildren();const img=document.createElement("img");img.src=URL.createObjectURL(file);img.alt="Selected screenshot";
+ const name=document.createElement("span");name.textContent=file.name;const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";
+ remove.onclick=()=>{nexusAiSelectedImage=null;document.getElementById("nexusAiImage").value="";preview.classList.add("hidden");preview.replaceChildren();};
+ preview.append(img,name,remove);preview.classList.remove("hidden");
 }
-async function sendNexusAiQuestion(event) {
-  if (event) event.preventDefault();
-  const input = document.getElementById("nexusAiInput");
-  const button = document.getElementById("nexusAiSend");
-  const question = input.value.trim();
-  if (!question || button.disabled) return;
-  appendNexusAiMessage("user", question);
-  nexusAiHistory.push({role:"user",content:question});
-  input.value = ""; button.disabled = true;
-  const waiting = document.createElement("div");
-  waiting.className = "ai-bubble assistant ai-thinking";
-  waiting.textContent = "Nexus AI is thinking…";
-  document.getElementById("nexusAiMessages").appendChild(waiting);
-  try {
-    const { data, error } = await db.functions.invoke("nexus-ai-support", {
-      body: { question, history: nexusAiHistory.slice(-7, -1) }
-    });
-    waiting.remove();
-    if (error) throw error;
-    if (!data || !data.answer) throw new Error(data?.error || "AI response unavailable.");
-    appendNexusAiMessage("assistant", data.answer);
-    nexusAiHistory.push({role:"assistant",content:data.answer});
-  } catch (err) {
-    waiting.remove();
-    appendNexusAiMessage("assistant", err.message || "AI is not available right now. Please try again.");
-  } finally { button.disabled = false; input.focus(); }
+async function uploadNexusAiImage(){
+ if(!nexusAiSelectedImage)return{path:nexusAiLastAttachmentPath,signedUrl:null};
+ if(!currentUser)throw new Error("Please sign in again before sending an image.");
+ const file=nexusAiSelectedImage,ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;
+ const{error}=await db.storage.from("support-attachments").upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
+ const{data,error:linkError}=await db.storage.from("support-attachments").createSignedUrl(path,600);if(linkError)throw linkError;
+ nexusAiLastAttachmentPath=path;nexusAiSelectedImage=null;document.getElementById("nexusAiImage").value="";
+ document.getElementById("nexusAiAttachmentPreview").classList.add("hidden");document.getElementById("nexusAiAttachmentPreview").replaceChildren();
+ return{path,signedUrl:data.signedUrl};
 }
-function askNexusSuggestion(question) {
-  const input = document.getElementById("nexusAiInput");
-  input.value = question;
-  sendNexusAiQuestion();
+function appendNexusAiMessage(role,content){
+ const box=document.getElementById("nexusAiMessages");if(!box)return;const bubble=document.createElement("div");bubble.className="ai-bubble "+role;
+ if(role==="user")bubble.textContent=content;else{
+  const pattern=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;let cursor=0,match;
+  while((match=pattern.exec(content))!==null){if(match.index>cursor)bubble.appendChild(document.createTextNode(content.slice(cursor,match.index)));
+   try{const url=new URL(match[2]);if(["www.masoomakhan.site","masoomakhan.site"].includes(url.hostname)){const a=document.createElement("a");a.href=url.href;a.textContent=match[1];a.className="ai-answer-link";bubble.appendChild(a);}else bubble.appendChild(document.createTextNode(match[1]));}
+   catch{bubble.appendChild(document.createTextNode(match[1]));}cursor=pattern.lastIndex;}
+  if(cursor<content.length)bubble.appendChild(document.createTextNode(content.slice(cursor)));bubble.style.whiteSpace="pre-wrap";
+ }
+ box.appendChild(bubble);box.scrollTop=box.scrollHeight;
 }
+async function requestNexusAdmin(contextText=""){
+ if(!currentUser)return appendNexusAiMessage("assistant","Please sign in first so I can send your request to the admin.");
+ const button=document.getElementById("nexusAiAdmin");if(button){button.disabled=true;button.textContent="Sending request…";}
+ try{
+  let attachmentPath=nexusAiLastAttachmentPath;if(nexusAiSelectedImage)attachmentPath=(await uploadNexusAiImage()).path;
+  const transcript=nexusAiHistory.slice(-8).map(m=>(m.role==="user"?"Player: ":"Nexus AI: ")+m.content).join("\n");
+  const message=[contextText,transcript].filter(Boolean).join("\n\n").slice(0,1900)||"Player requested to speak with an admin through Nexus AI.";
+  const{data,error}=await db.from("support_tickets").insert({user_id:currentUser.id,category:"Other",subject:"AI Support — Admin requested",message,attachment_path:attachmentPath||null}).select("id").single();
+  if(error)throw error;nexusAiLastAttachmentPath=null;
+  appendNexusAiMessage("assistant","Aapki request admin team ko bhej di gayi hai. ✅ Admin ko Admin Panel → Support tickets mein nazar ayegi. Reply aap Support Center mein check kar sakte hain.");
+  nexusAiHistory.push({role:"assistant",content:"Admin support ticket submitted."});return data;
+ }catch(error){appendNexusAiMessage("assistant","Admin request send nahi ho saki: "+(error.message||"Please try again."));}
+ finally{if(button){button.disabled=false;button.textContent="Talk to Admin ↗";}}
+}
+async function sendNexusAiQuestion(event){
+ if(event)event.preventDefault();const input=document.getElementById("nexusAiInput"),button=document.getElementById("nexusAiSend"),question=input.value.trim();
+ if((!question&&!nexusAiSelectedImage)||button.disabled)return;
+ const adminIntent=/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bula|milwa|admin se|admin ko)\b/i.test(question);
+ appendNexusAiMessage("user",question||"Please check this screenshot.");nexusAiHistory.push({role:"user",content:question||"Please check this screenshot."});input.value="";button.disabled=true;
+ if(adminIntent){await requestNexusAdmin(question);button.disabled=false;input.focus();return;}
+ const waiting=document.createElement("div");waiting.className="ai-bubble assistant ai-thinking";waiting.textContent="Nexus AI is checking…";document.getElementById("nexusAiMessages").appendChild(waiting);
+ try{
+  const uploaded=nexusAiSelectedImage?await uploadNexusAiImage():{signedUrl:null};
+  const{data,error}=await db.functions.invoke("nexus-ai-support",{body:{question:question||"Please inspect this screenshot and explain the issue.",history:nexusAiHistory.slice(-7,-1),image_url:uploaded.signedUrl}});
+  waiting.remove();if(error)throw error;if(!data?.answer)throw new Error(data?.error||"AI response unavailable.");
+  appendNexusAiMessage("assistant",data.answer);nexusAiHistory.push({role:"assistant",content:data.answer});
+ }catch(err){waiting.remove();appendNexusAiMessage("assistant",err.message||"AI is not available right now. Please try again.");}
+ finally{button.disabled=false;input.focus();}
+}
+function askNexusSuggestion(question){const input=document.getElementById("nexusAiInput");input.value=question;sendNexusAiQuestion();}
+document.addEventListener("keydown",event=>{if(event.target?.id==="nexusAiInput"&&event.key==="Enter"&&!event.shiftKey){event.preventDefault();document.getElementById("nexusAiForm")?.requestSubmit();}});
