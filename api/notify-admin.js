@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
   const authorization = req.headers.authorization || "";
   if (!/^Bearer [^\s]+$/i.test(authorization)) return res.status(401).json({ error: "Login required" });
   const { id, kind = "registration" } = req.body || {};
-  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["registration","support"].includes(kind))
+  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["registration","support","test"].includes(kind))
     return res.status(400).json({ error: "Invalid notification request" });
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.VAPID_PRIVATE_KEY)
     return res.status(503).json({ error: "Server push configuration is incomplete" });
@@ -28,7 +28,12 @@ module.exports = async (req, res) => {
   const { data: authData, error: authError } = await userDb.auth.getUser(token);
   if (authError || !authData?.user) return res.status(401).json({ error: "Invalid session" });
   let notificationTitle, notificationBody;
-  if(kind==="support"){
+  if(kind==="test"){
+    const {data:isAdmin,error:adminCheckError}=await userDb.rpc("is_admin");
+    if(adminCheckError||!isAdmin)return res.status(403).json({error:"Admin access required"});
+    notificationTitle="Nexus test notification";
+    notificationBody="Push notifications are working on this device.";
+  }else if(kind==="support"){
     const {data:ticket,error:ticketError}=await userDb.from("support_tickets").select("id,user_id,status").eq("id",id).single();
     if(ticketError||!ticket||ticket.user_id!==authData.user.id||ticket.status==="resolved")return res.status(404).json({error:"Support request not found"});
     notificationTitle="New support chat request";notificationBody="A player wants to speak with Nexus Admin. Tap to review.";
