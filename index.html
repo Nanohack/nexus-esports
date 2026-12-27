@@ -259,7 +259,10 @@
         <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button></div>
       </section>
       <section class="support-section ai-my-tickets">
-        <div class="section-heading"><h2>My Support Tickets</h2><button class="text-button" onclick="loadSupportTickets()">Refresh</button></div>
+        <div class="tickets-title-row"><div><div class="eyebrow">YOUR SUPPORT ACTIVITY</div><h2>My Support Tickets</h2><p>Track your requests and admin replies in one place.</p></div><button class="secondary tickets-refresh" type="button" onclick="loadSupportTickets()">↻ Refresh</button></div>
+        <div id="supportTicketStats" class="support-ticket-stats" aria-live="polite">
+          <article><small>Total tickets</small><strong>—</strong></article><article><small>Awaiting reply</small><strong>—</strong></article><article><small>Resolved</small><strong>—</strong></article>
+        </div>
         <div id="mySupportTickets"><p class="empty">Your submitted tickets will appear here.</p></div>
       </section>
     </div>
