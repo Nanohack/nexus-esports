@@ -7,6 +7,14 @@ let currentUser = null;
 let selectedTournament = null;
 let allTournaments = [];
 
+// Initialize realtime state before any authentication callbacks or dashboard startup.
+let nexusPlayerRealtimeChannel = null;
+const nexusPlayerRealtimeTimers = new Map();
+const nexusPlayerRealtimeTables = [
+  "tournaments","registrations","winners","settings","group_links",
+  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
+];
+
 // Initialize AI/support state before any page or realtime callbacks can run.
 const nexusAiHistory = [];
 let nexusAiSelectedImage = null;
@@ -151,7 +159,9 @@ async function openDashboard() {
     await loadTournaments();
     await loadWinners();
     await loadPlayerDashboard();
-    startPlayerRealtime();
+    // Realtime updates are optional; a connection failure must not block sign-in.
+    try { startPlayerRealtime(); }
+    catch (error) { console.warn("Nexus realtime startup failed:", error); }
     const pageParams = new URLSearchParams(location.search);
     const joinId = pageParams.get("join");
     const requestedPage = pageParams.get("page");
@@ -165,6 +175,7 @@ async function openDashboard() {
     setTimeout(maybeShowNotificationPrompt, 1800);
     if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
     dashboardReadyForUserId = openingUserId;
+    authMessage("");
   } catch (error) {
     console.error("Nexus dashboard initialization failed:", error);
     document.getElementById("dashboard").classList.add("hidden");
@@ -1436,12 +1447,6 @@ document.addEventListener("keydown",event=>{if(event.target?.id==="nexusAiInput"
 
 
 // Live website updates: keep player pages in sync without manual refresh.
-let nexusPlayerRealtimeChannel = null;
-const nexusPlayerRealtimeTimers = new Map();
-const nexusPlayerRealtimeTables = [
-  "tournaments","registrations","winners","settings","group_links",
-  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
-];
 function startPlayerRealtime() {
   if (!currentUser) return;
   if (nexusPlayerRealtimeChannel) db.removeChannel(nexusPlayerRealtimeChannel);
