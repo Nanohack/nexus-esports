@@ -133,7 +133,14 @@ async function logout() {
   location.reload();
 }
 
+let dashboardReadyForUserId = null;
+let dashboardOpeningForUserId = null;
+
 async function openDashboard() {
+  if (!currentUser) return;
+  const openingUserId = currentUser.id;
+  if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
+  dashboardOpeningForUserId = openingUserId;
   document.getElementById("loginPage").classList.add("hidden");
   document.getElementById("dashboard").classList.remove("hidden");
   await loadSettings();
@@ -156,6 +163,8 @@ async function openDashboard() {
   else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
   if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
+  dashboardReadyForUserId = openingUserId;
+  dashboardOpeningForUserId = null;
 }
 
 async function loadTournaments() {
@@ -706,11 +715,22 @@ document.addEventListener("click", event => {
   if (!event.target.closest("#sidebar, header")) closeMenu();
 });
 db.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") {
+    currentUser = null;
+    dashboardReadyForUserId = null;
+    dashboardOpeningForUserId = null;
+    return;
+  }
   if (!session) return;
   const user = session.user;
+  currentUser = user;
   const name = user.user_metadata.display_name || user.user_metadata.full_name || user.email.split("@")[0];
   document.getElementById("userName").textContent = name;
   document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
+  if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+    // Run after the auth callback releases Supabase's internal lock.
+    setTimeout(() => openDashboard(), 0);
+  }
 });
 
 // My Profile
