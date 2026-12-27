@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,9 +22,263 @@
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
   <link rel="stylesheet" href="style.css">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="script.js?v=20261227-google-session-retry"></script>
   <script defer src="leaderboard.js"></script>
 </head>
 <body>
+
 <!-- LOGIN -->
+<section id="loginPage" class="auth">
+ <div class="glass login-box">
+  <img class="logo" src="logo.svg" alt="Nexus Esports logo">
+  <h2 class="login-brand">⚡ NEXUS <span>ESPORTS</span></h2>
+  <h2 id="authTitle">Welcome Back</h2>
+  <p class="login-intro" id="authIntro">Sign in to your Nexus player account.</p>
+  <div id="emailAuthFields">
+   <label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+   <button id="loginButton" class="primary" onclick="login()">Sign In</button>
+   <button class="text-button forgot-link" onclick="resetPassword()">Forgot password?</button>
+  </div>
+  <div id="emailSignupFields" class="hidden">
+   <label for="signupEmail">Email address</label><input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com">
+   <label for="signupPassword">Create password</label><input id="signupPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+   <label for="signupPasswordConfirm">Confirm password</label><input id="signupPasswordConfirm" type="password" autocomplete="new-password" placeholder="Re-enter your password">
+   <button id="emailSignupButton" class="primary" onclick="emailSignup()">Create account with email</button>
+   <p class="auth-hint">We will send a confirmation link to your email address.</p>
+  </div>
+  <div id="resetPasswordWrap" class="hidden"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button class="primary" onclick="saveNewPassword()">Update password</button></div>
+  <div class="auth-divider"><span>OR</span></div>
+  <button class="google" onclick="googleLogin()">Continue with Google</button>
+  <p class="auth-switch"><span id="authSwitchText">New to Nexus?</span> <button class="link-button" id="authSwitch" onclick="signup()">Create an account</button></p>
+  <button class="secondary" type="button" onclick="location.href='/?page=ai'">✦ Open AI Support</button>
+  <div id="authMessage" role="status" aria-live="polite"></div>
+  <small class="auth-legal">Free Fire tournament registration by Nexus Esports. We never ask for your game or bank password.</small>
+  <p class="auth-about"><a href="/about.html">About, Rules, Refunds, Privacy &amp; Contact</a></p>
+ </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="hidden">
+
+  <header>
+    <button id="menuButton" class="icon-button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleMenu()">☰</button>
+    <h2>NEXUS ESPORTS</h2>
+    <button class="secondary ai-header-button" type="button" onclick="openNexusAI()">✦ AI Support</button>
+    <button class="icon-button" aria-label="Sign out" onclick="logout()">Logout</button>
+  </header>
+
+  <aside id="sidebar" aria-label="Main navigation">
+    <a onclick="showPage('home')">🏠 Home</a>
+    <a onclick="showPage('registration')">🎮 Registrations</a>
+    <a onclick="showPage('rules')">📜 Rules</a>
+    <a onclick="showPage('upcoming')">⏳ Upcoming</a>
+    <a onclick="showPage('live')">🔴 Live Tournament</a>
+    <a onclick="showPage('ended')">🏁 Ended</a>
+    <a onclick="showPage('winners')">🏆 Winners</a>
+    <a onclick="showPage('leaderboard'); loadSeasonLeaderboard()">📊 Season Leaderboard</a>
+    <a onclick="showPage('help')">❓ Help</a>
+    <a onclick="showPage('support')">🎧 Support</a>
+    <a onclick="openNexusAI()">✦ AI Support</a>
+    <a onclick="showPage('contact')">📞 Contact Us</a>
+    <a onclick="showPage('community')">🌐 Community</a>
+    <a onclick="showPage('privacy')">🔒 Privacy Policy</a>
+  </aside>
+
+  <div id="navBackdrop" class="nav-backdrop hidden" onclick="closeMenu()"></div>
+  <main id="mainContent">
+
+    <div id="home" class="page nexus-dashboard">
+      <div class="nexus-dash-topline"><div><div class="eyebrow"><span class="dot"></span> PLAYER CONTROL CENTER</div><h2 id="welcomeName">Welcome, player</h2><p>Your esports journey continues here.</p></div><button class="secondary nexus-notice-button" onclick="checkNotifications(true)">🔔 Notifications <span id="dashboardUnread" class="nexus-unread-count">0</span></button></div>
+      <section class="nexus-player-hero"><div class="nexus-hero-copy"><div class="eyebrow">NEXUS ESPORTS • PLAYER HUB</div><h1>PLAY. COMPETE.<br><em>WIN.</em></h1><p>Find your next tournament, track your matches and stay ready for battle.</p><div class="nexus-hero-actions"><button class="primary" onclick="showPage(&quot;registration&quot;)">Explore Tournaments →</button><button class="secondary" onclick="openProfile()">My Player Profile</button></div></div><div class="nexus-hero-art"><img src="logo.svg" alt="Nexus Esports"><span>YOUR NEXT VICTORY STARTS HERE</span></div></section>
+      <section id="homeStats" class="nexus-stat-grid" aria-live="polite"><article class="nexus-stat"><span class="nexus-stat-icon gold">🏆</span><div><strong>—</strong><small>Upcoming Tournaments</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon purple">★</span><div><strong>—</strong><small>My Registrations</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon blue">▥</span><div><strong>—</strong><small>Matches Played</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon gold">♛</span><div><strong>—</strong><small>My Wins</small></div></article></section>
+      <div class="nexus-dashboard-grid"><div class="nexus-dashboard-main">
+        <section id="nextMatchPanel" class="nexus-next-match glass" aria-live="polite"><div class="nexus-section-title"><div><span class="eyebrow">YOUR NEXT BATTLE</span><h2 id="nextMatchName">Finding your next match…</h2><p id="nextMatchDate">Your registered match details will appear here.</p></div><span class="nexus-match-state">UPCOMING</span></div><div class="nexus-match-content"><div id="nextMatchArtwork" class="nexus-match-art"><span>⚡ NEXUS ARENA</span></div><div class="nexus-match-details"><div id="nextMatchTimer" class="countdown-timer"><span>--</span><small>Loading</small></div><div id="nextMatchAction" class="nexus-match-action"><button class="primary" onclick="openProfile()">View My Matches →</button></div></div></div></section>
+        <section id="freeEntryPanel" class="home-feature hidden"><div class="section-heading"><h2>🎁 Free entry tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">Join free →</button></div><div id="freeEntryList" class="cards"></div></section>
+        <section class="nexus-quick-panel glass"><div class="section-heading"><h2>Quick Access</h2><span class="heading-sub">Everything you need</span></div><div class="nexus-quick-grid"><button onclick="showPage(&quot;registration&quot;)"><span>🏆</span><b>Browse Tournaments</b><small>Find your next match</small></button><button onclick="openProfile()"><span>🎮</span><b>My Matches</b><small>Entries, check-in & room</small></button><button onclick="loadDashboardNotifications(true)"><span>🔔</span><b>Notifications</b><small>Important updates</small></button><button onclick="openNexusAI()"><span>✦</span><b>Nexus AI Support</b><small>Help in Urdu & English</small></button></div></section>
+        <section class="home-feature"><div class="section-heading"><h2>Upcoming & live tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">View all →</button></div><div id="homeTournaments" class="cards"><p class="empty">Loading tournaments…</p></div></section>
+        <section id="homeWinnersPanel" class="home-feature"><div class="section-heading"><h2>🏆 Hall of champions</h2><button class="text-button" onclick="showPage(&quot;winners&quot;)">Full leaderboard →</button></div><div id="homeWinners" class="champion-grid"><p class="empty">Loading champions…</p></div></section>
+      </div><aside class="nexus-dashboard-side"><section class="glass nexus-side-card"><div class="section-heading"><h2>Latest Notifications</h2><button class="text-button" onclick="checkNotifications(true)">View all</button></div><div id="dashboardNotifications" class="nexus-notification-list"><p class="empty">Loading updates…</p></div></section><section class="glass nexus-side-card"><div class="section-heading"><h2>Player Snapshot</h2><button class="text-button" onclick="openProfile()">Profile →</button></div><div id="dashboardProfile" class="nexus-profile-snapshot"><div class="nexus-mini-avatar">N</div><div><b>Player</b><small>Loading player details…</small></div></div></section><section class="glass nexus-side-card nexus-ai-promo"><span>✦</span><h2>Ask Nexus AI</h2><p>Get instant answers in Urdu & English about tournaments, rules and match day.</p><button class="primary" onclick="openNexusAI()">Open AI Support →</button></section><section class="glass nexus-side-card"><div class="section-heading"><h2>Community</h2></div><p>Join the Nexus community for announcements and updates.</p><div class="actions"><button class="secondary" onclick="openCommunity()">WhatsApp</button><button class="secondary" onclick="openTikTok()">TikTok</button></div></section></aside></div>
+    </div>
+    <div id="registration" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">COMPETE</div><h2>Tournaments</h2></div></div>
+      <p class="page-description">Choose a mode and register for an upcoming tournament.</p>
+      <div id="tournaments" class="cards"></div>
+    </div>
+
+    <div id="playerForm" class="page hidden">
+      <div class="eyebrow">REGISTRATION • STEP 1</div><h2 id="selectedTournament"></h2>
+      <div id="players"></div>
+      <button class="primary" onclick="nextPayment()">Continue to payment →</button>
+    </div>
+
+    <div id="payment" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">REGISTRATION • STEP 2</div><h2>Payment Verification</h2></div></div>
+      <p class="page-description">Pay using your selected method and upload your screenshot for admin review.</p>
+      <label for="paymentMethod">Payment method</label>
+
+      <select id="paymentMethod">
+        <option>EasyPaisa</option>
+        <option>JazzCash</option>
+        <option>Bank Transfer</option>
+      </select>
+
+      <div class="glass payment-info">
+        <p>Account: ADD YOUR NAME</p>
+        <p>Number: ADD YOUR NUMBER</p>
+      </div>
+
+      <label for="paymentProof">Upload payment screenshot (JPG, PNG or WebP, max 5 MB)</label>
+      <input id="paymentProof" type="file"
+        accept="image/png,image/jpeg,image/webp">
+
+      <button class="primary" onclick="submitRegistration()">
+        Submit Registration
+      </button>
+    </div>
+
+    <div id="rules" class="page hidden">
+      <h2>Tournament Rules</h2>
+      <div class="glass card">
+        <p>1. Hacking is prohibited.</p>
+        <p>2. Teaming is prohibited.</p>
+        <p>3. Fake payment screenshots are prohibited.</p>
+        <p>4. Players must join on time.</p>
+        <p>5. Admin decision will be final.</p>
+      </div>
+    </div>
+
+    <div id="upcoming" class="page hidden">
+      <h2>Upcoming Tournaments</h2>
+      <div id="upcomingList" class="cards"></div>
+    </div>
+
+    <div id="live" class="page hidden">
+      <h2>Live Tournaments</h2>
+      <div id="liveList" class="cards"></div>
+    </div>
+
+    <div id="ended" class="page hidden">
+      <h2>Ended Tournaments</h2>
+      <div id="endedList" class="cards"></div>
+    </div>
+
+    <div id="winners" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">MATCH RESULTS</div><h2>Leaderboard</h2></div></div>
+      <p class="page-description">Official winners published by Nexus Esports.</p>
+      <div id="winnerList" class="leaderboard"><p class="empty">Loading results…</p></div>
+    </div>
+
+    <div id="leaderboard" class="page hidden">
+      <div class="page-heading">
+        <div><div class="eyebrow">SEASON RANKINGS</div><h2>Season Leaderboard</h2></div>
+        <span class="heading-sub">Official tournament performance</span>
+      </div>
+      <p class="page-description">Rankings use results saved by Nexus admins. Only approved registrations with published match results count.</p>
+      <div class="season-toolbar glass">
+        <label for="seasonSelect">Select season</label>
+        <select id="seasonSelect" aria-label="Select leaderboard season"></select>
+        <button class="secondary" id="seasonRefresh" type="button" onclick="loadSeasonLeaderboard()">Refresh</button>
+      </div>
+      <div id="seasonPodium" class="season-podium" aria-live="polite"></div>
+      <div class="season-table-wrap glass">
+        <div class="section-heading"><h2>Season standings</h2><span id="seasonSummary" class="heading-sub"></span></div>
+        <div id="seasonLeaderboardRows" class="season-table">
+          <p class="empty">Loading season rankings…</p>
+        </div>
+      </div>
+      <p class="season-note">Points are the primary ranking factor. Ties are broken by kills, wins, then team name. A season follows the calendar year.</p>
+    </div>
+
+    <div id="help" class="page hidden">
+      <h2>Help Center</h2>
+      <p>Select a tournament, enter your game details and upload payment proof.</p>
+    </div>
+
+    <div id="support" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">NEXUS PLAYER CARE</div><h2>Support Center</h2></div><span class="heading-sub">We're here to help</span></div>
+      <p class="page-description">Find quick answers or send a private support ticket to the Nexus admin team.</p>
+      <section class="nexus-ai-launch glass">
+        <div class="nexus-ai-avatar">✦</div><div class="nexus-ai-launch-copy"><strong>Nexus AI Assistant</strong><p>Instant help in English, Urdu and Roman Urdu. Send a screenshot if something is not working, or request a real admin.</p></div>
+        <button class="primary" type="button" onclick="openNexusAI()">Open AI Support <span>→</span></button>
+      </section>
+      <section class="support-quick glass">
+        <article><span>🎮</span><div><strong>Tournament help</strong><small>Registration, approval and check-in</small></div></article>
+        <article><span>💳</span><div><strong>Payment help</strong><small>Payment proof and verification</small></div></article>
+        <article><span>🔐</span><div><strong>Room details</strong><small>Room ID and password release</small></div></article>
+      </section>
+      <section class="support-section">
+        <div class="section-heading"><h2>Frequently asked questions</h2></div>
+        <details class="support-faq glass"><summary>How do I join a tournament?</summary><p>Open Tournaments, choose an upcoming match, enter your team/player details and submit your payment screenshot.</p></details>
+        <details class="support-faq glass"><summary>Why is my registration pending?</summary><p>Every entry is checked by an admin. Your status changes after the payment and registration details are reviewed.</p></details>
+        <details class="support-faq glass"><summary>Where can I find the Room ID and password?</summary><p>Open My Profile and check your approved tournament entry. Room details appear there after the admin releases them.</p></details>
+        <details class="support-faq glass"><summary>How do I check in?</summary><p>Open My Profile during the 30 minutes before match start. Approved players can tap “Check in — Ready”.</p></details>
+        <details class="support-faq glass"><summary>When will prizes be paid?</summary><p>Prize distribution is handled by the tournament administration after results are verified. Contact support if you need an update.</p></details>
+        <details class="support-faq glass"><summary>Can I change or cancel my registration?</summary><p>Send a support ticket with your tournament name and reason. The admin team will review your request.</p></details>
+      </section>
+      <section class="support-section glass support-form-card">
+        <div class="section-heading"><h2>Submit a support ticket</h2><span class="heading-sub">Private to you and admins</span></div>
+        <label for="supportCategory">Issue category</label>
+        <select id="supportCategory"><option>Account / Login</option><option>Tournament / Registration</option><option>Payment</option><option>Room ID / Password</option><option>Check-in</option><option>Prize / Results</option><option>Other</option></select>
+        <label for="supportSubject">Subject</label><input id="supportSubject" maxlength="120" placeholder="e.g. Payment is not approved">
+        <label for="supportMessage">Describe your issue</label><textarea id="supportMessage" rows="5" maxlength="2000" placeholder="Explain what happened. Include the tournament name if relevant."></textarea>
+        <button class="primary" id="supportSubmit" type="button" onclick="submitSupportTicket()">Send to Support →</button>
+        <p id="supportFeedback" role="status" aria-live="polite"></p>
+      </section>
+      <section class="support-contact glass">
+        <div><h3>Need community updates?</h3><p>Join our official channels for tournament announcements.</p></div>
+        <div class="actions"><button class="secondary" onclick="openCommunity()">WhatsApp Channel</button><button class="secondary" onclick="openTikTok()">TikTok</button></div>
+      </section>
+    </div>
+
+    <div id="nexusAiPage" class="page hidden nexus-ai-page">
+      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI Support</strong><small>AI assistant • Admin handoff available</small></div><span class="ai-online">● Online</span></div>
+      <section class="nexus-ai-workspace glass">
+        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Apna masla likhein ya screenshot attach karein. Agar admin se baat karni ho to “Talk to Admin” dabayein.</p></div></div>
+        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! 👋 Main Nexus AI hoon. Tournament join, Room ID, check-in ya website ke kisi bhi maslay mein help kar sakta hoon. Screenshot bhej kar bhi masla samjha sakte hain.</div></div>
+        <div class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('How do I join an upcoming tournament?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('Room ID kahan milegi?')">Room ID</button><button type="button" onclick="askNexusSuggestion('Check-in kaise karna hai?')">Check-in</button></div>
+        <div id="nexusAiAttachmentPreview" class="nexus-ai-attachment-preview hidden"></div>
+        <form id="nexusAiForm" class="nexus-ai-compose" onsubmit="sendNexusAiQuestion(event)">
+          <label class="ai-attach-button" for="nexusAiImage" title="Attach screenshot">＋<input id="nexusAiImage" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="previewNexusAiImage(event)"></label>
+          <textarea id="nexusAiInput" rows="2" maxlength="1000" placeholder="Apna sawal likhein… / Ask anything" aria-label="Ask Nexus AI"></textarea>
+          <button id="nexusAiSend" type="submit" aria-label="Send message">Send ↑</button>
+        </form>
+        <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button></div>
+      </section>
+      <section class="support-section ai-my-tickets">
+        <div class="tickets-title-row"><div><div class="eyebrow">YOUR SUPPORT ACTIVITY</div><h2>My Support Tickets</h2><p>Track your requests and admin replies in one place.</p></div><button class="secondary tickets-refresh" type="button" onclick="loadSupportTickets()">↻ Refresh</button></div>
+        <div id="supportTicketStats" class="support-ticket-stats" aria-live="polite">
+          <article><small>Total tickets</small><strong>—</strong></article><article><small>Awaiting reply</small><strong>—</strong></article><article><small>Resolved</small><strong>—</strong></article>
+        </div>
+        <div id="mySupportTickets"><p class="empty">Your submitted tickets will appear here.</p></div>
+      </section>
+    </div>
+
+        <div id="contact" class="page hidden">
+      <h2>Contact Us</h2>
+      <input placeholder="Your Name">
+      <input placeholder="Your Email">
+      <textarea placeholder="Your Message"></textarea>
+      <button onclick="alert('Contact backend abhi connect nahi hai')">
+        Send Message
+      </button>
+    </div>
+
+    <div id="community" class="page hidden">
+      <h2>Join Our Community</h2>
+      <button onclick="openCommunity()">WhatsApp Channel</button>
+      <button onclick="openTikTok()">TikTok</button>
+    </div>
+
+    <div id="privacy" class="page hidden">
+      <h2>Privacy Policy</h2>
+      <p>Your information is used for tournament registration and verification.</p>
+    </div>
+
+  </main>
+</section>
+
+</body>
+</html>
