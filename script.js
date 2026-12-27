@@ -1053,32 +1053,89 @@ async function emailSignup(){const email=document.getElementById("signupEmail").
 async function loadSupportTickets() {
   const list = document.getElementById("mySupportTickets");
   if (!list || !currentUser) return;
+  const stats = document.getElementById("supportTicketStats");
   list.replaceChildren();
-  make("p", "Loading your tickets…", list, "empty");
+  make("p", "Loading your support activity…", list, "empty");
+  if (stats) stats.innerHTML = "<article><small>Total tickets</small><strong>—</strong></article><article><small>Awaiting reply</small><strong>—</strong></article><article><small>Resolved</small><strong>—</strong></article>";
   const { data, error } = await db.from("support_tickets")
     .select("id,category,subject,message,status,admin_reply,replied_at,created_at,attachment_path")
     .eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(30);
   list.replaceChildren();
-  if (error) { make("p", "Tickets could not be loaded: " + error.message, list, "empty"); return; }
-  if (!data?.length) { make("p", "No support tickets yet. If you need help, submit the form above.", list, "empty"); return; }
-  data.forEach(async ticket => {
-    const card = make("article", "", list, "support-ticket glass");
-    const head = make("div", "", card, "support-ticket-head");
-    make("strong", ticket.subject, head);
-    const status = make("span", ticket.status.replace("_", " "), head, "support-status " + ticket.status);
-    make("small", ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card, "support-ticket-meta");
-    make("p", ticket.message, card);
+  if (error) {
+    make("p", "Tickets could not be loaded. Please refresh and try again.", list, "empty");
+    return;
+  }
+  const tickets = data || [];
+  const isResolved = ticket => ["resolved", "closed", "completed"].includes(String(ticket.status || "").toLowerCase());
+  const awaiting = tickets.filter(ticket => !ticket.admin_reply && !isResolved(ticket)).length;
+  const resolved = tickets.filter(isResolved).length;
+  if (stats) {
+    stats.replaceChildren();
+    [["Total tickets", tickets.length], ["Awaiting reply", awaiting], ["Resolved", resolved]].forEach(([label, value]) => {
+      const item = document.createElement("article");
+      const small = document.createElement("small"); small.textContent = label;
+      const strong = document.createElement("strong"); strong.textContent = value;
+      item.append(small, strong); stats.append(item);
+    });
+  }
+  if (!tickets.length) {
+    const empty = make("div", "", list, "tickets-empty glass");
+    make("span", "✦", empty, "tickets-empty-icon");
+    make("strong", "No support tickets yet", empty);
+    make("p", "When you contact our support team, your requests and replies will appear here.", empty);
+    return;
+  }
+  for (const ticket of tickets) {
+    const statusValue = String(ticket.status || "pending").toLowerCase();
+    const statusClass = ["pending", "in_progress", "resolved", "closed", "rejected"].includes(statusValue) ? statusValue : "pending";
+    const card = make("article", "", list, "support-ticket-card");
+    const top = make("div", "", card, "support-ticket-card-top");
+    const identity = make("div", "", top, "support-ticket-identity");
+    make("small", "SUPPORT REQUEST", identity, "ticket-kicker");
+    make("strong", ticket.subject || "Support request", identity);
+    const badge = make("span", statusValue.replace(/_/g, " "), top, "support-status " + statusClass);
+    const meta = make("div", "", card, "support-ticket-card-meta");
+    const shortId = String(ticket.id || "").replace(/-/g, "").slice(0, 8).toUpperCase();
+    make("span", "ID  #" + (shortId || "NEXUS"), meta);
+    make("span", ticket.category || "General", meta);
+    make("span", new Date(ticket.created_at).toLocaleDateString(undefined, {day:"numeric",month:"short",year:"numeric"}), meta);
+    const summary = make("p", ticket.message || "", card, "support-ticket-summary");
+    const footer = make("div", "", card, "support-ticket-card-footer");
+    const update = ticket.admin_reply ? "Admin has replied" : isResolved(ticket) ? "Request closed" : "Waiting for admin response";
+    make("span", "●  " + update, footer, ticket.admin_reply || isResolved(ticket) ? "ticket-update-replied" : "ticket-update-waiting");
+    const details = document.createElement("details");
+    details.className = "ticket-details";
+    const summaryToggle = document.createElement("summary");
+    summaryToggle.textContent = "View conversation";
+    details.append(summaryToggle);
+    const body = document.createElement("div");
+    body.className = "ticket-conversation";
+    const messageLabel = document.createElement("strong"); messageLabel.textContent = "Your message";
+    const messageText = document.createElement("p"); messageText.textContent = ticket.message || "No message provided.";
+    body.append(messageLabel, messageText);
     if (ticket.attachment_path) {
       const { data: fileLink } = await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path, 600);
-      if (fileLink?.signedUrl) { const link = make("a", "View attached screenshot", card, "support-attachment-link"); link.href=fileLink.signedUrl; link.target="_blank"; link.rel="noopener noreferrer"; }
+      if (fileLink?.signedUrl) {
+        const link = document.createElement("a"); link.href = fileLink.signedUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "View attached screenshot";
+        body.append(link);
+      }
     }
     if (ticket.admin_reply) {
-      const reply = make("div", "", card, "support-reply");
-      make("strong", "Nexus Support replied", reply);
-      make("p", ticket.admin_reply, reply);
-      if (ticket.replied_at) make("small", new Date(ticket.replied_at).toLocaleString(), reply);
-    } else make("small", "Our team has not replied yet.", card, "support-ticket-meta");
-  });
+      const reply = document.createElement("div"); reply.className = "ticket-admin-reply";
+      const replyTitle = document.createElement("strong"); replyTitle.textContent = "Nexus Support";
+      const replyText = document.createElement("p"); replyText.textContent = ticket.admin_reply;
+      reply.append(replyTitle, replyText);
+      if (ticket.replied_at) {
+        const replyDate = document.createElement("small"); replyDate.textContent = "Replied " + new Date(ticket.replied_at).toLocaleString(); reply.append(replyDate);
+      }
+      body.append(reply);
+    } else {
+      const waiting = document.createElement("p"); waiting.className = "ticket-waiting-note"; waiting.textContent = "Our admin team has not replied yet. You can check back later.";
+      body.append(waiting);
+    }
+    details.append(body);
+    card.append(details);
+  }
 }
 
 async function submitSupportTicket() {
