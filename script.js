@@ -664,11 +664,23 @@ function openTikTok() {
 }
 
 async function init() {
-  const { data } = await db.auth.getSession();
-  if (data.session) {
-    currentUser = data.session.user;
-    await openDashboard();
+  // OAuth may finish exchanging its callback code just after the first page load.
+  // Retry briefly so a valid Google session cannot leave the player on the login screen.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const { data, error } = await db.auth.getSession();
+      if (error) console.warn("Nexus session restore attempt failed:", error);
+      if (data?.session?.user) {
+        currentUser = data.session.user;
+        await openDashboard();
+        if (dashboardReadyForUserId === currentUser.id) return;
+      }
+    } catch (error) {
+      console.warn("Nexus session restore attempt failed:", error);
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
   }
+  console.info("No active Nexus session found after startup checks.");
 }
 
 
