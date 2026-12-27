@@ -11,7 +11,7 @@ let allTournaments = [];
 const nexusAiHistory = [];
 let nexusAiSelectedImage = null;
 let nexusAiLastAttachmentPath = null;
-var nexusSupportTicketId = null;
+let nexusSupportTicketId = null;
 let nexusSupportPoll = null;
 let nexusAdminChatMode = false;
 
@@ -589,15 +589,15 @@ async function loadSettings() {
     document.body.style.background =
       `linear-gradient(rgba(5,11,24,.7), rgba(5,11,24,.7)), url(${JSON.stringify(settings.background)}) center / cover fixed`;
   }
-  set("#home .hero h1", "hero_title");
-  set("#home .hero p", "hero_text");
+  set("#home .nexus-player-hero h1", "hero_title");
+  set("#home .nexus-player-hero p", "hero_text");
   set("#rules .card", "rules");
   set("#help p", "help");
   if (settings.support_text && !document.querySelector("#support p")) {
     document.querySelector("#support").appendChild(document.createElement("p"));
   }
   set("#support p", "support_text");
-  set("#home .hero button", "join_label");
+  set("#home .nexus-hero-actions .primary", "join_label");
   set("#communityTitle", "community_title");
   set("#privacy p", "privacy");
   document.getElementById("paymentMethod").onchange = showPayment;
@@ -636,11 +636,10 @@ async function init() {
   const { data } = await db.auth.getSession();
   if (data.session) {
     currentUser = data.session.user;
-    openDashboard();
+    await openDashboard();
   }
 }
 
-init();
 
 // Logo lagana
 function addLogo(selector) {
@@ -920,8 +919,7 @@ function showHome(upcoming) {
   });
 }
 
-// Support page khali: WhatsApp aur TikTok buttons hata diye
-document.querySelectorAll("#support button, #help button").forEach(el => el.remove());
+// Support buttons are part of the current support interface; keep them.
 
 // Notifications use current registration state and private room publications.
 // Room credentials are fetched only from the RLS-protected table, never stored locally.
@@ -1022,8 +1020,8 @@ bell.onclick = () => checkNotifications(true);
 db.auth.onAuthStateChange((event, session) => {
   if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(() => checkNotifications(false), 1500);
 });
-setInterval(() => checkNotifications(false), 15000);
-window.addEventListener("focus", () => checkNotifications(false));
+setInterval(() => { if (currentUser) { checkNotifications(false); loadDashboardNotifications(false); } }, 15000);
+window.addEventListener("focus", () => { checkNotifications(false); loadDashboardNotifications(false); });
 
 // Phone notifications (Web Push)
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
@@ -1097,7 +1095,8 @@ function maybeShowNotificationPrompt() {
   };
 }
 
-make("button", "Enable phone notifications", document.querySelector("#home .community-strip .actions"), "secondary").onclick = enablePush;
+const pushActions = document.querySelector("#home .community-strip .actions") || document.querySelector("#home .nexus-dashboard-side .actions");
+if (pushActions) make("button", "Enable phone notifications", pushActions, "secondary").onclick = enablePush;
 
 // Login screen par website ki maloomat
 document.querySelector(".login-box").insertAdjacentHTML("beforeend",
@@ -1279,7 +1278,7 @@ async function sendNexusAiQuestion(event,skipIntent=false){
  if(!input||!box){console.error("Nexus AI chat elements missing");return}
  const question=input.value.trim();
  if((!question&&!nexusAiSelectedImage)||(button&&button.disabled))return;
- const intent=!skipIntent&&/\\b(admin|administrator|human|real person|support agent|owner)\\b/i.test(question)&&/\\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\\b/i.test(question);
+ const intent=!skipIntent&&/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);
  const userText=question||"Please check this screenshot.";
  appendNexusAiMessage("user",userText);
  nexusAiHistory.push({role:"user",content:userText});
@@ -1316,7 +1315,7 @@ document.addEventListener("keydown",event=>{if(event.target?.id==="nexusAiInput"
 
 // Live website updates: keep player pages in sync without manual refresh.
 let nexusPlayerRealtimeChannel = null;
-let nexusPlayerRealtimeTimer = null;
+const nexusPlayerRealtimeTimers = new Map();
 const nexusPlayerRealtimeTables = [
   "tournaments","registrations","winners","settings","group_links",
   "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
@@ -1324,13 +1323,16 @@ const nexusPlayerRealtimeTables = [
 function startPlayerRealtime() {
   if (!currentUser) return;
   if (nexusPlayerRealtimeChannel) db.removeChannel(nexusPlayerRealtimeChannel);
+  nexusPlayerRealtimeTimers.forEach(clearTimeout);
+  nexusPlayerRealtimeTimers.clear();
   nexusPlayerRealtimeChannel = db.channel("nexus-player-live");
   nexusPlayerRealtimeTables.forEach(table => {
     nexusPlayerRealtimeChannel.on("postgres_changes",
       { event: "*", schema: "public", table },
       () => {
-        clearTimeout(nexusPlayerRealtimeTimer);
-        nexusPlayerRealtimeTimer = setTimeout(async () => {
+        clearTimeout(nexusPlayerRealtimeTimers.get(table));
+        nexusPlayerRealtimeTimers.set(table, setTimeout(async () => {
+          nexusPlayerRealtimeTimers.delete(table);
           const visiblePage = document.querySelector(".page:not(.hidden)")?.id;
           try {
             if (table === "tournaments" || table === "settings") {
@@ -1354,7 +1356,7 @@ function startPlayerRealtime() {
               }
             }
           } catch (error) { console.warn("Live update refresh failed:", error); }
-        }, 250);
+        }, 250));
       });
   });
   nexusPlayerRealtimeChannel.subscribe(status => {
@@ -1363,3 +1365,6 @@ function startPlayerRealtime() {
     }
   });
 }
+
+// Start only after the UI bindings and realtime state are ready.
+init().catch(error => console.error("Nexus startup failed:", error));
