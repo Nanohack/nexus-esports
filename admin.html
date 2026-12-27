@@ -104,10 +104,24 @@ async function enableAdminPush() {
     await navigator.serviceWorker.register("/sw.js");
     const worker = await navigator.serviceWorker.ready;
     const raw = atob(publicKey.replace(/-/g, "+").replace(/_/g, "/"));
-    const subscription = await worker.pushManager.getSubscription() || await worker.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0))
-    });
+    const expectedKey = Uint8Array.from(raw, c => c.charCodeAt(0));
+    let subscription = await worker.pushManager.getSubscription();
+    if (subscription) {
+      const currentKey = subscription.options?.applicationServerKey;
+      const currentBytes = currentKey ? new Uint8Array(currentKey) : null;
+      const sameKey = currentBytes && currentBytes.length === expectedKey.length &&
+        currentBytes.every((byte, index) => byte === expectedKey[index]);
+      if (!sameKey) {
+        await subscription.unsubscribe();
+        subscription = null;
+      }
+    }
+    if (!subscription) {
+      subscription = await worker.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: expectedKey
+      });
+    }
     const { error } = await db.from("push_subscriptions").upsert({
       endpoint: subscription.endpoint, user_id: adminUserId, subscription: subscription.toJSON()
     });
