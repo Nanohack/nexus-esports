@@ -208,12 +208,9 @@
     <div id="support" class="page hidden">
       <div class="page-heading"><div><div class="eyebrow">NEXUS PLAYER CARE</div><h2>Support Center</h2></div><span class="heading-sub">We're here to help</span></div>
       <p class="page-description">Find quick answers or send a private support ticket to the Nexus admin team.</p>
-      <section class="nexus-ai-card glass" aria-label="Nexus AI Assistant">
-        <div class="nexus-ai-head"><div class="nexus-ai-avatar">✦</div><div><strong>Nexus AI Assistant</strong><small>Ask in English, Urdu or Roman Urdu</small></div><span class="ai-online">● Online</span></div>
-        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! 👋 Main Nexus AI hoon. Tournament join, Room ID, check-in ya website ke kisi bhi maslay ke baare mein pooch sakte hain.</div></div>
-        <div class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('How do I join an upcoming tournament?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('Room ID kahan milegi?')">Room ID</button><button type="button" onclick="askNexusSuggestion('Check-in kaise karna hai?')">Check-in</button></div>
-        <form id="nexusAiForm" class="nexus-ai-compose" onsubmit="sendNexusAiQuestion(event)"><textarea id="nexusAiInput" rows="2" maxlength="1000" placeholder="Apna sawal likhein… / Ask anything" aria-label="Ask Nexus AI"></textarea><button id="nexusAiSend" type="submit" aria-label="Send question">➤</button></form>
-        <small class="nexus-ai-note">AI answers may occasionally be inaccurate. Confirm important tournament details with admins.</small>
+      <section class="nexus-ai-launch glass">
+        <div class="nexus-ai-avatar">✦</div><div class="nexus-ai-launch-copy"><strong>Nexus AI Assistant</strong><p>Instant help in English, Urdu and Roman Urdu. Send a screenshot if something is not working, or request a real admin.</p></div>
+        <button class="primary" type="button" onclick="openNexusAI()">Open AI Support <span>→</span></button>
       </section>
       <section class="support-quick glass">
         <article><span>🎮</span><div><strong>Tournament help</strong><small>Registration, approval and check-in</small></div></article>
@@ -248,7 +245,23 @@
       </section>
     </div>
 
-    <div id="contact" class="page hidden">
+    <div id="nexusAiPage" class="page hidden nexus-ai-page">
+      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI Support</strong><small>AI assistant • Admin handoff available</small></div><span class="ai-online">● Online</span></div>
+      <section class="nexus-ai-workspace glass">
+        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Apna masla likhein ya screenshot attach karein. Agar admin se baat karni ho to “Talk to Admin” dabayein.</p></div></div>
+        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! 👋 Main Nexus AI hoon. Tournament join, Room ID, check-in ya website ke kisi bhi maslay mein help kar sakta hoon. Screenshot bhej kar bhi masla samjha sakte hain.</div></div>
+        <div class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('How do I join an upcoming tournament?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('Room ID kahan milegi?')">Room ID</button><button type="button" onclick="askNexusSuggestion('Check-in kaise karna hai?')">Check-in</button></div>
+        <div id="nexusAiAttachmentPreview" class="nexus-ai-attachment-preview hidden"></div>
+        <form id="nexusAiForm" class="nexus-ai-compose" onsubmit="sendNexusAiQuestion(event)">
+          <label class="ai-attach-button" for="nexusAiImage" title="Attach screenshot">＋<input id="nexusAiImage" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="previewNexusAiImage(event)"></label>
+          <textarea id="nexusAiInput" rows="2" maxlength="1000" placeholder="Apna sawal likhein… / Ask anything" aria-label="Ask Nexus AI"></textarea>
+          <button id="nexusAiSend" type="submit" aria-label="Send message">Send ↑</button>
+        </form>
+        <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button></div>
+      </section>
+    </div>
+
+        <div id="contact" class="page hidden">
       <h2>Contact Us</h2>
       <input placeholder="Your Name">
       <input placeholder="Your Email">
