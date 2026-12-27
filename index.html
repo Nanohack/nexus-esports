@@ -238,10 +238,6 @@
         <button class="primary" id="supportSubmit" type="button" onclick="submitSupportTicket()">Send to Support →</button>
         <p id="supportFeedback" role="status" aria-live="polite"></p>
       </section>
-      <section class="support-section">
-        <div class="section-heading"><h2>My support tickets</h2><button class="text-button" onclick="loadSupportTickets()">Refresh</button></div>
-        <div id="mySupportTickets"><p class="empty">Your submitted tickets will appear here.</p></div>
-      </section>
       <section class="support-contact glass">
         <div><h3>Need community updates?</h3><p>Join our official channels for tournament announcements.</p></div>
         <div class="actions"><button class="secondary" onclick="openCommunity()">WhatsApp Channel</button><button class="secondary" onclick="openTikTok()">TikTok</button></div>
@@ -261,6 +257,10 @@
           <button id="nexusAiSend" type="submit" aria-label="Send message">Send ↑</button>
         </form>
         <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button></div>
+      </section>
+      <section class="support-section ai-my-tickets">
+        <div class="section-heading"><h2>My Support Tickets</h2><button class="text-button" onclick="loadSupportTickets()">Refresh</button></div>
+        <div id="mySupportTickets"><p class="empty">Your submitted tickets will appear here.</p></div>
       </section>
     </div>
 
