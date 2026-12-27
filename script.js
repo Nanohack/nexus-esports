@@ -1024,7 +1024,7 @@ function showHome(upcoming) {
 // Room credentials are fetched only from the RLS-protected table, never stored locally.
 const bell = [...document.querySelectorAll("header button")].find(b => b.textContent === "🔔");
 bell.setAttribute("aria-label", "Notifications");
-[...document.querySelectorAll("header button")].find(b => b.textContent === "👤").setAttribute("aria-label", "My profile");
+
 
 async function myMatchRooms() {
   const { data, error } = await db.from("cms_match_rooms").select("*");
@@ -1231,10 +1231,7 @@ function maybeShowNotificationPrompt() {
 }
 
 
-// Login screen par website ki maloomat
-document.querySelector(".login-box").insertAdjacentHTML("beforeend",
-  '<small>Free Fire tournament registration by Qasim Khan. We never ask for your game or bank password.</small>' +
-  '<p><a href="/about.html" style="color:#4cd2ff">About, Rules, Refunds, Privacy &amp; Contact</a></p>');
+
 
 
 
