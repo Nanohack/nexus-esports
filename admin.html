@@ -485,11 +485,11 @@ async function loadTours() {
       password.autocomplete = "off";
       const status = el("p", room ? (scheduled ? "Scheduled for " : "Published at ") + formatRoomTime(room.published_at) : "Not scheduled", card);
       status.setAttribute("role", "status");
-      const release = field(card, "Release date & time (PKT)", roomTimeInput(scheduled ? room.published_at : Date.parse(t.match_date) - 10 * 60000), "datetime-local");
+      const release = field(card, "Release date & time (PKT)", roomTimeInput(scheduled ? room.published_at : Date.parse(t.match_date) + 10 * 60000), "datetime-local");
       const presets = el("div", "", card); presets.className = "item-actions";
       [5, 10, 15, 30].forEach(minutes => {
-        const preset = el("button", minutes + " min before match", presets);
-        preset.onclick = () => { release.value = roomTimeInput(Date.parse(t.match_date) - minutes * 60000); };
+        const preset = el("button", minutes + " min after match", presets);
+        preset.onclick = () => { release.value = roomTimeInput(Date.parse(t.match_date) + minutes * 60000); };
       });
       const actions = el("div", "", card); actions.className = "item-actions";
       const schedule = el("button", scheduled ? "Update schedule" : "Save schedule", actions);
@@ -505,8 +505,8 @@ async function loadTours() {
       schedule.onclick = async () => {
         if (!valid()) return;
         const when = parseRoomTime(release.value);
-        if (!Number.isFinite(when) || when <= Date.now() || when > Date.parse(t.match_date))
-          return alert("Choose a future release time no later than the saved match time (PKT).");
+        if (!Number.isFinite(when) || when <= Date.now() || when < Date.parse(t.match_date))
+          return alert("Choose a future release time at or after the saved match time (PKT).");
         if (!confirm("Release room details automatically on " + formatRoomTime(when) + "?")) return;
         setBusy(true);
         try {
