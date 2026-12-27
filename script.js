@@ -686,13 +686,15 @@ async function init() {
 
 // Logo lagana
 function addLogo(selector) {
+  const target = document.querySelector(selector);
+  if (!target || target.parentElement.querySelector(".logo")) return;
   const img = document.createElement("img");
   img.src = "logo.svg";
   img.alt = "Nexus Esports";
   img.className = "logo";
-  document.querySelector(selector).before(img);
+  target.before(img);
 }
-addLogo(".login-box h1");
+addLogo(".login-box .login-brand, .login-box h1");
 addLogo("header h2");
 
 // Side menu
