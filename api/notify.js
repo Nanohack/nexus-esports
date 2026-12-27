@@ -29,8 +29,8 @@ module.exports = async (req, res) => {
   let message, entry;
   if (kind === "room") {
     const { data: room, error } = await db.from("cms_match_rooms")
-      .select("tournament_id, tournaments(name, deleted)").eq("tournament_id", id).single();
-    if (error || !room || !room.tournaments || room.tournaments.deleted)
+      .select("tournament_id, published_at, tournaments(name, deleted)").eq("tournament_id", id).single();
+    if (error || !room || !room.tournaments || room.tournaments.deleted || !(Date.parse(room.published_at) <= Date.now()))
       return res.status(400).json({ error: "No published room for this tournament" });
     message = { title: "Room details shared", body: room.tournaments.name + " — Open Nexus Esports to see your room ID and password." };
   } else {
