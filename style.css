@@ -267,3 +267,8 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
   #consent:has(> .glass[aria-label="Notifications"]){right:8px;width:min(340px,calc(100% - 16px))}
   #nexusPushPrompt.push-prompt-overlay{right:8px;width:min(320px,calc(100% - 16px))}
 }
+
+/* Three remaining quick-access actions fill the dashboard grid. */
+.nexus-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1050px){.nexus-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-quick-grid button:last-child{grid-column:span 2}}
+#consent .notification-push-action{font-size:12px;margin:0 0 6px;min-height:44px;padding:8px}

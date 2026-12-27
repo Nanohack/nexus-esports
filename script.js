@@ -280,7 +280,6 @@ async function loadPlayerDashboard() {
     if(timer){timer.replaceChildren();values.forEach(([v,label])=>{const part=document.createElement("div");part.className="countdown-part";const strong=document.createElement("strong");strong.textContent=String(v).padStart(2,"0");const small=document.createElement("small");small.textContent=label;part.append(strong,small);timer.appendChild(part)})}
     if(action){action.replaceChildren();const btn=document.createElement("button");btn.className="primary";const open=Date.now()>=start-1800000&&Date.now()<start;if(next.status==="approved"&&next.checked_in_at){btn.textContent="✓ You are checked in";btn.disabled=true}else if(next.status==="approved"&&open){btn.textContent="Check in — Ready →";btn.onclick=async()=>{btn.disabled=true;const {data,error}=await db.rpc("cms_check_in",{p_entry:next.id});if(error){alert(error.message);btn.disabled=false;return}btn.textContent="✓ You are checked in";btn.disabled=true}}else{btn.textContent="View Match Details →";btn.onclick=()=>openProfile()}action.appendChild(btn);const small=document.createElement("small");small.className="nexus-entry-status";small.textContent=next.status==="approved"?(open?"Check-in is open":"Approved entry"):"Registration: "+(next.status||"pending");action.appendChild(small)}
   }
-  await loadDashboardNotifications(false);
 }
 async function supportNotices(userId, ticketResult) {
   ticketResult ||= await db.from("support_tickets").select("id,subject,status,admin_reply,replied_at,updated_at,created_at").eq("user_id",userId).order("updated_at",{ascending:false}).limit(15);
@@ -297,35 +296,6 @@ async function supportNotices(userId, ticketResult) {
     });
 
   return notices;
-}
-async function loadDashboardNotifications(showAll=false) {
-  if(!currentUser)return; const list=document.getElementById("dashboardNotifications"), badge=document.getElementById("dashboardUnread"); if(!list)return;
-  try {
-    const [entries, roomResult, ticketResult] = await Promise.all([
-      myEntries(), myMatchRooms(),
-      db.from("support_tickets").select("id,subject,status,admin_reply,replied_at,updated_at,created_at").eq("user_id",currentUser.id).order("updated_at",{ascending:false}).limit(15)
-    ]);
-    const rooms=roomResult.rooms||[], notices=[];
-    entries.forEach(e=>{
-      const n=e.tournaments?.name||"Tournament";
-      if(e.status==="approved")notices.push({id:e.id+e.status,icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});
-      if(e.status==="rejected")notices.push({id:e.id+e.status,icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});
-      const room=rooms.find(r=>r.tournament_id===e.tournament_id);
-      if(room&&e.status==="approved")notices.push({id:e.id+":room:"+room.published_at,icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at});
-    });
-    notices.push(...await supportNotices(currentUser.id, ticketResult));
-    notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));
-    list.replaceChildren();
-    const rows=notices.slice(0,showAll?30:5);
-    if(!rows.length){const p=document.createElement("p");p.className="empty";p.textContent="Abhi koi nayi update nahi. Registration approval, Room ID aur Admin replies yahan nazar aayenge.";list.appendChild(p)}
-    rows.forEach(n=>{
-      const row=document.createElement("article");row.className="nexus-notice-row";
-      const icon=document.createElement("span");icon.className="nexus-notice-icon "+n.kind;icon.textContent=n.icon;
-      const copy=document.createElement("div"),b=document.createElement("b"),sm=document.createElement("small");
-      b.textContent=n.title;sm.textContent=n.body;copy.append(b,sm);row.append(icon,copy);list.appendChild(row);
-    });
-    if(badge){let seen=[];try{seen=JSON.parse(localStorage.getItem("seen-"+currentUser.id))||[]}catch{};badge.textContent=String(notices.filter(n=>!seen.includes(n.id)).length);}
-  } catch(error) { console.warn("Dashboard notifications unavailable:",error); list.textContent="Notifications temporarily unavailable: "+(error.message||"Please refresh."); }
 }
 function fillList(id, items, register) {
   const list = document.getElementById(id);
@@ -1043,6 +1013,11 @@ async function checkNotifications(open) {
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Notifications");
     make("h2", "Notifications", box);
+    if (settings.vapid_public && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window) {
+      const pushButton = make("button", Notification.permission === "granted" ? "Refresh phone notifications" : "Enable phone notifications", box, "secondary notification-push-action");
+      pushButton.id = "playerPushButton";
+      pushButton.onclick = enablePush;
+    }
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
     notices.forEach(n => {
@@ -1075,7 +1050,6 @@ async function checkNotifications(open) {
       bell.classList.remove("has-unread");
       bell.setAttribute("aria-label", "Notifications");
       overlay.remove();
-      loadDashboardNotifications(false);
     };
   } catch (error) {
     console.warn("Notification bell refresh failed:",error);
@@ -1087,8 +1061,8 @@ bell.onclick = () => checkNotifications(true);
 db.auth.onAuthStateChange((event, session) => {
   if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(() => checkNotifications(false), 1500);
 });
-setInterval(() => { if (currentUser) { checkNotifications(false); loadDashboardNotifications(false); } }, 15000);
-window.addEventListener("focus", () => { checkNotifications(false); loadDashboardNotifications(false); });
+setInterval(() => { if (currentUser) checkNotifications(false); }, 15000);
+window.addEventListener("focus", () => { checkNotifications(false); });
 
 // Phone notifications (Web Push)
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
@@ -1183,12 +1157,6 @@ function maybeShowNotificationPrompt() {
   };
 }
 
-const pushActions = document.getElementById("dashboardNotifications")?.parentElement;
-if (pushActions) {
-  const pushButton=make("button","Enable phone notifications",pushActions,"secondary");
-  pushButton.id="playerPushButton";
-  pushButton.onclick=enablePush;
-}
 
 // Login screen par website ki maloomat
 document.querySelector(".login-box").insertAdjacentHTML("beforeend",
@@ -1442,7 +1410,6 @@ function startPlayerRealtime() {
               }
             }
             if (table === "support_tickets" || table === "support_ticket_messages") {
-              await loadDashboardNotifications(false);
               await checkNotifications(false);
               if (visiblePage === "support" || visiblePage === "nexusAiPage") await loadSupportTickets();
               if (visiblePage === "nexusAiPage" && nexusAdminChatMode && nexusSupportTicketId) {
