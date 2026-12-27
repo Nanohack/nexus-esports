@@ -258,11 +258,35 @@ async function loadPlayerDashboard() {
 }
 async function loadDashboardNotifications(showAll=false) {
   if(!currentUser)return; const list=document.getElementById("dashboardNotifications"), badge=document.getElementById("dashboardUnread"); if(!list)return;
-  try { const entries=await myEntries(), result=await myMatchRooms(), rooms=result.rooms||[], notices=[];
-    entries.forEach(e=>{const n=e.tournaments?.name||"Tournament";if(e.status==="approved")notices.push({icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});if(e.status==="rejected")notices.push({icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});const room=rooms.find(r=>r.tournament_id===e.tournament_id);if(room&&e.status==="approved")notices.push({icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at||room.created_at})});
-    notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));list.replaceChildren();const rows=notices.slice(0,showAll?20:4);if(!rows.length){const p=document.createElement("p");p.className="empty";p.textContent="You are all caught up. New match updates will appear here.";list.appendChild(p)}
-    rows.forEach(n=>{const row=document.createElement("article");row.className="nexus-notice-row";const icon=document.createElement("span");icon.className="nexus-notice-icon "+n.kind;icon.textContent=n.icon;const copy=document.createElement("div"),b=document.createElement("b"),sm=document.createElement("small");b.textContent=n.title;sm.textContent=n.body;copy.append(b,sm);row.append(icon,copy);list.appendChild(row)});if(badge)badge.textContent=String(notices.length);
-  } catch(error) { console.warn("Dashboard notifications unavailable:",error); list.textContent="Notifications temporarily unavailable."; }
+  try {
+    const [entries, roomResult, ticketResult] = await Promise.all([
+      myEntries(), myMatchRooms(),
+      db.from("support_tickets").select("id,subject,status,admin_reply,replied_at,updated_at,created_at").eq("user_id",currentUser.id).order("updated_at",{ascending:false}).limit(15)
+    ]);
+    const rooms=roomResult.rooms||[], notices=[];
+    entries.forEach(e=>{
+      const n=e.tournaments?.name||"Tournament";
+      if(e.status==="approved")notices.push({id:"approved-"+e.id,icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});
+      if(e.status==="rejected")notices.push({id:"rejected-"+e.id,icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});
+      const room=rooms.find(r=>r.tournament_id===e.tournament_id);
+      if(room&&e.status==="approved")notices.push({id:"room-"+e.id,icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at});
+    });
+    if(ticketResult.error)console.warn("Support notification query failed:",ticketResult.error.message);
+    (ticketResult.data||[]).forEach(t=>{
+      if(t.admin_reply)notices.push({id:"ticket-"+t.id,icon:"✉",kind:"room",title:"Admin replied to your ticket",body:t.subject+" — "+t.admin_reply,when:t.replied_at||t.updated_at||t.created_at});
+    });
+    notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));
+    list.replaceChildren();
+    const rows=notices.slice(0,showAll?30:5);
+    if(!rows.length){const p=document.createElement("p");p.className="empty";p.textContent="Abhi koi nayi update nahi. Registration approval, Room ID aur Admin replies yahan nazar aayenge.";list.appendChild(p)}
+    rows.forEach(n=>{
+      const row=document.createElement("article");row.className="nexus-notice-row";
+      const icon=document.createElement("span");icon.className="nexus-notice-icon "+n.kind;icon.textContent=n.icon;
+      const copy=document.createElement("div"),b=document.createElement("b"),sm=document.createElement("small");
+      b.textContent=n.title;sm.textContent=n.body;copy.append(b,sm);row.append(icon,copy);list.appendChild(row);
+    });
+    if(badge)badge.textContent=String(notices.length);
+  } catch(error) { console.warn("Dashboard notifications unavailable:",error); list.textContent="Notifications temporarily unavailable: "+(error.message||"Please refresh."); }
 }
 function fillList(id, items, register) {
   const list = document.getElementById(id);
@@ -1277,6 +1301,7 @@ function startPlayerRealtime() {
               }
             }
             if (table === "support_tickets" || table === "support_ticket_messages") {
+              await loadDashboardNotifications(false);
               if (visiblePage === "support" || visiblePage === "nexusAiPage") await loadSupportTickets();
               if (visiblePage === "nexusAiPage" && nexusAdminChatMode && nexusSupportTicketId) {
                 await renderNexusSupportMessages();
