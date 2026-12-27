@@ -134,6 +134,7 @@ async function openDashboard() {
   document.getElementById("welcomeName").textContent = "Welcome, " + name;
   await loadTournaments();
   await loadWinners();
+  await loadPlayerDashboard();
   startPlayerRealtime();
   const pageParams = new URLSearchParams(location.search);
   const joinId = pageParams.get("join");
@@ -228,10 +229,40 @@ function money(value) {
   const amount = Number(value);
   return Number.isFinite(amount) ? "Rs. " + amount.toLocaleString("en-PK") : "—";
 }
-function updateHomeStats(upcoming) {
-  const stats = document.getElementById("homeStats").querySelectorAll("strong");
-  [upcoming.length, joined.size, allTournaments.filter(t => t.status === "live").length]
-    .forEach((value, i) => stats[i].textContent = value.toLocaleString("en-PK"));
+async function updateHomeStats(upcoming) {
+  const stats = document.getElementById("homeStats")?.querySelectorAll("strong");
+  if (!stats?.length) return;
+  let entries = []; try { entries = await myEntries(); } catch (error) { console.warn("Dashboard stats unavailable:", error); }
+  const played = entries.filter(e => e.status === "approved" && e.tournaments && timeStatus(e.tournaments.match_date) === "ended");
+  const wins = played.filter(e => Number(e.position) === 1).length;
+  [upcoming.length, entries.length, played.length, wins].forEach((value,i) => { if(stats[i]) stats[i].textContent=Number(value).toLocaleString("en-PK"); });
+}
+async function loadPlayerDashboard() {
+  if (!currentUser) return;
+  const meta = currentUser.user_metadata || {}, name = meta.display_name || meta.full_name || currentUser.email?.split("@")[0] || "Player";
+  const profile = document.getElementById("dashboardProfile");
+  if (profile) { profile.replaceChildren(); const avatar=document.createElement("div"); avatar.className="nexus-mini-avatar"; if(meta.photo){const img=document.createElement("img");img.src=meta.photo;img.alt="";avatar.appendChild(img)}else avatar.textContent=name.charAt(0).toUpperCase(); const details=document.createElement("div"), strong=document.createElement("b"), small=document.createElement("small");strong.textContent=name;small.textContent=meta.team_name?"Team: "+meta.team_name:"Nexus Player";details.append(strong,small);profile.append(avatar,details); }
+  const entries = await myEntries();
+  const candidates = entries.filter(e=>e.tournaments && Date.parse(e.tournaments.match_date)>Date.now()).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
+  const next = candidates.find(e=>e.status==="approved") || candidates[0];
+  const title=document.getElementById("nextMatchName"), date=document.getElementById("nextMatchDate"), timer=document.getElementById("nextMatchTimer"), action=document.getElementById("nextMatchAction"), art=document.getElementById("nextMatchArtwork");
+  if (!next) { if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML="<button class=primary onclick=openProfile()>View My Matches →</button>"; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
+  else {
+    const t=next.tournaments, start=Date.parse(t.match_date); if(title)title.textContent=t.name||"Tournament match"; if(date)date.textContent=new Date(start).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+" • "+(next.status||"Registration");
+    if(art){art.replaceChildren();if(t.image_url&&/^https?:\/\//i.test(t.image_url)){const img=document.createElement("img");img.src=t.image_url;img.alt=t.name||"Tournament artwork";art.appendChild(img)}else art.innerHTML="<span>⚡ NEXUS ARENA</span>"}
+    const remain=Math.max(0,start-Date.now()), values=[[Math.floor(remain/86400000),"Days"],[Math.floor(remain%86400000/3600000),"Hours"],[Math.floor(remain%3600000/60000),"Mins"],[Math.floor(remain%60000/1000),"Secs"]];
+    if(timer){timer.replaceChildren();values.forEach(([v,label])=>{const part=document.createElement("div");part.className="countdown-part";const strong=document.createElement("strong");strong.textContent=String(v).padStart(2,"0");const small=document.createElement("small");small.textContent=label;part.append(strong,small);timer.appendChild(part)})}
+    if(action){action.replaceChildren();const btn=document.createElement("button");btn.className="primary";const open=Date.now()>=start-1800000&&Date.now()<start;if(next.status==="approved"&&next.checked_in_at){btn.textContent="✓ You are checked in";btn.disabled=true}else if(next.status==="approved"&&open){btn.textContent="Check in — Ready →";btn.onclick=async()=>{btn.disabled=true;const {data,error}=await db.rpc("cms_check_in",{p_entry:next.id});if(error){alert(error.message);btn.disabled=false;return}btn.textContent="✓ You are checked in";btn.disabled=true}}else{btn.textContent="View Match Details →";btn.onclick=()=>openProfile()}action.appendChild(btn);const small=document.createElement("small");small.className="nexus-entry-status";small.textContent=next.status==="approved"?(open?"Check-in is open":"Approved entry"):"Registration: "+(next.status||"pending");action.appendChild(small)}
+  }
+  await loadDashboardNotifications(false);
+}
+async function loadDashboardNotifications(showAll=false) {
+  if(!currentUser)return; const list=document.getElementById("dashboardNotifications"), badge=document.getElementById("dashboardUnread"); if(!list)return;
+  try { const entries=await myEntries(), result=await myMatchRooms(), rooms=result.rooms||[], notices=[];
+    entries.forEach(e=>{const n=e.tournaments?.name||"Tournament";if(e.status==="approved")notices.push({icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});if(e.status==="rejected")notices.push({icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});const room=rooms.find(r=>r.tournament_id===e.tournament_id);if(room&&e.status==="approved")notices.push({icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at||room.created_at})});
+    notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));list.replaceChildren();const rows=notices.slice(0,showAll?20:4);if(!rows.length){const p=document.createElement("p");p.className="empty";p.textContent="You are all caught up. New match updates will appear here.";list.appendChild(p)}
+    rows.forEach(n=>{const row=document.createElement("article");row.className="nexus-notice-row";const icon=document.createElement("span");icon.className="nexus-notice-icon "+n.kind;icon.textContent=n.icon;const copy=document.createElement("div"),b=document.createElement("b"),sm=document.createElement("small");b.textContent=n.title;sm.textContent=n.body;copy.append(b,sm);row.append(icon,copy);list.appendChild(row)});if(badge)badge.textContent=String(notices.length);
+  } catch(error) { console.warn("Dashboard notifications unavailable:",error); list.textContent="Notifications temporarily unavailable."; }
 }
 function fillList(id, items, register) {
   const list = document.getElementById(id);
@@ -1231,6 +1262,7 @@ function startPlayerRealtime() {
               if (table === "tournaments") await loadTournaments();
             }
             if (table === "winners") await loadWinners();
+            if (table === "registrations" || table === "cms_match_rooms") await loadPlayerDashboard();
             if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
               if (visiblePage === "profile") await openProfile();
               if (table === "registrations") {
