@@ -169,7 +169,7 @@ async function openDashboard() {
     console.error("Nexus dashboard initialization failed:", error);
     document.getElementById("dashboard").classList.add("hidden");
     document.getElementById("loginPage").classList.remove("hidden");
-    authMessage("Login succeeded, but the dashboard could not finish loading. Please try again.", true);
+    authMessage("Dashboard error: " + (error?.message || String(error)) + " — please share this message with Nexus Support.", true);
   } finally {
     dashboardOpeningForUserId = null;
   }
