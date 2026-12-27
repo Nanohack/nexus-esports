@@ -9,14 +9,20 @@ const player = fs.readFileSync(path.join(root,"script.js"),"utf8");
 const migration = fs.readFileSync(path.join(root,"supabase/migrations/20261227024000_match_rooms.sql"),"utf8");
 new vm.Script(admin.match(/<script>\s*([\s\S]*?)<\/script>/)[1]);
 new vm.Script(player);
+const clock = {};
+vm.createContext(clock);
+vm.runInContext(admin.slice(admin.indexOf("function roomTimeInput"),admin.indexOf("async function loadTours")),clock);
+assert.equal(clock.roomTimeInput("2026-12-27T22:55:00Z"),"2026-12-28T03:55");
+assert.equal(clock.parseRoomTime("2026-12-28T03:55"),Date.parse("2026-12-27T22:55:00Z"));
+assert(Number.isNaN(clock.parseRoomTime("")));
 const id = "01234567-89ab-cdef-0123-456789abcdef";
 const device = user => ({ endpoint: "https://fcm.googleapis.com/fcm/send/"+user, subscription:{endpoint:"https://fcm.googleapis.com/fcm/send/"+user,keys:{p256dh:"test",auth:"test"}}});
-function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status="approved", entryUser="a"}={}) {
+function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status="approved", entryUser="a", releaseAt=new Date(Date.now()-1000).toISOString()}={}) {
   const sent=[];
   const db={rpc:async()=>({data:isAdmin}),from(table){
     const filters={};let users=[],range=[0,99];
     const query={select(){return this;},eq(k,v){filters[k]=v;return this;},in(k,v){users=v;return this;},order(){return this;},range(a,b){range=[a,b];return this;},single:async()=>{
-      if(table==="cms_match_rooms")return {data:{tournament_id:id,tournaments:{name:"Final",deleted:false}}};
+      if(table==="cms_match_rooms")return {data:{tournament_id:id,published_at:releaseAt,tournaments:{name:"Final",deleted:false}}};
       if(table==="registrations")return {data:{user_id:entryUser,status,tournaments:{name:"Final"}}};
       if(table==="settings")return {data:configured?{value:"public"}:null};
     },then(resolve){
@@ -42,6 +48,9 @@ function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status
   assert.equal((await room.call("room")).body.sent,55);
   assert.equal(room.sent.length,55);
   assert(room.sent.every(([,msg])=>msg.title==="Room details shared"&&!msg.room_id&&!msg.room_password));
+  const future=makeApi({releaseAt:new Date(Date.now()+60000).toISOString()});
+  assert.equal((await future.call("room")).code,400);
+  assert.equal(future.sent.length,0);
   const rejected=makeApi({status:"rejected"});
   assert.equal((await rejected.call("status")).body.sent,1);
   assert.equal(rejected.sent[0][1].title,"Registration rejected");
