@@ -132,7 +132,7 @@ async function loadDashboard() {
 let adminUserId = null;
 async function deletePlayer(user, button, blockButton) {
   const name = user.email || user.name || user.user_id;
-  if (!confirm("Permanently delete the player account " + name + "? This cannot be undone. Accounts with registrations or uploaded files are protected.")) return;
+  if (!confirm("Permanently delete the player account " + name + "? This cannot be undone. Administrators and players with approved entries are protected. Pending/rejected payment history and uploaded proof files will be retained.")) return;
   button.disabled = true;
   blockButton.disabled = true;
   try {
@@ -167,7 +167,7 @@ async function deleteMedia(item, bucket, button) {
 }
 async function loadPlayers() {
   const root=$("playerList"); root.textContent="Loading…";
-  const {data,error}=await db.rpc("cms_players",{p_search:$("playerSearch").value.trim(),p_offset:playerPage*PAGE});
+  const {data,error}=await db.rpc("cms_players_with_protection",{p_search:$("playerSearch").value.trim(),p_offset:playerPage*PAGE});
   root.textContent="";
   if(error) return feedback(error.message);
   $("playerPrev").disabled=playerPage===0; $("playerNext").disabled=data.length<PAGE;
@@ -180,11 +180,12 @@ async function loadPlayers() {
     const button=el("button",u.blocked?"Unblock registrations":"Block registrations",actions);
     const remove=el("button","Delete Player",actions); remove.className="danger";
     const own = u.user_id===adminUserId;
-    const hasHistory = Number(u.registrations)!==0;
-    remove.disabled = own || hasHistory;
-    button.disabled = own;
-    if(own || hasHistory) {
-      const hint=el("small",own?"Your admin account is protected.":"Registration history is protected.",actions);
+    const protectedAdmin = own || u.is_admin === true;
+    const hasApproved = u.has_approved === true;
+    remove.disabled = protectedAdmin || hasApproved;
+    button.disabled = protectedAdmin;
+    if(protectedAdmin || hasApproved) {
+      const hint=el("small",own?"Your admin account is protected.":protectedAdmin?"Administrator account is protected.":"Approved tournament entry is protected.",actions);
       hint.className="action-hint";
     }
     remove.onclick=()=>deletePlayer(u,remove,button);
@@ -192,7 +193,7 @@ async function loadPlayers() {
       try {
         const {error}=await db.rpc("cms_set_player_block",{p_user:u.user_id,p_block:!u.blocked});
         if(error)throw error; await loadPlayers();
-      }catch(e){feedback(e.message);button.disabled=own;remove.disabled=own||hasHistory}
+      }catch(e){feedback(e.message);button.disabled=protectedAdmin;remove.disabled=protectedAdmin||hasApproved}
     };
   }
 }
@@ -263,6 +264,8 @@ function renderPayments(rows) {
     const card = el("div", "", group);
     card.className = "glass card";
     el("h3", r.tournaments.name + " - " + r.status.toUpperCase(), card);
+    const archived = r.user_id == null;
+    if (archived) el("p", "Player account deleted — payment record retained.", card);
     r.players.forEach(p => el("p", p.name + " - UID " + p.uid, card));
     el("p", "Payment: " + r.payment_method, card);
     if (r.whatsapp) {
@@ -292,7 +295,7 @@ function renderPayments(rows) {
         alert(error ? error.message : "Saved.");
       };
     }
-    if (r.status !== "pending") return;
+    if (r.status !== "pending" && !archived) return;
 
     el("button", "View Screenshot", card).onclick = async () => {
       const { data, error } = await db.storage.from("payment-proofs")
@@ -301,7 +304,8 @@ function renderPayments(rows) {
       el("img", "", card).src = data.signedUrl;
     };
 
-    ["approved", "rejected"].forEach(status => {
+    if (r.status !== "pending") return;
+    (archived ? ["rejected"] : ["approved", "rejected"]).forEach(status => {
       const action = el("button", status === "approved" ? "Approve" : "Reject", card);
       action.onclick = async () => {
         if (!confirm("Mark this registration as " + status + "?")) return;
@@ -312,7 +316,7 @@ function renderPayments(rows) {
             .eq("id", r.id).eq("status", "pending").select("id");
           if (error) return alert(error.message);
           if (!data?.length) { alert("Registration already reviewed. Refreshing."); return await load(); }
-          await notifyPlayer(r.id);
+          if (!archived) await notifyPlayer(r.id);
           await load();
         } finally { pendingActions.forEach(b => b.disabled = false); }
       };

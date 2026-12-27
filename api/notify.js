@@ -55,6 +55,8 @@ module.exports = async (req, res) => {
   let sent = 0, failed = 0;
   const payload = JSON.stringify(message); // Never include private credentials in lock-screen payloads.
   async function sendToUsers(users) {
+    users = users.filter(Boolean); // Archived entries have no active account.
+    if (!users.length) return;
     for (let page = 0;; page++) {
       const { data: devices, error } = await db.from("push_subscriptions")
         .select("endpoint,subscription").in("user_id", users).order("endpoint")

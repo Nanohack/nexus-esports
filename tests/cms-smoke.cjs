@@ -13,7 +13,7 @@ const path=require('node:path');
     const q=()=>{const chain={then:resolve=>resolve({data:[],error:null})};for(const x of ['select','eq','order','range','insert','update','upsert','delete','single'])chain[x]=()=>chain;return chain};
     window.supabase={createClient:()=>({
       auth:{getSession:async()=>({data:{session:role==='signed-out'?null:{user:{email:'test@example.invalid'}}}}),onAuthStateChange:()=>{},signOut:async()=>({})},
-      rpc:async(name)=>({data:name==='is_admin'?role==='admin':name==='cms_dashboard'?{players:12,tournaments:4,pending:2,approved:6,approved_fees:1200}:name==='cms_players'?[{user_id:'test',email:'player@example.invalid',name:'Test Player',registrations:2,blocked:false}]:null,error:null}),
+      rpc:async(name)=>({data:name==='is_admin'?role==='admin':name==='cms_dashboard'?{players:12,tournaments:4,pending:2,approved:6,approved_fees:1200}:name==='cms_players_with_protection'?[{user_id:'test',email:'player@example.invalid',name:'Test Player',registrations:2,blocked:false,is_admin:false,has_approved:false}]:null,error:null}),
       from:q,storage:{from:()=>({list:async()=>({data:[],error:null})})}
     })};
   `}));
@@ -29,6 +29,7 @@ const path=require('node:path');
     await page.locator('nav [data-tab="players"]').click();
     await page.getByText('Test Player').waitFor();
     assert(await page.locator('#playerNext').isDisabled());
+    assert(await page.getByRole('button',{name:'Delete Player'}).isEnabled());
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile overflow');
   }else{
     await page.waitForFunction(()=>!document.querySelector('#msg').textContent.includes('Checking'));

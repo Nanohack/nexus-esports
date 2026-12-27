@@ -11,13 +11,13 @@ new vm.Script(admin.match(/<script>\s*([\s\S]*?)<\/script>/)[1]);
 new vm.Script(player);
 const id = "01234567-89ab-cdef-0123-456789abcdef";
 const device = user => ({ endpoint: "https://fcm.googleapis.com/fcm/send/"+user, subscription:{endpoint:"https://fcm.googleapis.com/fcm/send/"+user,keys:{p256dh:"test",auth:"test"}}});
-function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status="approved"}={}) {
+function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status="approved", entryUser="a"}={}) {
   const sent=[];
   const db={rpc:async()=>({data:isAdmin}),from(table){
     const filters={};let users=[],range=[0,99];
     const query={select(){return this;},eq(k,v){filters[k]=v;return this;},in(k,v){users=v;return this;},order(){return this;},range(a,b){range=[a,b];return this;},single:async()=>{
       if(table==="cms_match_rooms")return {data:{tournament_id:id,tournaments:{name:"Final",deleted:false}}};
-      if(table==="registrations")return {data:{user_id:"a",status,tournaments:{name:"Final"}}};
+      if(table==="registrations")return {data:{user_id:entryUser,status,tournaments:{name:"Final"}}};
       if(table==="settings")return {data:configured?{value:"public"}:null};
     },then(resolve){
       let data=[];
@@ -48,6 +48,9 @@ function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status
   const approved=makeApi();
   assert.equal((await approved.call("status")).body.sent,1);
   assert.equal(approved.sent[0][1].title,"Registration approved");
+  const archived=makeApi({entryUser:null,status:"rejected"});
+  assert.equal((await archived.call("status")).body.sent,0);
+  assert.equal(archived.sent.length,0);
   const unauth=makeApi({isAdmin:false});
   assert.equal((await unauth.call("room")).code,403);
   assert.equal(unauth.sent.length,0);

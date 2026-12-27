@@ -52,6 +52,36 @@ vm.runInContext(logic,context);
   assert.match(sql,/public\.registrations r where r\.user_id = p_user/);
   assert.match(sql,/as restrictive for delete/);
   assert.doesNotMatch(sql,/delete from storage\.objects/i);
-  assert.match(html,/remove\.disabled = own \|\| hasHistory/);
+  assert.match(html,/remove\.disabled = protectedAdmin \|\| hasApproved/);
+  assert.match(html,/cms_players_with_protection/);
+  const upgrade=fs.readFileSync(path.join(__dirname,"../supabase/migrations/20261227071043_cms_approved_player_protection.sql"),"utf8");
+  assert.match(upgrade,/public\.is_admin\(\)/);
+  assert.match(upgrade,/r\.status='approved'/);
+  assert.match(upgrade,/set archived_user_id=p_user,user_id=null/);
+  assert.match(upgrade,/update storage\.objects o set owner=actor,owner_id=actor::text/);
+  assert.doesNotMatch(upgrade,/delete from (public\.registrations|storage\.objects)/i);
+  const pageElements={};
+  const cards=[];
+  const makeEl=(tag,txt,parent)=>{const e={tag,txt,children:[],disabled:false};if(parent)parent.children.push(e);return e};
+  for(const key of ["playerList","playerSearch","playerPrev","playerNext"])pageElements[key]=makeEl("div","");
+  pageElements.playerSearch.value="";
+  const players=[
+    {user_id:"self",is_admin:true,has_approved:false,registrations:0},
+    {user_id:"other-admin",is_admin:true,has_approved:false,registrations:0},
+    {user_id:"fresh",is_admin:false,has_approved:false,registrations:0},
+    {user_id:"pending",is_admin:false,has_approved:false,registrations:1},
+    {user_id:"rejected",is_admin:false,has_approved:false,registrations:1},
+    {user_id:"approved",is_admin:false,has_approved:true,registrations:1},
+  ];
+  const listContext=vm.createContext({$:id=>pageElements[id],el:makeEl,playerPage:0,PAGE:50,adminUserId:"self",
+    db:{rpc:async(name)=>{assert.equal(name,"cms_players_with_protection");return {data:players}}},feedback:()=>{}});
+  vm.runInContext(html.slice(html.indexOf("async function loadPlayers()"),html.indexOf("async function loadMedia()")),listContext);
+  await listContext.loadPlayers();
+  const actionRows=pageElements.playerList.children.map(card=>card.children[1].children);
+  assert.deepEqual(actionRows.map(row=>row[1].disabled),[true,true,false,false,false,true]);
+  assert.deepEqual(actionRows.map(row=>row[0].disabled),[true,true,false,false,false,false]);
+  assert.match(actionRows[5][2].txt,/Approved/);
+  assert.match(actionRows[1][2].txt,/Administrator/);
+  assert.match(html,/archived \? \["rejected"\] : \["approved", "rejected"\]/);
   console.log("PASS: both confirmations, admin error, player deletion refresh, media reference guard, missing migration, empty Storage result, successful media deletion, SQL guard structure.");
 })().catch(e=>{console.error(e);process.exitCode=1});
