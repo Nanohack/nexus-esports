@@ -123,3 +123,13 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 .push-prompt-card p{font-size:13px;line-height:1.65;color:#c2b7d5;margin:0 0 17px}
 .push-prompt-card button{width:100%;margin-top:9px;min-height:46px}
 .push-prompt-card .push-prompt-error{color:#ffabb4;margin:10px 0 0}
+
+
+/* Nexus Support Center */
+.support-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:15px;margin:18px 0}
+.support-quick article{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #3b3050;border-radius:12px;background:#171425}
+.support-quick article>span{font-size:24px}.support-quick article div{display:grid;gap:4px;min-width:0}.support-quick strong{font-size:13px}.support-quick small,.support-ticket-meta{font-size:11px;color:#a99fba;line-height:1.5}
+.support-section{margin:24px 0}.support-faq{padding:15px 17px;margin:9px 0}.support-faq summary{padding:0;font-size:14px}.support-faq p{font-size:13px;line-height:1.65;color:#c5bad4;margin:12px 0 0}
+.support-form-card{padding:19px}.support-form-card label{display:block;font-size:13px;font-weight:750;margin:13px 0 6px;color:#ded2ef}.support-form-card input,.support-form-card select,.support-form-card textarea{width:100%;margin:0 0 5px;background:#100e1b;border:1px solid #45365e;color:#f4edff;border-radius:10px;padding:12px}.support-form-card textarea{resize:vertical;min-height:120px}.support-form-card button{margin-top:12px}.support-form-card #supportFeedback{font-size:12px;color:#aee9d4;min-height:1em}
+#mySupportTickets{display:grid;gap:11px}.support-ticket{padding:16px}.support-ticket-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.support-ticket-head strong{overflow-wrap:anywhere}.support-status{font-size:10px;text-transform:capitalize;padding:5px 8px;border-radius:99px;background:#443526;color:#f5d49b;white-space:nowrap}.support-status.in_progress{background:#26375a;color:#b7d5ff}.support-status.resolved{background:#183b35;color:#9be7c7}.support-ticket-meta{display:block;margin:7px 0}.support-ticket>p,.support-reply p{font-size:13px;line-height:1.6;overflow-wrap:anywhere}.support-reply{margin-top:12px;padding:12px;border-radius:10px;background:#1d1830;border:1px solid #594477}.support-reply strong{font-size:12px;color:#c8aaff}.support-reply p{margin:7px 0}.support-contact{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px}.support-contact p{font-size:12px;color:#b9aecb;margin:5px 0}.support-contact .actions{margin:0}
+@media(max-width:650px){.support-quick{grid-template-columns:1fr}.support-contact{align-items:flex-start;flex-direction:column}.support-ticket-head{flex-direction:column}}
