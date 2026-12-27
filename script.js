@@ -7,6 +7,14 @@ let currentUser = null;
 let selectedTournament = null;
 let allTournaments = [];
 
+// Initialize AI/support state before any page or realtime callbacks can run.
+const nexusAiHistory = [];
+let nexusAiSelectedImage = null;
+let nexusAiLastAttachmentPath = null;
+let nexusSupportTicketId = null;
+let nexusSupportPoll = null;
+let nexusAdminChatMode = false;
+
 function closeMenu() {
   document.getElementById("sidebar").classList.remove("open");
   document.getElementById("navBackdrop").classList.add("hidden");
@@ -1224,9 +1232,9 @@ async function submitSupportTicket() {
 }
 
 
-const nexusAiHistory = [];
-let nexusAiSelectedImage = null;
-let nexusAiLastAttachmentPath = null;
+
+
+
 function openNexusAI(){showPage("nexusAiPage");loadNexusSupportChat().catch(e=>appendNexusAiMessage("assistant",e.message));}
 function previewNexusAiImage(event){
  const file=event.target.files?.[0],preview=document.getElementById("nexusAiAttachmentPreview");if(!file)return;
@@ -1257,7 +1265,7 @@ function appendNexusAiMessage(role,content){
  }
  box.appendChild(bubble);box.scrollTop=box.scrollHeight;
 }
-let nexusSupportTicketId=null,nexusSupportPoll=null,nexusAdminChatMode=false;
+
 function addNexusAdminChoices(q){const box=document.getElementById("nexusAiMessages"),w=document.createElement("div");w.className="ai-bubble assistant";const p=document.createElement("p");p.textContent="Aap kis tarah help lena chahte hain?";const ai=document.createElement("button");ai.type="button";ai.textContent="AI se masla hal karo";ai.onclick=()=>{w.remove();askNexusAIWithoutHandoff(q)};const ad=document.createElement("button");ad.type="button";ad.textContent="Admin se baat karo";ad.onclick=()=>{w.remove();requestNexusAdmin(q)};w.append(p,ai,ad);box.appendChild(w);box.scrollTop=box.scrollHeight}
 async function askNexusAIWithoutHandoff(q){document.getElementById("nexusAiInput").value=q||"";await sendNexusAiQuestion(null,true)}
 async function renderNexusSupportMessages(){if(!nexusSupportTicketId)return;const {data,error}=await db.rpc("cms_support_ticket_messages",{p_ticket:nexusSupportTicketId});if(error)throw error;const box=document.getElementById("nexusAiMessages");box.replaceChildren();(data||[]).forEach(m=>{const b=document.createElement("div");b.className="ai-bubble "+(m.sender_role==="admin"?"assistant":"user");const l=document.createElement("strong");l.textContent=m.sender_role==="admin"?"Nexus Admin":"You";b.append(l,document.createElement("br"),document.createTextNode(m.message||""));box.appendChild(b)});box.scrollTop=box.scrollHeight}
