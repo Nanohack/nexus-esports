@@ -280,8 +280,14 @@ async function loadDashboardNotifications(showAll=false) {
       if(room&&e.status==="approved")notices.push({id:"room-"+e.id,icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at});
     });
     if(ticketResult.error)console.warn("Support notification query failed:",ticketResult.error.message);
-    (ticketResult.data||[]).forEach(t=>{
-      if(t.admin_reply)notices.push({id:"ticket-"+t.id,icon:"✉",kind:"room",title:"Admin replied to your ticket",body:t.subject+" — "+t.admin_reply,when:t.replied_at||t.updated_at||t.created_at});
+    const tickets=ticketResult.data||[];
+    const subjects=new Map(tickets.map(t=>[t.id,t.subject]));
+    const chatResult=tickets.length?await db.from("support_ticket_messages").select("id,ticket_id,message,created_at").in("ticket_id",tickets.map(t=>t.id)).eq("sender_role","admin").order("created_at",{ascending:false}).limit(30):{data:[]};
+    if(chatResult.error)console.warn("Admin chat notification query failed:",chatResult.error.message);
+    const adminMessages=chatResult.data||[];
+    adminMessages.forEach(m=>notices.push({id:"chat-"+m.id,icon:"✉",kind:"room",title:"New message from Nexus Admin",body:subjects.get(m.ticket_id)+" — "+m.message,when:m.created_at}));
+    tickets.forEach(t=>{
+      if(t.admin_reply&&!adminMessages.some(m=>m.ticket_id===t.id&&m.message===t.admin_reply))notices.push({id:"ticket-"+t.id,icon:"✉",kind:"room",title:"Admin replied to your ticket",body:t.subject+" — "+t.admin_reply,when:t.replied_at||t.updated_at||t.created_at});
     });
     notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));
     list.replaceChildren();
