@@ -147,7 +147,14 @@ async function loadTournaments() {
     return;
   }
 
-  data.forEach(t => t.status = timeStatus(t.match_date));
+  const { data: releases, error: releaseError } = await db.rpc("cms_room_release_times");
+  if (releaseError) console.warn("Room release status unavailable", releaseError);
+  const releaseMap = new Map((releases || []).map(r => [r.tournament_id, r.published_at]));
+  data.forEach(t => {
+    t.roomReleasedAt = releaseMap.get(t.id);
+    t.phase = matchPhase(t.match_date, t.roomReleasedAt);
+    t.status = timeStatus(t.match_date);
+  });
   allTournaments = data;
   joined = new Set((await myEntries()).map(e => e.tournament_id));
   const upcoming = data.filter(t => t.status === "upcoming");
@@ -168,6 +175,15 @@ function timeStatus(date) {
   return passed < 60 * 60 * 1000 ? "live" : "ended";
 }
 
+function matchPhase(date, releasedAt) {
+  const start = Date.parse(date), now = Date.now();
+  if (!Number.isFinite(start)) return "Upcoming";
+  if (now >= start + 3600000) return "Completed";
+  if (releasedAt && now < Date.parse(releasedAt) + 300000) return "Room ID released";
+  if (now >= start) return "Live";
+  if (now >= start - 1800000) return "Check-in open";
+  return "Upcoming";
+}
 let selectedMode = "All";
 
 function showMode() {
@@ -216,7 +232,7 @@ function tournamentCard(t, register) {
   card.className = "glass card tournament-card";
   const banner = make("div", "", card, "banner");
   if (t.image_url && /^https?:\/\//i.test(t.image_url)) banner.style.backgroundImage = `url(${JSON.stringify(t.image_url)})`;
-  const status = make("span", t.status === "upcoming" ? "Registration open" : t.status === "live" ? "Live now" : "Ended", banner, "badge " + t.status);
+  const status = make("span", t.phase || matchPhase(t.match_date), banner, "badge " + t.status);
   if (Number(t.entry_fee) === 0) make("span", "Free entry", banner, "badge free");
   const content = make("div", "", card, "tournament-content");
   make("span", t.mode, content, "mode-chip");
@@ -645,7 +661,7 @@ function uploadPicture(key) {
 
 async function myEntries() {
   const { data, error } = await db.from("registrations")
-    .select("*, tournaments(name, match_date, image_url)")
+    .select("*, tournaments(id, name, match_date, image_url)")
     .eq("user_id", currentUser.id)
     .order("created_at", { ascending: false });
   if (error) alert(error.message);
@@ -733,6 +749,24 @@ async function openProfile(tab = "All") {
     make("p", (e.tournaments ? new Date(e.tournaments.match_date).toLocaleDateString() : "Date unavailable") + " • " + (e.team_name || e.players?.[0]?.name || "Player"), text);
     const labels = { pending: "⏳ Pending", approved: "✅ Approved", rejected: "❌ Rejected" };
     make("span", labels[e.status], text, "status " + e.status);
+    if (e.tournaments) {
+      const t = allTournaments.find(t => t.id === e.tournament_id);
+      make("p", "Match: " + (t?.phase || matchPhase(e.tournaments.match_date)), text);
+      if (e.status === "approved") {
+        const ready = make("p", e.checked_in_at ? "Ready ✓" : "Not checked in", text);
+        if (!e.checked_in_at && Date.now() >= Date.parse(e.tournaments.match_date) - 1800000 && Date.now() < Date.parse(e.tournaments.match_date)) {
+          const check = make("button", "Check in — Ready", text, "primary");
+          check.onclick = async () => {
+            check.disabled = true;
+            const { data, error } = await db.rpc("cms_check_in", { p_entry: e.id });
+            if (error) { alert(error.message); check.disabled = false; return; }
+            e.checked_in_at = data;
+            ready.textContent = "Ready ✓";
+            check.remove();
+          };
+        }
+      }
+    }
     const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
     const roomSlot = make("div", "", text);
     roomSlot.dataset.matchRoomEntry = e.id;
