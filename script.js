@@ -141,30 +141,38 @@ async function openDashboard() {
   const openingUserId = currentUser.id;
   if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
   dashboardOpeningForUserId = openingUserId;
-  document.getElementById("loginPage").classList.add("hidden");
-  document.getElementById("dashboard").classList.remove("hidden");
-  await loadSettings();
-  checkPrivacy();
-  const name = currentUser.user_metadata.display_name || currentUser.user_metadata.full_name || currentUser.email.split("@")[0];
-  document.getElementById("welcomeName").textContent = "Welcome, " + name;
-  await loadTournaments();
-  await loadWinners();
-  await loadPlayerDashboard();
-  startPlayerRealtime();
-  const pageParams = new URLSearchParams(location.search);
-  const joinId = pageParams.get("join");
-  const requestedPage = pageParams.get("page");
-  if (joinId) {
-    const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
-    if (target) startRegistration(joinId);
-    else { showPage("registration"); alert("This tournament is no longer open for registration."); }
-  } else if (requestedPage === "profile") openProfile();
-  else if (requestedPage === "ai") showPage("nexusAiPage");
-  else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
-  setTimeout(maybeShowNotificationPrompt, 1800);
-  if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
-  dashboardReadyForUserId = openingUserId;
-  dashboardOpeningForUserId = null;
+  try {
+    document.getElementById("loginPage").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    await loadSettings();
+    checkPrivacy();
+    const name = currentUser.user_metadata.display_name || currentUser.user_metadata.full_name || currentUser.email.split("@")[0];
+    document.getElementById("welcomeName").textContent = "Welcome, " + name;
+    await loadTournaments();
+    await loadWinners();
+    await loadPlayerDashboard();
+    startPlayerRealtime();
+    const pageParams = new URLSearchParams(location.search);
+    const joinId = pageParams.get("join");
+    const requestedPage = pageParams.get("page");
+    if (joinId) {
+      const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
+      if (target) startRegistration(joinId);
+      else { showPage("registration"); alert("This tournament is no longer open for registration."); }
+    } else if (requestedPage === "profile") openProfile();
+    else if (requestedPage === "ai") showPage("nexusAiPage");
+    else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
+    setTimeout(maybeShowNotificationPrompt, 1800);
+    if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
+    dashboardReadyForUserId = openingUserId;
+  } catch (error) {
+    console.error("Nexus dashboard initialization failed:", error);
+    document.getElementById("dashboard").classList.add("hidden");
+    document.getElementById("loginPage").classList.remove("hidden");
+    authMessage("Login succeeded, but the dashboard could not finish loading. Please try again.", true);
+  } finally {
+    dashboardOpeningForUserId = null;
+  }
 }
 
 async function loadTournaments() {
