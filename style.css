@@ -276,3 +276,86 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 /* Nexus arena backdrop: subtle neon lighting with a dark esports grid. */
 body{background-color:#0d0b18;background-image:radial-gradient(ellipse at 88% 18%,#50228a80 0%,transparent 42%),radial-gradient(ellipse at 12% 85%,#183e7040 0%,transparent 42%),repeating-linear-gradient(135deg,#ffffff04 0px,#ffffff04 1px,transparent 1px,transparent 44px),linear-gradient(155deg,#100d20,#0b0a16 70%);background-attachment:fixed;background-size:auto,auto,62px 62px,auto}
 @media(max-width:760px){body{background-image:radial-gradient(ellipse at 95% 15%,#4d228070 0%,transparent 45%),radial-gradient(ellipse at 0% 80%,#17396635 0%,transparent 40%),repeating-linear-gradient(135deg,#ffffff03 0px,#ffffff03 1px,transparent 1px,transparent 36px),linear-gradient(155deg,#100d20,#0b0a16 70%);background-size:auto,auto,51px 51px,auto}}
+
+/* Player hub: neon arena edition. Scoped to dashboard; authentication stays unchanged. */
+#dashboard{--gold:#ffd17d;--line:#3a2b53;--purple:#bb82ff}
+#dashboard header{background:#100b1bf2;border-color:#573486}
+#dashboard header h2{color:#f1e6ff;letter-spacing:.07em}
+#dashboard header .logo{filter:drop-shadow(0 0 8px #a74cff77)}
+#dashboard header button{background:#201333;border-color:#593c80}
+#dashboard .primary{background:linear-gradient(115deg,#a748ff,#6f35cb);border-color:#c18aff;box-shadow:0 3px 15px #9e3cff30}
+#dashboard .primary:disabled{background:#231e36;border-color:#403557;box-shadow:none}
+#dashboard .glass{background:linear-gradient(140deg,#211633ed,#100d1ce8);border-color:#463361}
+#dashboard .nexus-dash-topline{margin-bottom:14px}
+.dashboard-profile-button{display:flex;align-items:center;gap:9px;background:#20142fbb;border-color:#5e3b86;padding:6px 11px;color:#f0e5ff;border-radius:14px;font-size:12px}
+.dashboard-profile-button .nexus-mini-avatar{width:34px;height:34px;border:1px solid #ba83ff;font-size:16px}
+.dashboard-profile-button>span:last-child{font-size:21px;color:#cda5ff}
+#dashboard .nexus-player-hero{min-height:250px;border-color:#8d4be4;background:linear-gradient(90deg,#110a20fa 0%,#211236d9 46%,#32165d44 100%),url("banner.jpg") right center/cover;box-shadow:0 0 35px #982bff20,inset 0 0 26px #783ac344}
+#dashboard .nexus-player-hero:after{background:linear-gradient(95deg,#10091a88,transparent 65%)}
+#dashboard .nexus-hero-copy h1{font-weight:950;letter-spacing:-.045em}
+#dashboard .nexus-hero-art img{width:165px;height:130px;filter:drop-shadow(0 0 24px #b44cffb0)}
+#dashboard .nexus-stat{background:linear-gradient(145deg,#26183be8,#131023ed);border-color:#533778;box-shadow:inset 0 1px #b786ff12}
+#dashboard .nexus-stat strong{color:#f9edff}
+#dashboard .nexus-stat-icon{background:#362150;border:1px solid #5e3b86}
+#dashboard .nexus-dashboard-main{gap:17px}
+#dashboard .nexus-dashboard-main .home-feature{margin:0}
+#dashboard .nexus-dashboard-main .section-heading{margin:0 0 11px}
+#dashboard .nexus-dashboard-main .cards{margin:0}
+.live-spotlight{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 22px;border-radius:16px;border:1px solid #ae496e;background:linear-gradient(95deg,#2d1029,#231131dc),url("banner.jpg") center/cover;box-shadow:0 0 24px #c43c6630}
+.live-spotlight h2{margin:8px 0 4px;font-size:clamp(19px,3vw,27px);overflow-wrap:anywhere}
+.live-spotlight p{margin:0;font-size:12px;color:#e4b8cf}
+.live-label{display:inline-flex;align-items:center;gap:7px;color:#ff96ac;font-weight:850;font-size:10px;letter-spacing:.12em}
+.live-label span,.badge.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4e70;box-shadow:0 0 9px #ff4e70;animation:nexus-live-pulse 1.7s ease-in-out infinite}
+.badge.live:before{width:6px;height:6px;margin-right:5px;vertical-align:1px}
+@keyframes nexus-live-pulse{50%{opacity:.5;box-shadow:0 0 13px #ff4e70}}
+.game-mode-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.game-mode{display:grid;justify-items:start;text-align:left;gap:6px;min-width:0;padding:16px;border:1px solid #61408e;background:radial-gradient(ellipse at 100% 0,#7035b43d,transparent 60%),linear-gradient(150deg,#231632,#100d1e);border-radius:14px;color:#f2e6ff}
+.game-mode:hover:not(:disabled){background:#35204f;border-color:#ad75ff}
+.game-mode strong{font-size:clamp(12px,1.5vw,15px)}
+.game-mode small{font-size:10px}
+.game-mode-icon{display:grid;place-items:center;width:41px;height:41px;border:1px solid #9860d8;border-radius:12px;background:#482777;color:#f4dcff;font-size:19px;font-weight:950;box-shadow:0 0 18px #a54cff32}
+.game-mode.clash .game-mode-icon{background:#542743;border-color:#ad567e;font-size:15px;color:#ffd1ea}
+#dashboard .tournament-card{overflow:hidden;padding:0;border-color:#593a80;box-shadow:0 8px 26px #0004}
+#dashboard .tournament-card:hover{border-color:#ae6fff;box-shadow:0 0 22px #983dff2c}
+#dashboard .tournament-card .banner{background-color:#20132f}
+#dashboard .prize strong,#dashboard .champion-prize,#dashboard .result-prize strong{color:#ffd17d}
+#dashboard .champion-card{border-color:#634b85}
+#dashboard .champion-card.rank-1{background:linear-gradient(135deg,#483021d9,#211632);border-color:#b7874d}
+#dashboard .profile-panel{position:relative;border-color:#8550bb;background:radial-gradient(ellipse at 90% 0,#5d248d55,transparent 45%),linear-gradient(135deg,#231633,#100d1e)}
+#dashboard .profile-panel .avatar{border-radius:50%;box-shadow:0 0 25px #9f5bff55}
+#dashboard .profile-panel .avatar img,#dashboard .profile-panel .avatar span{border-radius:50%}
+.profile-uid{display:block;color:#cdb0f9;font-size:12px;overflow-wrap:anywhere}
+.profile-achievements{margin:22px 0 0}
+.profile-achievements h3{font-size:16px;margin:0 0 11px}
+.achievement-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.achievement{display:grid;justify-items:center;text-align:center;gap:5px;padding:12px 6px;border-radius:12px;background:#151121;border:1px solid #423354;min-width:0}
+.achievement-icon{font-size:23px;line-height:1.2;color:#a498b9}
+.achievement strong{font-size:11px;overflow-wrap:anywhere}
+.achievement small{font-size:9px}
+.achievement.unlocked{background:#352341;border-color:#a97852}.achievement.unlocked .achievement-icon{color:#ffd17d;text-shadow:0 0 12px #ffce6e66}.achievement.unlocked small{color:#ffd17d}
+#dashboard .nexus-ai-workspace{border-color:#7545ac;box-shadow:0 0 22px #a343f91a}
+#dashboard .nexus-ai-compose{background:#100b1c;border-color:#60418b}
+#dashboard .nexus-ai-suggestions button{color:#e1caff;border-color:#7046a2;background:#251638}
+@media(max-width:900px){
+ #dashboard .bottom{grid-template-columns:repeat(5,minmax(0,1fr));background:#0f0b1dee;border-color:#613b8f;padding:5px 3px max(5px,env(safe-area-inset-bottom))}
+ #dashboard .bottom button{font-size:10px;min-height:52px;gap:5px;white-space:nowrap;padding:7px 2px}
+ #dashboard .bottom button.active{background:#372052;color:#e2bdff;box-shadow:inset 0 2px #bc76ff}
+ #dashboard .bottom button.active svg{filter:drop-shadow(0 0 5px #b26dff)}
+}
+@media(max-width:520px){
+ #dashboard header{gap:7px}
+ #dashboard header h2{font-size:13px}
+ #dashboard .nexus-player-hero{min-height:220px;padding:21px 17px;background-position:64% center}
+ #dashboard .nexus-player-hero:after{background:linear-gradient(90deg,#13091da3,transparent)}
+ #dashboard .nexus-dash-topline h2{font-size:21px;overflow-wrap:anywhere}
+ .dashboard-profile-button{padding:5px 7px;flex:none}.dashboard-profile-button>span:nth-child(2),.dashboard-profile-button>span:last-child{display:none}
+ .game-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .game-mode{padding:12px;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:3px 9px}
+ .game-mode-icon{grid-row:span 2;width:36px;height:36px;font-size:17px}
+ .game-mode strong{font-size:12px}.game-mode small{font-size:10px}
+ .live-spotlight{padding:14px;gap:9px}.live-spotlight button{font-size:11px;padding:9px 10px;flex:none}
+ .achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dashboard .nexus-stat-grid{gap:8px}
+ #dashboard .bottom button{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.live-label span,.badge.live:before{animation:none}}

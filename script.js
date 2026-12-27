@@ -25,7 +25,7 @@ function showPage(id) {
   if (!target) return;
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
   target.classList.remove("hidden");
-  const navPage = ["playerForm", "payment"].includes(id) ? "registration" : id;
+  const navPage = ["playerForm", "payment", "upcoming", "live", "ended"].includes(id) ? "registration" : id;
   document.querySelectorAll("[data-page]").forEach(link => {
     const active = link.dataset.page === navPage;
     link.classList.toggle("active", active);
@@ -203,6 +203,8 @@ async function loadTournaments() {
   showHome(upcoming);
   updateHomeStats(upcoming);
   renderTournamentSpotlights(upcoming);
+  renderHomeModes(upcoming);
+  renderLiveSpotlight();
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
@@ -225,6 +227,33 @@ function matchPhase(date, releasedAt) {
   return "Upcoming";
 }
 let selectedMode = "All";
+function browseMode(mode) {
+  selectedMode = mode;
+  showPage("registration");
+  showMode();
+}
+function renderHomeModes(upcoming) {
+  const grid = document.getElementById("homeModes");
+  if (!grid) return;
+  grid.replaceChildren();
+  [["Solo","1","solo"],["Duo","2","duo"],["Squad","4","squad"],["Clash Squad","VS","clash"]].forEach(([mode,icon,cls]) => {
+    const button = make("button","",grid,"game-mode " + cls);
+    make("span",icon,button,"game-mode-icon");
+    make("strong",mode,button);
+    const count = upcoming.filter(t => t.mode === mode).length;
+    make("small",count + (count === 1 ? " event" : " events"),button);
+    button.onclick = () => browseMode(mode);
+  });
+}
+function renderLiveSpotlight() {
+  const panel = document.getElementById("liveSpotlight");
+  if (!panel) return;
+  const live = allTournaments.filter(t => t.status === "live");
+  panel.classList.toggle("hidden", !live.length);
+  if (!live.length) return;
+  document.getElementById("liveSpotlightName").textContent = live[0].name || "Live tournament";
+  document.getElementById("liveSpotlightDetails").textContent = [live[0].mode, live.length > 1 ? live.length + " matches live" : "Match in progress"].filter(Boolean).join(" • ");
+}
 
 function showMode() {
   const list = document.getElementById("tournaments");
@@ -266,6 +295,13 @@ async function updateHomeStats(upcoming) {
 async function loadPlayerDashboard() {
   if (!currentUser) return;
   const meta = currentUser.user_metadata || {}, name = meta.display_name || meta.full_name || currentUser.email?.split("@")[0] || "Player";
+  const homeAvatar = document.getElementById("dashboardAvatar");
+  if (homeAvatar) {
+    homeAvatar.replaceChildren();
+    const photo = meta.photo || meta.avatar_url || meta.picture;
+    if (photo && /^https?:\/\//i.test(photo)) { const img = make("img","",homeAvatar); img.src = photo; img.alt = ""; }
+    else homeAvatar.textContent = name.charAt(0).toUpperCase();
+  }
   const profile = document.getElementById("dashboardProfile");
   if (profile) { profile.replaceChildren(); const avatar=document.createElement("div"); avatar.className="nexus-mini-avatar"; if(meta.photo){const img=document.createElement("img");img.src=meta.photo;img.alt="";avatar.appendChild(img)}else avatar.textContent=name.charAt(0).toUpperCase(); const details=document.createElement("div"), strong=document.createElement("b"), small=document.createElement("small");strong.textContent=name;small.textContent=meta.team_name?"Team: "+meta.team_name:"Nexus Player";details.append(strong,small);profile.append(avatar,details); }
   const entries = await myEntries();
@@ -675,6 +711,9 @@ const ICONS = {
   rules: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4",
   chat: "M4 5h16v11H9l-5 4z",
   help: "M4 14v-2a8 8 0 0116 0v2M4 14h4v5H4zM16 14h4v5h-4z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-2a8 8 0 0 1 16 0v2",
+  people: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1",
+  spark: "M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z",
   lock: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"
 };
 
@@ -689,16 +728,18 @@ document.getElementById("sidebar").innerHTML =
   `<div class="profile glass"><span id="avatar">N</span><b id="userName">Player</b></div>` +
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
-  menuItem("profile", "My profile", "home") +
+  menuItem("profile", "My profile", "user") +
   `<div class="sub">` +
     menuItem("upcoming", "Upcoming") +
     menuItem("live", "Live") +
     menuItem("ended", "Ended") +
   `</div>` +
-  menuItem("winners", "Winners &amp; Leaderboard", "trophy") +
+  menuItem("winners", "Winners", "trophy") +
+  `<a href="#leaderboard" data-page="leaderboard" onclick="event.preventDefault(); showPage('leaderboard'); loadSeasonLeaderboard()">Season Leaderboard</a>` +
   menuItem("rules", "Rules &amp; Fair Play", "rules") +
   menuItem("community", "Community", "chat") +
   menuItem("support", "Support &amp; Help", "help") +
+  `<a href="#nexusAiPage" data-page="nexusAiPage" onclick="event.preventDefault(); openNexusAI()">✦ Nexus AI Support</a>` +
   menuItem("privacy", "Privacy Policy", "lock");
 
 document.querySelector('#sidebar a[data-page="home"]').classList.add("active");
@@ -729,7 +770,7 @@ db.auth.onAuthStateChange((event, session) => {
 document.querySelector("main").insertAdjacentHTML("beforeend", `
   <div id="profile" class="page hidden">
     <div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h2>Player profile</h2></div></div>
-    <div class="glass profile-panel"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pButtons"></div></div>
+    <div class="glass profile-panel"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pAchievements" class="profile-achievements"></div><div id="pButtons"></div></div>
     <div class="section-heading"><h2>Tournament history &amp; results</h2></div>
     <div id="pTabs"></div><div id="pHistory"></div>
   </div>`);
@@ -777,14 +818,14 @@ async function myEntries() {
 
 async function openProfile(tab = "All") {
   showPage("profile");
-  const meta = currentUser.user_metadata;
-  const handle = currentUser.email.split("@")[0];
+  const meta = currentUser.user_metadata || {};
+  const handle = currentUser.email?.split("@")[0] || "player";
   const info = document.getElementById("pInfo");
   info.innerHTML = "";
   info.className = "who";
   const name = meta.display_name || meta.full_name || handle;
   const avatar = make("div", "", info, "avatar");
-  if (meta.photo) make("img", "", avatar).src = meta.photo;
+  if (meta.photo || meta.avatar_url || meta.picture) make("img", "", avatar).src = meta.photo || meta.avatar_url || meta.picture;
   else make("span", name.charAt(0).toUpperCase(), avatar);
   make("button", "📷", avatar, "cam").onclick = () => uploadPicture("photo");
   const details = make("div", "", info);
@@ -812,21 +853,42 @@ async function openProfile(tab = "All") {
   const teamInput = make("input", "", panel);
   teamInput.value = meta.team_name || "";
   make("button", "⬆️ Upload Logo", panel).onclick = () => uploadPicture("team_logo");
-  make("button", "💾 Save", panel).onclick = () =>
-    saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim() });
+  make("small", "Free Fire UID", panel);
+  const uidInput = make("input", "", panel);
+  uidInput.placeholder = "Free Fire UID";
+  uidInput.inputMode = "numeric";
+  uidInput.value = meta.free_fire_uid || "";
+  uidInput.setAttribute("aria-label","Free Fire UID");
+  make("button", "💾 Save", panel).onclick = () => {
+    if (uidInput.value.trim() && !/^\d+$/.test(uidInput.value.trim())) return alert("Enter a numeric Free Fire UID.");
+    saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim(), free_fire_uid: uidInput.value.trim() });
+  };
 
   const entries = await myEntries();
   const { rooms } = await myMatchRooms();
   const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
   const played = entries.filter(e => e.status === "approved" && ended(e));
-  const wins = played.filter(e => e.position === 1).length;
-  const earned = played.reduce((sum, e) => sum + Number(e.prize_won || 0), 0);
+  const wins = played.filter(e => Number(e.position) === 1).length;
+  const results = played.filter(e => Number(e.position) > 0);
+  const leaderUid = meta.free_fire_uid || entries.find(e => e.players?.[0]?.uid)?.players[0].uid;
+  make("small", leaderUid ? "Free Fire UID: " + leaderUid : "Free Fire UID not added", details, "profile-uid");
+  if (!uidInput.value) uidInput.value = leaderUid || "";
+  const achievements = document.getElementById("pAchievements");
+  achievements.replaceChildren();
+  make("h3","Achievements",achievements);
+  const badgeGrid = make("div","",achievements,"achievement-grid");
+  [["◆","First registration",entries.length > 0],["⚔","First match",played.length > 0],["♛","First win",wins > 0],["★","Top 3 finish",results.some(e => Number(e.position) <= 3)]].forEach(([icon,label,unlocked]) => {
+    const tile = make("div","",badgeGrid,"achievement " + (unlocked ? "unlocked" : "locked"));
+    make("span",icon,tile,"achievement-icon");
+    make("strong",label,tile);
+    make("small",unlocked ? "Unlocked" : "Not yet earned",tile);
+  });
 
   const stats = document.getElementById("pStats");
   stats.innerHTML = "";
   [["Tournaments", played.length], ["Wins", wins],
    ["Win Rate", (played.length ? Math.round(wins / played.length * 100) : 0) + "%"],
-   ["Earnings", "Rs. " + earned]].forEach(([label, value]) => {
+   ["Best Finish", results.length ? "#" + Math.min(...results.map(e => Number(e.position))) : "—"]].forEach(([label, value]) => {
     const box = make("div", "", stats, "glass");
     make("small", label, box);
     make("b", value, box);
@@ -880,22 +942,22 @@ async function openProfile(tab = "All") {
     if (room) roomDetails(roomSlot, room);
     else if (e.status === "approved") make("small", "Room details will appear here when released.", roomSlot);
     if (e.position) make("p", "🏅 Position: " + e.position, text);
-    if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0} | Prize: Rs. ${e.prize_won ?? 0}`, text);
+    if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0}`, text);
   });
 }
 
 const headerBar = document.querySelector("header");
 const logoutButton = headerBar.lastElementChild;
 make("button", "🔔", headerBar);
-make("button", "👤", headerBar).onclick = () => openProfile();
 headerBar.appendChild(logoutButton);
 
 const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
 nav.setAttribute("aria-label", "Quick navigation");
-[["home", "Dashboard", "home", () => showPage("home")],
- ["registration", "Tournaments", "game", () => showPage("registration")],
- ["profile", "My profile", "home", () => openProfile()],
- ["winners", "Leaderboard", "trophy", () => showPage("winners")]].forEach(([page, label, icon, action]) => {
+[["home", "Home", "home", () => showPage("home")],
+ ["registration", "Tournaments", "game", () => browseMode("All")],
+ ["community", "Community", "people", () => showPage("community")],
+ ["nexusAiPage", "AI Support", "spark", () => openNexusAI()],
+ ["profile", "Profile", "user", () => openProfile()]].forEach(([page, label, icon, action]) => {
    const button = make("button", "", nav);
    button.dataset.page = page;
    button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${ICONS[icon]}"/></svg><span>${label}</span>`;
