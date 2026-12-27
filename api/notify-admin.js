@@ -17,9 +17,9 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const authorization = req.headers.authorization || "";
   if (!/^Bearer [^\s]+$/i.test(authorization)) return res.status(401).json({ error: "Login required" });
-  const { id } = req.body || {};
-  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
-    return res.status(400).json({ error: "Invalid registration" });
+  const { id, kind = "registration" } = req.body || {};
+  if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["registration","support"].includes(kind))
+    return res.status(400).json({ error: "Invalid notification request" });
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.VAPID_PRIVATE_KEY)
     return res.status(503).json({ error: "Server push configuration is incomplete" });
 
@@ -27,10 +27,17 @@ module.exports = async (req, res) => {
   const userDb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authorization } } });
   const { data: authData, error: authError } = await userDb.auth.getUser(token);
   if (authError || !authData?.user) return res.status(401).json({ error: "Invalid session" });
-  const { data: registration, error: registrationError } = await userDb.from("registrations")
-    .select("id,user_id,status,team_name,players,tournaments(name)").eq("id", id).single();
-  if (registrationError || !registration || registration.user_id !== authData.user.id || registration.status !== "pending")
-    return res.status(404).json({ error: "Registration not found" });
+  let notificationTitle, notificationBody;
+  if(kind==="support"){
+    const {data:ticket,error:ticketError}=await userDb.from("support_tickets").select("id,user_id,status").eq("id",id).single();
+    if(ticketError||!ticket||ticket.user_id!==authData.user.id||ticket.status==="resolved")return res.status(404).json({error:"Support request not found"});
+    notificationTitle="New support chat request";notificationBody="A player wants to speak with Nexus Admin. Tap to review.";
+  }else{
+    const {data:registration,error:registrationError}=await userDb.from("registrations").select("id,user_id,status,team_name,players,tournaments(name)").eq("id",id).single();
+    if(registrationError||!registration||registration.user_id!==authData.user.id||registration.status!=="pending")return res.status(404).json({error:"Registration not found"});
+    const tournamentName=registration.tournaments?.name||"Tournament",playerName=registration.team_name||registration.players?.[0]?.name||"A player";
+    notificationTitle="New tournament registration";notificationBody=playerName+" registered for "+tournamentName+". Tap to review.";
+  }
 
   const adminDb = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false }
@@ -49,9 +56,7 @@ module.exports = async (req, res) => {
     .select("endpoint,user_id,subscription").in("user_id", adminIds);
   if (devicesError) return res.status(503).json({ error: "Admin subscriptions unavailable" });
 
-  const tournamentName = registration.tournaments?.name || "Tournament";
-  const playerName = registration.team_name || registration.players?.[0]?.name || "A player";
-  const payload = JSON.stringify({ title: "New tournament registration", body: playerName + " registered for " + tournamentName + ". Tap to review.", url: "/admin.html" });
+  const payload = JSON.stringify({ title: notificationTitle, body: notificationBody, url: "/admin.html" });
   let sent = 0, failed = 0;
   const expired = [];
   for (let i = 0; i < (devices || []).length; i += 20) {
