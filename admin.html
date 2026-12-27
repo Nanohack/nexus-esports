@@ -90,7 +90,7 @@ function el(tag, text, parent) {
   return e;
 }
 
-async function notifyPlayer(id, kind = "status") {
+async function notifyPlayer(id, kind = "status", quiet = false) {
   try {
     const { data } = await db.auth.getSession();
     const response = await fetch("/api/notify", {
@@ -99,12 +99,12 @@ async function notifyPlayer(id, kind = "status") {
       body: JSON.stringify({ id, kind })
     });
     const result = await response.json();
-    alert(response.ok
-      ? "Saved. Website notification available. Phone push: " + result.sent + " device(s)." +
-        (result.warning ? "\n" + result.warning : "")
-      : "Saved. Phone push unavailable: " + (result.error || "Unknown error"));
+    const text = response.ok
+      ? "Saved. Website notification available. Phone push: " + result.sent + " device(s)." + (result.warning ? "\n" + result.warning : "")
+      : "Saved. Phone push unavailable: " + (result.error || "Unknown error");
+    if(quiet) feedback(text); else alert(text);
   } catch {
-    alert("Saved. Website notification available; phone push could not be confirmed.");
+    if(quiet) feedback("Saved. Website notification available; phone push could not be confirmed."); else alert("Saved. Website notification available; phone push could not be confirmed.");
   }
 }
 
@@ -732,7 +732,7 @@ async function loadSupport(){
   const reply=document.createElement("textarea");reply.rows=3;reply.maxLength=2000;reply.placeholder="Write your reply to the player…";card.appendChild(reply);
   const actions=el("div","",card);actions.className="actions";const status=document.createElement("select");
   [["open","Open"],["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});status.value=ticket.status||"open";actions.appendChild(status);
-  const save=el("button","Send reply & update",actions);save.onclick=async()=>{if(!reply.value.trim())return alert("Write a reply before saving.");save.disabled=true;try{const {error:sendError}=await db.rpc("cms_send_support_message",{p_ticket:ticket.id,p_message:reply.value.trim()});if(sendError)throw sendError;const {error:statusError}=await db.rpc("cms_reply_support_ticket",{p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});if(statusError)throw statusError;feedback("Reply sent and ticket updated.");await loadSupport()}catch(e){alert(e.message||"Could not update ticket.")}finally{save.disabled=false}};
+  const save=el("button","Send reply & update",actions);save.onclick=async()=>{if(!reply.value.trim())return alert("Write a reply before saving.");save.disabled=true;try{const {error:sendError}=await db.rpc("cms_send_support_message",{p_ticket:ticket.id,p_message:reply.value.trim()});if(sendError)throw sendError;const {error:statusError}=await db.rpc("cms_reply_support_ticket",{p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});if(statusError)throw statusError;feedback("Reply sent and ticket updated.");await notifyPlayer(ticket.id,"support",true);await loadSupport()}catch(e){alert(e.message||"Could not update ticket.")}finally{save.disabled=false}};
  }
 }
 $("supportReload").onclick = loadSupport;

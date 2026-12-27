@@ -155,6 +155,7 @@ async function openDashboard() {
   else if (requestedPage === "ai") showPage("nexusAiPage");
   else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
+  if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
 }
 
 async function loadTournaments() {
@@ -264,6 +265,22 @@ async function loadPlayerDashboard() {
   }
   await loadDashboardNotifications(false);
 }
+async function supportNotices(userId, ticketResult) {
+  ticketResult ||= await db.from("support_tickets").select("id,subject,status,admin_reply,replied_at,updated_at,created_at").eq("user_id",userId).order("updated_at",{ascending:false}).limit(15);
+  const notices=[];
+    if(ticketResult.error)console.warn("Support notification query failed:",ticketResult.error.message);
+    const tickets=ticketResult.data||[];
+    const subjects=new Map(tickets.map(t=>[t.id,t.subject]));
+    const chatResult=tickets.length?await db.from("support_ticket_messages").select("id,ticket_id,message,created_at").in("ticket_id",tickets.map(t=>t.id)).eq("sender_role","admin").order("created_at",{ascending:false}).limit(30):{data:[]};
+    if(chatResult.error)console.warn("Admin chat notification query failed:",chatResult.error.message);
+    const adminMessages=chatResult.data||[];
+    adminMessages.forEach(m=>notices.push({id:"chat-"+m.id,icon:"✉",kind:"room",title:"New message from Nexus Admin",body:subjects.get(m.ticket_id)+" — "+m.message,when:m.created_at}));
+    tickets.forEach(t=>{
+      if(t.admin_reply&&!adminMessages.some(m=>m.ticket_id===t.id&&m.message===t.admin_reply))notices.push({id:"ticket-"+t.id+":"+(t.replied_at||t.updated_at||""),icon:"✉",kind:"room",title:"Admin replied to your ticket",body:t.subject+" — "+t.admin_reply,when:t.replied_at||t.updated_at||t.created_at});
+    });
+
+  return notices;
+}
 async function loadDashboardNotifications(showAll=false) {
   if(!currentUser)return; const list=document.getElementById("dashboardNotifications"), badge=document.getElementById("dashboardUnread"); if(!list)return;
   try {
@@ -274,21 +291,12 @@ async function loadDashboardNotifications(showAll=false) {
     const rooms=roomResult.rooms||[], notices=[];
     entries.forEach(e=>{
       const n=e.tournaments?.name||"Tournament";
-      if(e.status==="approved")notices.push({id:"approved-"+e.id,icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});
-      if(e.status==="rejected")notices.push({id:"rejected-"+e.id,icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});
+      if(e.status==="approved")notices.push({id:e.id+e.status,icon:"✓",kind:"approved",title:"Registration approved",body:"Your team is approved for "+n,when:e.created_at});
+      if(e.status==="rejected")notices.push({id:e.id+e.status,icon:"!",kind:"rejected",title:"Registration update",body:"Your entry for "+n+" was not approved.",when:e.created_at});
       const room=rooms.find(r=>r.tournament_id===e.tournament_id);
-      if(room&&e.status==="approved")notices.push({id:"room-"+e.id,icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at});
+      if(room&&e.status==="approved")notices.push({id:e.id+":room:"+room.published_at,icon:"⌁",kind:"room",title:"Room ID released",body:"Room details are ready for "+n,when:room.published_at});
     });
-    if(ticketResult.error)console.warn("Support notification query failed:",ticketResult.error.message);
-    const tickets=ticketResult.data||[];
-    const subjects=new Map(tickets.map(t=>[t.id,t.subject]));
-    const chatResult=tickets.length?await db.from("support_ticket_messages").select("id,ticket_id,message,created_at").in("ticket_id",tickets.map(t=>t.id)).eq("sender_role","admin").order("created_at",{ascending:false}).limit(30):{data:[]};
-    if(chatResult.error)console.warn("Admin chat notification query failed:",chatResult.error.message);
-    const adminMessages=chatResult.data||[];
-    adminMessages.forEach(m=>notices.push({id:"chat-"+m.id,icon:"✉",kind:"room",title:"New message from Nexus Admin",body:subjects.get(m.ticket_id)+" — "+m.message,when:m.created_at}));
-    tickets.forEach(t=>{
-      if(t.admin_reply&&!adminMessages.some(m=>m.ticket_id===t.id&&m.message===t.admin_reply))notices.push({id:"ticket-"+t.id,icon:"✉",kind:"room",title:"Admin replied to your ticket",body:t.subject+" — "+t.admin_reply,when:t.replied_at||t.updated_at||t.created_at});
-    });
+    notices.push(...await supportNotices(currentUser.id, ticketResult));
     notices.sort((a,b)=>Date.parse(b.when||0)-Date.parse(a.when||0));
     list.replaceChildren();
     const rows=notices.slice(0,showAll?30:5);
@@ -299,7 +307,7 @@ async function loadDashboardNotifications(showAll=false) {
       const copy=document.createElement("div"),b=document.createElement("b"),sm=document.createElement("small");
       b.textContent=n.title;sm.textContent=n.body;copy.append(b,sm);row.append(icon,copy);list.appendChild(row);
     });
-    if(badge)badge.textContent=String(notices.length);
+    if(badge){let seen=[];try{seen=JSON.parse(localStorage.getItem("seen-"+currentUser.id))||[]}catch{};badge.textContent=String(notices.filter(n=>!seen.includes(n.id)).length);}
   } catch(error) { console.warn("Dashboard notifications unavailable:",error); list.textContent="Notifications temporarily unavailable: "+(error.message||"Please refresh."); }
 }
 function fillList(id, items, register) {
@@ -976,6 +984,9 @@ async function checkNotifications(open) {
       const status = { key: e.id + e.status, entry: e };
       return room ? [{ key: e.id + ":room:" + room.published_at, entry: e, room }, status] : [status];
     });
+    const support = await supportNotices(userId);
+    if (userId !== currentUser?.id) return;
+    notices.unshift(...support.map(n => ({key:n.id, support:n})));
     const unread = notices.filter(n => !seen.includes(n.key));
     bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
     bell.classList.toggle("has-unread", unread.length > 0);
@@ -993,10 +1004,16 @@ async function checkNotifications(open) {
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
     notices.forEach(n => {
-      const e = n.entry;
-      const approved = e.status === "approved";
       const card = make("div", "", box, "notification-card");
       if (!seen.includes(n.key)) make("small", "New", card, "notification-new");
+      if (n.support) {
+        make("b", n.support.title, card);
+        make("p", n.support.body, card);
+        if(n.support.when) make("small",new Date(n.support.when).toLocaleString(),card);
+        return;
+      }
+      const e = n.entry;
+      const approved = e.status === "approved";
       make("b", (n.room ? "🔑 Room details shared" : approved ? "✅ Registration approved" : "❌ Registration rejected"), card);
       make("p", e.tournaments?.name || "Tournament", card);
       if (n.room) {
@@ -1016,8 +1033,10 @@ async function checkNotifications(open) {
       bell.classList.remove("has-unread");
       bell.setAttribute("aria-label", "Notifications");
       overlay.remove();
+      loadDashboardNotifications(false);
     };
-  } catch {
+  } catch (error) {
+    console.warn("Notification bell refresh failed:",error);
     if (open) alert("Could not load notifications. Try again.");
   } finally { notificationBusy = false; }
 }
@@ -1032,25 +1051,47 @@ window.addEventListener("focus", () => { checkNotifications(false); loadDashboar
 // Phone notifications (Web Push)
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
 
+let playerPushTask = null;
+async function syncPlayerPush(requestPermission) {
+  if (!currentUser) throw new Error("Sign in first.");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+    throw new Error("This browser does not support push. Try Chrome on Android or Add to Home Screen on iPhone.");
+  if (!settings.vapid_public) throw new Error("Phone notifications are not configured.");
+  if (requestPermission && await Notification.requestPermission() !== "granted")
+    throw new Error("Allow notifications in your browser and phone settings.");
+  if (Notification.permission !== "granted") return false;
+  if (playerPushTask) return playerPushTask;
+  const userId=currentUser.id;
+  playerPushTask=(async()=>{
+    await navigator.serviceWorker.register("/sw.js");
+    const worker = await navigator.serviceWorker.ready;
+    const encoded=settings.vapid_public.replace(/-/g,"+").replace(/_/g,"/");
+    const raw=atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,"="));
+    const expected=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    let subscription=await worker.pushManager.getSubscription();
+    if(subscription){
+      const key=subscription.options?.applicationServerKey;
+      const bytes=key&&new Uint8Array(key);
+      const same=bytes&&bytes.length===expected.length&&bytes.every((b,i)=>b===expected[i]);
+      const {data:owned,error}=await db.from("push_subscriptions").select("endpoint").eq("endpoint",subscription.endpoint).eq("user_id",userId).maybeSingle();
+      if(error)throw error;
+      // Recreate unowned or stale subscriptions, avoiding an endpoint shared with a different account.
+      if(!same||!owned){if(!await subscription.unsubscribe())throw new Error("Could not renew device subscription. Try again.");subscription=null;}
+    }
+    if(!subscription) subscription=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expected});
+    if(currentUser?.id!==userId) throw new Error("Account changed. Please try again.");
+    const {error}=await db.from("push_subscriptions").upsert({endpoint:subscription.endpoint,user_id:userId,subscription:subscription.toJSON()});
+    if(error)throw error;
+    const button=document.getElementById("playerPushButton");
+    if(button)button.textContent="Phone notifications enabled ✓";
+    return true;
+  })();
+  try{return await playerPushTask;}finally{playerPushTask=null;}
+}
 async function enablePush() {
-  if (!currentUser) return alert("Sign in first.");
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return alert("Is browser mein notifications nahi. iPhone par pehle Add to Home Screen karein.");
-  }
-  if (!settings.vapid_public) return alert("Phone notifications are not set up yet. Website notifications still work.");
-  if (await Notification.requestPermission() !== "granted") return alert("Notifications blocked. Website notifications still work.");
-  await navigator.serviceWorker.register("/sw.js");
-  const worker = await navigator.serviceWorker.ready;
-  const raw = atob(settings.vapid_public.replace(/-/g, "+").replace(/_/g, "/"));
-  const subscription = await worker.pushManager.getSubscription() ||
-    await worker.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0))
-    });
-  const { error } = await db.from("push_subscriptions").upsert({
-    endpoint: subscription.endpoint, user_id: currentUser.id, subscription: subscription.toJSON()
-  });
-  alert(error ? error.message : "Notifications ON ho gayi.");
+  try { if(await syncPlayerPush(true)){alert("Notifications ON ho gayi.");return true;} }
+  catch(error){alert(error.message||"Could not enable notifications. Try again.");}
+  return false;
 }
 
 function maybeShowNotificationPrompt() {
@@ -1080,13 +1121,12 @@ function maybeShowNotificationPrompt() {
     allow.disabled = true;
     allow.textContent = "Enabling…";
     try {
-      await enablePush();
-      if (Notification.permission === "granted") {
+      if (await enablePush()) {
         localStorage.setItem(dismissedKey, "1");
         overlay.remove();
       } else {
-        localStorage.setItem(dismissedKey, "1");
-        overlay.remove();
+        allow.disabled=false;
+        allow.textContent="Try Again";
       }
     } catch (error) {
       allow.disabled = false;
@@ -1101,8 +1141,12 @@ function maybeShowNotificationPrompt() {
   };
 }
 
-const pushActions = document.querySelector("#home .community-strip .actions") || document.querySelector("#home .nexus-dashboard-side .actions");
-if (pushActions) make("button", "Enable phone notifications", pushActions, "secondary").onclick = enablePush;
+const pushActions = document.getElementById("dashboardNotifications")?.parentElement;
+if (pushActions) {
+  const pushButton=make("button","Enable phone notifications",pushActions,"secondary");
+  pushButton.id="playerPushButton";
+  pushButton.onclick=enablePush;
+}
 
 // Login screen par website ki maloomat
 document.querySelector(".login-box").insertAdjacentHTML("beforeend",
@@ -1347,6 +1391,7 @@ function startPlayerRealtime() {
             }
             if (table === "winners") await loadWinners();
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
+            if (table === "cms_match_rooms") await checkNotifications(false);
             if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
               if (visiblePage === "profile") await openProfile();
               if (table === "registrations") {
@@ -1356,6 +1401,7 @@ function startPlayerRealtime() {
             }
             if (table === "support_tickets" || table === "support_ticket_messages") {
               await loadDashboardNotifications(false);
+              await checkNotifications(false);
               if (visiblePage === "support" || visiblePage === "nexusAiPage") await loadSupportTickets();
               if (visiblePage === "nexusAiPage" && nexusAdminChatMode && nexusSupportTicketId) {
                 await renderNexusSupportMessages();

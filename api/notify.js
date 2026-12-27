@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   if (!/^Bearer [^\s]+$/i.test(req.headers.authorization || "")) return res.status(401).json({ error: "Login required" });
   const { id, kind = "status" } = req.body || {};
   if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
-      !["status","room"].includes(kind)) return res.status(400).json({ error: "Invalid notification" });
+      !["status","room","support"].includes(kind)) return res.status(400).json({ error: "Invalid notification" });
   const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
     global: { headers: { Authorization: req.headers.authorization || "" } }
   });
@@ -27,7 +27,15 @@ module.exports = async (req, res) => {
   if (adminError || !admin) return res.status(403).json({ error: "Not admin" });
 
   let message, entry;
-  if (kind === "room") {
+  if (kind === "support") {
+    // Only an authenticated admin reaches this branch. The ticket table is owner-read only.
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({error:"Push configuration incomplete"});
+    const serverDb=createClient(SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
+    const {data:ticket,error}=await serverDb.from("support_tickets").select("user_id,admin_reply,replied_at").eq("id",id).single();
+    if(error||!ticket?.user_id||!ticket.admin_reply||!ticket.replied_at)return res.status(400).json({error:"No admin reply found"});
+    entry=ticket;
+    message={title:"New reply from Nexus Admin",body:"Open Nexus Esports to read your support update.",url:"/"};
+  } else if (kind === "room") {
     const { data: room, error } = await db.from("cms_match_rooms")
       .select("tournament_id, published_at, tournaments(name, deleted)").eq("tournament_id", id).single();
     if (error || !room || !room.tournaments || room.tournaments.deleted || !(Date.parse(room.published_at) <= Date.now()))
