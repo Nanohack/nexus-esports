@@ -324,6 +324,10 @@ function renderPayments(rows) {
     entryField(contact,"WhatsApp",r.whatsapp,/^\d{8,15}$/.test(phone)?"https://wa.me/"+phone:null);
     entryField(contact,"Payment method",r.payment_method);
     entryRoster(r,card);
+    if (r.status === "approved") {
+      const readiness = el("p", r.checked_in_at ? "Ready ✓" : "Not Ready — check-in pending", card);
+      readiness.className = "entry-status " + (r.checked_in_at ? "status-approved" : "status-pending");
+    }
 
     const controls=el("div","",card);controls.className="entry-actions";
     const deleteEntry=el("button", "Delete Entry", controls);deleteEntry.className="danger";
@@ -415,6 +419,15 @@ function parseRoomTime(value) {
 function formatRoomTime(value) {
   return new Date(value).toLocaleString("en-PK", {timeZone:"Asia/Karachi",dateStyle:"medium",timeStyle:"short"}) + " PKT";
 }
+function adminMatchPhase(date, release) {
+  const start = Date.parse(date), now = Date.now();
+  if (!Number.isFinite(start)) return "Upcoming";
+  if (now >= start + 3600000) return "Completed";
+  if (release && Date.parse(release) <= now && now < Date.parse(release) + 300000) return "Room ID released";
+  if (now >= start) return "Live";
+  if (now >= start - 1800000) return "Check-in open";
+  return "Upcoming";
+}
 async function loadTours() {
   const { data, error } = await db.from("tournaments").select("*").eq("deleted", false).order("match_date");
   if (error) return alert(error.message);
@@ -476,6 +489,7 @@ async function loadTours() {
         run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
       };
       const room = (rooms || []).find(r => r.tournament_id === t.id);
+    if (t.id) el("p", "Match status: " + adminMatchPhase(t.match_date, room?.published_at), card);
       const scheduled = room && Date.parse(room.published_at) > Date.now();
       el("h3", "Room ID Scheduler", card);
       el("p", "Save private room credentials now and release them automatically to approved players at the selected Pakistan time.", card);
