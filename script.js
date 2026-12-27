@@ -11,7 +11,7 @@ let allTournaments = [];
 const nexusAiHistory = [];
 let nexusAiSelectedImage = null;
 let nexusAiLastAttachmentPath = null;
-let nexusSupportTicketId = null;
+var nexusSupportTicketId = null;
 let nexusSupportPoll = null;
 let nexusAdminChatMode = false;
 
