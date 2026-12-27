@@ -1143,7 +1143,7 @@ async function sendNexusAiQuestion(event) {
   document.getElementById("nexusAiMessages").appendChild(waiting);
   try {
     const { data, error } = await db.functions.invoke("nexus-ai-support", {
-      body: { question, history: nexusAiHistory.slice(-6) }
+      body: { question, history: nexusAiHistory.slice(-7, -1) }
     });
     waiting.remove();
     if (error) throw error;
