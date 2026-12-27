@@ -272,3 +272,7 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 .nexus-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1050px){.nexus-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-quick-grid button:last-child{grid-column:span 2}}
 #consent .notification-push-action{font-size:12px;margin:0 0 6px;min-height:44px;padding:8px}
+
+/* Nexus arena backdrop: subtle neon lighting with a dark esports grid. */
+body{background-color:#0d0b18;background-image:radial-gradient(ellipse at 88% 18%,#50228a80 0%,transparent 42%),radial-gradient(ellipse at 12% 85%,#183e7040 0%,transparent 42%),repeating-linear-gradient(135deg,#ffffff04 0px,#ffffff04 1px,transparent 1px,transparent 44px),linear-gradient(155deg,#100d20,#0b0a16 70%);background-attachment:fixed;background-size:auto,auto,62px 62px,auto}
+@media(max-width:760px){body{background-image:radial-gradient(ellipse at 95% 15%,#4d228070 0%,transparent 45%),radial-gradient(ellipse at 0% 80%,#17396635 0%,transparent 40%),repeating-linear-gradient(135deg,#ffffff03 0px,#ffffff03 1px,transparent 1px,transparent 36px),linear-gradient(155deg,#100d20,#0b0a16 70%);background-size:auto,auto,51px 51px,auto}}
