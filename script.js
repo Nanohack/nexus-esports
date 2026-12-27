@@ -734,7 +734,10 @@ async function openProfile(tab = "All") {
     const labels = { pending: "⏳ Pending", approved: "✅ Approved", rejected: "❌ Rejected" };
     make("span", labels[e.status], text, "status " + e.status);
     const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
-    if (room) roomDetails(text, room);
+    const roomSlot = make("div", "", text);
+    roomSlot.dataset.matchRoomEntry = e.id;
+    if (room) roomDetails(roomSlot, room);
+    else if (e.status === "approved") make("small", "Room details will appear here when released.", roomSlot);
     if (e.position) make("p", "🏅 Position: " + e.position, text);
     if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0} | Prize: Rs. ${e.prize_won ?? 0}`, text);
   });
@@ -834,6 +837,16 @@ async function checkNotifications(open) {
     const { rooms, error: roomError } = await myMatchRooms();
     if (userId !== currentUser?.id) return;
     if (error) { if (open) alert("Could not load notifications. Try again."); return; }
+    if (!roomError) {
+      // Refresh only the room slot, leaving open profile edits and other UI intact.
+      document.querySelectorAll("#pHistory [data-match-room-entry]").forEach(slot => {
+        const entry = (data || []).find(e => e.id === slot.dataset.matchRoomEntry);
+        const room = entry?.status === "approved" && rooms.find(r => r.tournament_id === entry.tournament_id);
+        slot.textContent = "";
+        if (room) roomDetails(slot, room);
+        else if (entry?.status === "approved") make("small", "Room details will appear here when released.", slot);
+      });
+    }
     const entries = (data || []).filter(e => e.status === "approved" || e.status === "rejected");
     const key = "seen-" + userId;
     let seen = [];
