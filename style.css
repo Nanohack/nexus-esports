@@ -152,3 +152,57 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 .nexus-ai-compose{align-items:center;padding:9px;border:1px solid #57446f;border-radius:15px;background:#0d0b16}.nexus-ai-compose textarea{border:0;background:transparent;min-height:44px;max-height:140px;resize:none;outline:none}.nexus-ai-compose button{width:auto;min-width:76px;padding:0 13px;font-size:13px;font-weight:800;min-height:44px}.ai-attach-button{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid #594477;border-radius:11px;color:#d8c4fa;font-size:26px;cursor:pointer;background:#20182f}
 .nexus-ai-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px}.nexus-ai-footer .secondary{white-space:nowrap;font-size:12px}.nexus-ai-attachment-preview{display:flex;align-items:center;gap:10px;padding:9px;margin:8px 0;border:1px solid #4b3a65;border-radius:11px;background:#171323}.nexus-ai-attachment-preview img{width:58px;height:48px;object-fit:cover;border-radius:7px}.nexus-ai-attachment-preview span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}.nexus-ai-attachment-preview button{font-size:11px;padding:6px 9px}.support-attachment-link{display:inline-block;margin:8px 0;color:#c8aaff;font-size:12px;font-weight:700}
 @media(max-width:650px){.nexus-ai-launch{grid-template-columns:auto 1fr}.nexus-ai-launch>button{grid-column:1/-1;width:100%}.nexus-ai-topbar{gap:8px}.nexus-ai-topbar>button{font-size:11px;padding:8px}.nexus-ai-footer{align-items:flex-start;flex-direction:column}.nexus-ai-footer .secondary{width:100%}.nexus-ai-compose{gap:5px;padding:6px}.ai-attach-button{width:36px;height:40px}.nexus-ai-compose button{min-width:65px;padding:0 8px}.nexus-ai-workspace{min-height:72svh}}
+
+
+/* Premium player ticket dashboard */
+.ai-my-tickets{margin:28px 0 12px}
+.tickets-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}
+.tickets-title-row h2{font-size:22px;margin:5px 0}
+.tickets-title-row p{font-size:12px;color:#a99fba;margin:0}
+.tickets-refresh{flex:none;min-height:40px}
+.support-ticket-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 15px}
+.support-ticket-stats article{padding:14px 16px;border:1px solid #3b3050;border-radius:13px;background:linear-gradient(145deg,#211a32,#151221);min-width:0}
+.support-ticket-stats small{display:block;color:#a99fba;font-size:11px}
+.support-ticket-stats strong{display:block;color:#f5edff;font-size:25px;margin-top:5px;font-variant-numeric:tabular-nums}
+#mySupportTickets{display:grid;gap:12px}
+.support-ticket-card{padding:17px 18px;border:1px solid #3b3050;border-radius:15px;background:linear-gradient(145deg,#1e192d,#141220);box-shadow:0 8px 24px #0002;min-width:0}
+.support-ticket-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.support-ticket-identity{display:grid;gap:5px;min-width:0}
+.support-ticket-identity>strong{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.ticket-kicker{font-size:9px;letter-spacing:.13em;font-weight:850;color:#b99aff}
+.support-ticket-card-meta{display:flex;flex-wrap:wrap;gap:7px 15px;margin:11px 0;color:#a99fba;font-size:10px}
+.support-ticket-card-meta span+span:before{content:"•";margin-right:8px;color:#66577e}
+.support-ticket-summary{font-size:12px;line-height:1.6;color:#d0c6df;margin:0 0 13px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.support-ticket-card-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:11px;border-top:1px solid #332941}
+.ticket-update-replied,.ticket-update-waiting{font-size:10px;font-weight:750}
+.ticket-update-replied{color:#86dfb8}.ticket-update-waiting{color:#f0c477}
+.ticket-details{margin-top:11px;border-top:1px solid #332941;padding-top:9px}
+.ticket-details summary{list-style:none;cursor:pointer;color:#c6a8ff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:space-between}
+.ticket-details summary::-webkit-details-marker{display:none}
+.ticket-details summary:after{content:"＋";font-size:16px}.ticket-details[open] summary:after{content:"−"}
+.ticket-conversation{padding:12px 0 2px}
+.ticket-conversation>strong{font-size:11px;color:#cdb8ed}
+.ticket-conversation>p{font-size:12px;line-height:1.65;color:#d5cce1;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 10px}
+.ticket-conversation>a{display:inline-block;color:#c6a8ff;font-size:11px;font-weight:750;margin:5px 0 12px}
+.ticket-admin-reply{padding:13px;margin-top:10px;border:1px solid #3d684f;border-radius:11px;background:#172a25}
+.ticket-admin-reply strong{font-size:11px;color:#9ce6bf}
+.ticket-admin-reply p{font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:#e0f3e9;margin:6px 0}
+.ticket-admin-reply small{font-size:10px;color:#9bb9a8}
+.ticket-waiting-note{font-size:11px!important;color:#c2a36f!important;margin-top:12px!important}
+.tickets-empty{padding:28px 18px;text-align:center;border:1px dashed #514064;background:#171323}
+.tickets-empty-icon{width:42px;height:42px;display:grid;place-items:center;margin:0 auto 10px;border-radius:13px;background:#302044;color:#d2b8ff;font-size:22px}
+.tickets-empty strong{display:block;font-size:14px}.tickets-empty p{font-size:12px;color:#a99fba;line-height:1.6;margin:7px auto 0;max-width:390px}
+.support-status.closed{background:#333044;color:#d0c8df}.support-status.rejected{background:#4a252d;color:#ffb5ba}
+@media(max-width:600px){
+ .tickets-title-row{align-items:flex-start}
+ .tickets-title-row h2{font-size:19px}
+ .tickets-refresh{font-size:11px;padding:8px 10px}
+ .support-ticket-stats{gap:7px}
+ .support-ticket-stats article{padding:11px 9px}
+ .support-ticket-stats small{font-size:9px;line-height:1.35;min-height:24px}
+ .support-ticket-stats strong{font-size:21px}
+ .support-ticket-card{padding:14px}
+ .support-ticket-card-top{align-items:flex-start}
+ .support-ticket-card-meta{gap:6px 9px;font-size:9px}
+ .support-ticket-card-footer{align-items:flex-start;flex-direction:column}
+}
