@@ -19,6 +19,7 @@
       <button data-tab="pay">▤ Payments</button>
       <button data-tab="win">♜ Winners &amp; results</button>
       <button data-tab="media">▧ Media library</button>
+      <button data-tab="support">✉ Support tickets</button>
       <button data-tab="set">✎ Website &amp; settings</button>
     </nav>
     <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
@@ -32,6 +33,7 @@
     <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
     <section id="win" class="tab hidden"><div id="wins"></div></section>
     <section id="media" class="tab hidden"><div class="card"><h2>Upload website image</h2><p>Public JPG, PNG or WebP, up to 5 MB. Do not upload private payment screenshots here.</p><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="mediaUpload">Upload image</button></div><div id="mediaList" class="media-grid"></div><div class="actions"><button id="mediaPrev">Previous</button><button id="mediaNext">Next</button></div></section>
+    <section id="support" class="tab hidden"><div class="toolbar"><select id="supportFilter" aria-label="Filter support tickets"><option value="">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select><button id="supportReload">Refresh</button></div><div id="supportList"></div></section>
     <section id="set" class="tab hidden"><div id="sets"></div></section>
   </main>
 </div>
@@ -654,8 +656,47 @@ async function loadSets() {
   el("button", "Remove Photo", card).onclick = () => save("");
 }
 
-const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,set:loadSets};
-const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",set:"Website & settings"};
+
+async function loadSupport() {
+  $("supportList").textContent = "Loading support tickets…";
+  const { data, error } = await db.rpc("cms_support_tickets");
+  if (error) { $("supportList").textContent = error.message; return; }
+  const filter = $("supportFilter").value;
+  const tickets = (data || []).filter(t => !filter || t.status === filter);
+  $("supportList").innerHTML = "";
+  if (!tickets.length) { el("p", "No support tickets in this view.", $("supportList")); return; }
+  tickets.forEach(ticket => {
+    const card = el("article", "", $("supportList")); card.className = "card support-admin-card";
+    const head = el("div", "", card); head.className = "support-admin-head";
+    el("h2", ticket.subject, head);
+    const badge = el("span", ticket.status.replace("_"," "), head); badge.className = "entry-status status-" + (ticket.status === "resolved" ? "approved" : "pending");
+    el("p", "Category: " + ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card);
+    el("p", "Player ID: " + ticket.user_id, card);
+    const message = el("blockquote", ticket.message, card);
+    const reply = document.createElement("textarea"); reply.rows = 4; reply.maxLength = 2000; reply.placeholder = "Write your reply to the player…"; reply.value = ticket.admin_reply || ""; card.appendChild(reply);
+    const actions = el("div", "", card); actions.className = "actions";
+    const status = document.createElement("select");
+    [["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});
+    status.value = ticket.status === "resolved" ? "resolved" : "in_progress"; actions.appendChild(status);
+    const save = el("button", "Send reply & update", actions);
+    save.onclick = async () => {
+      if (!reply.value.trim()) return alert("Write a reply before saving.");
+      save.disabled = true;
+      try {
+        const { error } = await db.rpc("cms_reply_support_ticket", {p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});
+        if (error) throw error;
+        feedback("Reply sent and ticket updated.");
+        await loadSupport();
+      } catch (e) { alert(e.message || "Could not update ticket."); }
+      finally { save.disabled = false; }
+    };
+  });
+}
+$("supportReload").onclick = loadSupport;
+$("supportFilter").onchange = loadSupport;
+
+const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
+const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Website & settings"};
 function openTab(tab) {
   feedback(""); $("pageTitle").textContent=titles[tab];
   document.querySelectorAll(".tab").forEach(section=>section.classList.toggle("hidden",section.id!==tab));
