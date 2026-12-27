@@ -134,6 +134,7 @@ async function openDashboard() {
   document.getElementById("welcomeName").textContent = "Welcome, " + name;
   await loadTournaments();
   await loadWinners();
+  startPlayerRealtime();
   const pageParams = new URLSearchParams(location.search);
   const joinId = pageParams.get("join");
   const requestedPage = pageParams.get("page");
@@ -1204,3 +1205,52 @@ async function requestNexusAdmin(contextText=""){if(!currentUser)return appendNe
 async function sendNexusAiQuestion(event,skipIntent=false){if(event)event.preventDefault();const input=document.getElementById("nexusAiInput"),button=document.getElementById("nexusAiSend"),question=input.value.trim();if((!question&&!nexusAiSelectedImage)||button.disabled)return;const intent=!skipIntent&&/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);appendNexusAiMessage("user",question||"Please check this screenshot.");nexusAiHistory.push({role:"user",content:question||"Please check this screenshot."});input.value="";button.disabled=true;if(intent){addNexusAdminChoices(question);button.disabled=false;input.focus();return}if(nexusAdminChatMode&&nexusSupportTicketId){try{const {error}=await db.rpc("cms_send_support_message",{p_ticket:nexusSupportTicketId,p_message:question||"Please check this screenshot."});if(error)throw error;await renderNexusSupportMessages()}catch(e){appendNexusAiMessage("assistant","Message send nahi hua: "+e.message)}finally{button.disabled=false;input.focus()}return}const waiting=document.createElement("div");waiting.className="ai-bubble assistant ai-thinking";waiting.textContent="Nexus AI is checking…";document.getElementById("nexusAiMessages").appendChild(waiting);try{const uploaded=nexusAiSelectedImage?await uploadNexusAiImage():{signedUrl:null};const {data,error}=await db.functions.invoke("nexus-ai-support",{body:{question:question||"Please inspect this screenshot and explain the issue.",history:nexusAiHistory.slice(-7,-1),image_url:uploaded.signedUrl}});waiting.remove();if(error)throw error;if(!data?.answer)throw new Error(data?.error||"AI response unavailable.");appendNexusAiMessage("assistant",data.answer);nexusAiHistory.push({role:"assistant",content:data.answer})}catch(e){waiting.remove();appendNexusAiMessage("assistant",e.message||"AI is not available right now.")}finally{button.disabled=false;input.focus()}}
 function askNexusSuggestion(question){const input=document.getElementById("nexusAiInput");input.value=question;sendNexusAiQuestion();}
 document.addEventListener("keydown",event=>{if(event.target?.id==="nexusAiInput"&&event.key==="Enter"&&!event.shiftKey){event.preventDefault();document.getElementById("nexusAiForm")?.requestSubmit();}});
+
+
+// Live website updates: keep player pages in sync without manual refresh.
+let nexusPlayerRealtimeChannel = null;
+let nexusPlayerRealtimeTimer = null;
+const nexusPlayerRealtimeTables = [
+  "tournaments","registrations","winners","settings","group_links",
+  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
+];
+function startPlayerRealtime() {
+  if (!currentUser) return;
+  if (nexusPlayerRealtimeChannel) db.removeChannel(nexusPlayerRealtimeChannel);
+  nexusPlayerRealtimeChannel = db.channel("nexus-player-live");
+  nexusPlayerRealtimeTables.forEach(table => {
+    nexusPlayerRealtimeChannel.on("postgres_changes",
+      { event: "*", schema: "public", table },
+      () => {
+        clearTimeout(nexusPlayerRealtimeTimer);
+        nexusPlayerRealtimeTimer = setTimeout(async () => {
+          const visiblePage = document.querySelector(".page:not(.hidden)")?.id;
+          try {
+            if (table === "tournaments" || table === "settings") {
+              if (table === "settings") await loadSettings();
+              if (table === "tournaments") await loadTournaments();
+            }
+            if (table === "winners") await loadWinners();
+            if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
+              if (visiblePage === "profile") await openProfile();
+              if (table === "registrations") {
+                await loadTournaments();
+                if (typeof checkNotifications === "function") await checkNotifications(false);
+              }
+            }
+            if (table === "support_tickets" || table === "support_ticket_messages") {
+              if (visiblePage === "support" || visiblePage === "nexusAiPage") await loadSupportTickets();
+              if (visiblePage === "nexusAiPage" && nexusAdminChatMode && nexusSupportTicketId) {
+                await renderNexusSupportMessages();
+              }
+            }
+          } catch (error) { console.warn("Live update refresh failed:", error); }
+        }, 250);
+      });
+  });
+  nexusPlayerRealtimeChannel.subscribe(status => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Nexus live updates connection:", status);
+    }
+  });
+}
