@@ -37,7 +37,46 @@
     <section id="set" class="tab hidden"><div id="sets"></div></section>
   </main>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+
+// Keep the currently open admin section synchronized with database changes.
+let currentAdminTab = "dash";
+let nexusAdminRealtimeChannel = null;
+let nexusAdminRealtimeTimer = null;
+const nexusAdminRealtimeTables = [
+  "tournaments","registrations","winners","settings","group_links",
+  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
+];
+function startAdminRealtime() {
+  if (nexusAdminRealtimeChannel) db.removeChannel(nexusAdminRealtimeChannel);
+  nexusAdminRealtimeChannel = db.channel("nexus-admin-live");
+  nexusAdminRealtimeTables.forEach(table => {
+    nexusAdminRealtimeChannel.on("postgres_changes",
+      { event: "*", schema: "public", table },
+      () => {
+        clearTimeout(nexusAdminRealtimeTimer);
+        nexusAdminRealtimeTimer = setTimeout(() => {
+          const target = ({
+            tournaments: ["tour","dash"], group_links: ["tour"],
+            cms_match_rooms: ["tour"], registrations: ["pay","players","dash"],
+            cms_player_blocks: ["players"], winners: ["win","dash"],
+            settings: ["set"], support_tickets: ["support"],
+            support_ticket_messages: ["support"]
+          })[table] || [];
+          if (target.includes(currentAdminTab)) {
+            Promise.resolve(loaders[currentAdminTab]?.()).catch(e => feedback(e.message));
+          }
+        }, 250);
+      });
+  });
+  nexusAdminRealtimeChannel.subscribe(status => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      console.warn("Nexus admin live updates connection:", status);
+    }
+  });
+}
+
+</script>
 <script>
 const SUPABASE_URL = "https://rkklgzckvnzpzbsijxdi.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJra2xnemNrdm56cHpic2lqeGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNzcwMjksImV4cCI6MjExMzg1MzAyOX0.Rzlcgx4gcRK8I8Y94PJ7gONDjTZwTPwM7BoV5c3J0NM";
@@ -702,6 +741,7 @@ $("supportFilter").onchange = loadSupport;
 const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
 const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Website & settings"};
 function openTab(tab) {
+  currentAdminTab = tab;
   feedback(""); $("pageTitle").textContent=titles[tab];
   document.querySelectorAll(".tab").forEach(section=>section.classList.toggle("hidden",section.id!==tab));
   document.querySelectorAll(".nav [data-tab]").forEach(button=>{button.classList.toggle("active",button.dataset.tab===tab);button.setAttribute("aria-current",button.dataset.tab===tab?"page":"false")});
@@ -739,6 +779,7 @@ async function init() {
   };
   refreshAdminPushStatus();
   openTab("dash");
+  startAdminRealtime();
 }
 init();
 </script>
