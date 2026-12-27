@@ -246,9 +246,9 @@ async function loadPlayerDashboard() {
   const candidates = entries.filter(e=>e.tournaments && Date.parse(e.tournaments.match_date)>Date.now()).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
   const next = candidates.find(e=>e.status==="approved") || candidates[0];
   const title=document.getElementById("nextMatchName"), date=document.getElementById("nextMatchDate"), timer=document.getElementById("nextMatchTimer"), action=document.getElementById("nextMatchAction"), art=document.getElementById("nextMatchArtwork");
-  if (!next) { if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML="<button class=primary onclick=openProfile()>View My Matches →</button>"; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
+  if (!next) { const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)delete matchPanel.dataset.matchTimestamp; if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML="<button class=primary onclick=openProfile()>View My Matches →</button>"; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
   else {
-    const t=next.tournaments, start=Date.parse(t.match_date); if(title)title.textContent=t.name||"Tournament match"; if(date)date.textContent=new Date(start).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+" • "+(next.status||"Registration");
+    const t=next.tournaments, start=Date.parse(t.match_date); const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)matchPanel.dataset.matchTimestamp=String(start); if(title)title.textContent=t.name||"Tournament match"; if(date)date.textContent=new Date(start).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+" • "+(next.status||"Registration");
     if(art){art.replaceChildren();if(t.image_url&&/^https?:\/\//i.test(t.image_url)){const img=document.createElement("img");img.src=t.image_url;img.alt=t.name||"Tournament artwork";art.appendChild(img)}else art.innerHTML="<span>⚡ NEXUS ARENA</span>"}
     const remain=Math.max(0,start-Date.now()), values=[[Math.floor(remain/86400000),"Days"],[Math.floor(remain%86400000/3600000),"Hours"],[Math.floor(remain%3600000/60000),"Mins"],[Math.floor(remain%60000/1000),"Secs"]];
     if(timer){timer.replaceChildren();values.forEach(([v,label])=>{const part=document.createElement("div");part.className="countdown-part";const strong=document.createElement("strong");strong.textContent=String(v).padStart(2,"0");const small=document.createElement("small");small.textContent=label;part.append(strong,small);timer.appendChild(part)})}
@@ -476,6 +476,12 @@ function renderTournamentSpotlights(upcoming) {
 function updateNextMatchCountdown() {
   const panel = document.getElementById("nextMatchPanel");
   if (!panel) return;
+  if (panel.dataset.matchTimestamp) {
+    const timer=document.getElementById("nextMatchTimer"), remain=Math.max(0,Number(panel.dataset.matchTimestamp)-Date.now());
+    const values=[[Math.floor(remain/86400000),"Days"],[Math.floor(remain%86400000/3600000),"Hours"],[Math.floor(remain%3600000/60000),"Mins"],[Math.floor(remain%60000/1000),"Secs"]];
+    if(timer){timer.replaceChildren();values.forEach(([v,label])=>{const part=document.createElement("div");part.className="countdown-part";const strong=document.createElement("strong");strong.textContent=String(v).padStart(2,"0");const small=document.createElement("small");small.textContent=label;part.append(strong,small);timer.appendChild(part);});}
+    return;
+  }
   const next = allTournaments
     .filter(t => t.status === "upcoming" && Number.isFinite(new Date(t.match_date).getTime()))
     .sort((a, b) => new Date(a.match_date) - new Date(b.match_date))[0];
@@ -1262,7 +1268,7 @@ function startPlayerRealtime() {
               if (table === "tournaments") await loadTournaments();
             }
             if (table === "winners") await loadWinners();
-            if (table === "registrations" || table === "cms_match_rooms") await loadPlayerDashboard();
+            if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
               if (visiblePage === "profile") await openProfile();
               if (table === "registrations") {
