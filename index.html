@@ -281,5 +281,66 @@
   </main>
 </section>
 
+<script id="nexus-auto-update">
+(() => {
+  // Check static release assets, without contacting the database or changing auth.
+  const paths = ["/index.html", "/style.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
+  const versions = new Map();
+  const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "help", "community", "privacy"]);
+  let checking = false;
+  let pending = false;
+  let reloading = false;
+  let lastActivity = Date.now();
+
+  function markActivity() { lastActivity = Date.now(); }
+  for (const event of ["pointerdown", "keydown", "input", "touchstart"]) {
+    document.addEventListener(event, markActivity, { passive: true, capture: true });
+  }
+
+  function applyUpdate() {
+    if (!pending || reloading || document.visibilityState !== "visible") return;
+    if (Date.now() - lastActivity < 8000) return;
+    // Never interrupt sign-in, profile edits, payment, registration or support drafts.
+    const dashboard = document.getElementById("dashboard");
+    if (!dashboard || dashboard.classList.contains("hidden")) return;
+    if (/[?&#](code|access_token|refresh_token|error|type)=/i.test(location.search + location.hash)) return;
+    const activePage = document.querySelector("#dashboard .page:not(.hidden)");
+    if (!activePage || !safePages.has(activePage.id)) return;
+    if (document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) return;
+    if (document.querySelector("dialog[open], [aria-modal=true]")) return;
+    reloading = true;
+    location.reload();
+  }
+
+  async function checkRelease() {
+    if (checking || pending || document.visibilityState !== "visible") return;
+    checking = true;
+    try {
+      await Promise.allSettled(paths.map(async path => {
+        const response = await fetch(path, {method: "HEAD", cache: "no-store", credentials: "same-origin"});
+        if (!response.ok) return;
+        const version = response.headers.get("etag") || response.headers.get("last-modified");
+        if (!version) return;
+        if (versions.has(path) && versions.get(path) !== version) pending = true;
+        versions.set(path, version);
+      }));
+    } finally {
+      checking = false;
+      applyUpdate();
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      checkRelease();
+      applyUpdate();
+    }
+  });
+  window.addEventListener("online", checkRelease);
+  checkRelease();
+  setInterval(checkRelease, 30000);
+  setInterval(applyUpdate, 5000);
+})();
+</script>
 </body>
 </html>
