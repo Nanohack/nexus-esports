@@ -26,7 +26,7 @@ function showPage(id) {
   });
   closeMenu();
   window.scrollTo(0, 0);
-  if (id === "support" && currentUser) loadSupportTickets();
+  if ((id === "support" || id === "nexusAiPage") && currentUser) loadSupportTickets();
   if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
 function toggleMenu() {
