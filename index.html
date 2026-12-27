@@ -206,9 +206,39 @@
     </div>
 
     <div id="support" class="page hidden">
-      <h2>Support</h2>
-      <button onclick="openCommunity()">WhatsApp Channel</button>
-      <button onclick="openTikTok()">TikTok</button>
+      <div class="page-heading"><div><div class="eyebrow">NEXUS PLAYER CARE</div><h2>Support Center</h2></div><span class="heading-sub">We're here to help</span></div>
+      <p class="page-description">Find quick answers or send a private support ticket to the Nexus admin team.</p>
+      <section class="support-quick glass">
+        <article><span>🎮</span><div><strong>Tournament help</strong><small>Registration, approval and check-in</small></div></article>
+        <article><span>💳</span><div><strong>Payment help</strong><small>Payment proof and verification</small></div></article>
+        <article><span>🔐</span><div><strong>Room details</strong><small>Room ID and password release</small></div></article>
+      </section>
+      <section class="support-section">
+        <div class="section-heading"><h2>Frequently asked questions</h2></div>
+        <details class="support-faq glass"><summary>How do I join a tournament?</summary><p>Open Tournaments, choose an upcoming match, enter your team/player details and submit your payment screenshot.</p></details>
+        <details class="support-faq glass"><summary>Why is my registration pending?</summary><p>Every entry is checked by an admin. Your status changes after the payment and registration details are reviewed.</p></details>
+        <details class="support-faq glass"><summary>Where can I find the Room ID and password?</summary><p>Open My Profile and check your approved tournament entry. Room details appear there after the admin releases them.</p></details>
+        <details class="support-faq glass"><summary>How do I check in?</summary><p>Open My Profile during the 30 minutes before match start. Approved players can tap “Check in — Ready”.</p></details>
+        <details class="support-faq glass"><summary>When will prizes be paid?</summary><p>Prize distribution is handled by the tournament administration after results are verified. Contact support if you need an update.</p></details>
+        <details class="support-faq glass"><summary>Can I change or cancel my registration?</summary><p>Send a support ticket with your tournament name and reason. The admin team will review your request.</p></details>
+      </section>
+      <section class="support-section glass support-form-card">
+        <div class="section-heading"><h2>Submit a support ticket</h2><span class="heading-sub">Private to you and admins</span></div>
+        <label for="supportCategory">Issue category</label>
+        <select id="supportCategory"><option>Account / Login</option><option>Tournament / Registration</option><option>Payment</option><option>Room ID / Password</option><option>Check-in</option><option>Prize / Results</option><option>Other</option></select>
+        <label for="supportSubject">Subject</label><input id="supportSubject" maxlength="120" placeholder="e.g. Payment is not approved">
+        <label for="supportMessage">Describe your issue</label><textarea id="supportMessage" rows="5" maxlength="2000" placeholder="Explain what happened. Include the tournament name if relevant."></textarea>
+        <button class="primary" id="supportSubmit" type="button" onclick="submitSupportTicket()">Send to Support →</button>
+        <p id="supportFeedback" role="status" aria-live="polite"></p>
+      </section>
+      <section class="support-section">
+        <div class="section-heading"><h2>My support tickets</h2><button class="text-button" onclick="loadSupportTickets()">Refresh</button></div>
+        <div id="mySupportTickets"><p class="empty">Your submitted tickets will appear here.</p></div>
+      </section>
+      <section class="support-contact glass">
+        <div><h3>Need community updates?</h3><p>Join our official channels for tournament announcements.</p></div>
+        <div class="actions"><button class="secondary" onclick="openCommunity()">WhatsApp Channel</button><button class="secondary" onclick="openTikTok()">TikTok</button></div>
+      </section>
     </div>
 
     <div id="contact" class="page hidden">
