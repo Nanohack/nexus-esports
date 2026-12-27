@@ -142,7 +142,7 @@ async function openDashboard() {
     if (target) startRegistration(joinId);
     else { showPage("registration"); alert("This tournament is no longer open for registration."); }
   } else if (requestedPage === "profile") openProfile();
-  else if (["home","registration","support","nexusAiPage"].includes(requestedPage)) showPage(requestedPage);
+  else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
 }
 
@@ -1107,7 +1107,7 @@ async function submitSupportTicket() {
 const nexusAiHistory = [];
 let nexusAiSelectedImage = null;
 let nexusAiLastAttachmentPath = null;
-function openNexusAI(){showPage("nexusAiPage");history.replaceState(null,"",window.location.pathname+"?page=nexusAiPage");}
+function openNexusAI(){showPage("nexusAiPage");}
 function previewNexusAiImage(event){
  const file=event.target.files?.[0],preview=document.getElementById("nexusAiAttachmentPreview");if(!file)return;
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){event.target.value="";appendNexusAiMessage("assistant","Please choose a JPG, PNG or WEBP image under 5 MB.");return;}
@@ -1154,7 +1154,7 @@ async function requestNexusAdmin(contextText=""){
 async function sendNexusAiQuestion(event){
  if(event)event.preventDefault();const input=document.getElementById("nexusAiInput"),button=document.getElementById("nexusAiSend"),question=input.value.trim();
  if((!question&&!nexusAiSelectedImage)||button.disabled)return;
- const adminIntent=/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bula|milwa|admin se|admin ko)\b/i.test(question);
+ const adminIntent=/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);
  appendNexusAiMessage("user",question||"Please check this screenshot.");nexusAiHistory.push({role:"user",content:question||"Please check this screenshot."});input.value="";button.disabled=true;
  if(adminIntent){await requestNexusAdmin(question);button.disabled=false;input.focus();return;}
  const waiting=document.createElement("div");waiting.className="ai-bubble assistant ai-thinking";waiting.textContent="Nexus AI is checking…";document.getElementById("nexusAiMessages").appendChild(waiting);
