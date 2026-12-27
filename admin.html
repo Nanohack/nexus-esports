@@ -673,6 +673,15 @@ async function loadSupport() {
     el("p", "Category: " + ticket.category + " • " + new Date(ticket.created_at).toLocaleString(), card);
     el("p", "Player ID: " + ticket.user_id, card);
     const message = el("blockquote", ticket.message, card);
+    if (ticket.attachment_path) {
+      const { data: fileLink } = await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path, 600);
+      if (fileLink?.signedUrl) {
+        const image = document.createElement("img"); image.src = fileLink.signedUrl; image.alt = "Player support screenshot";
+        image.style.cssText = "display:block;max-width:min(100%,420px);max-height:280px;object-fit:contain;border-radius:12px;margin:12px 0;border:1px solid #55436e";
+        card.appendChild(image);
+        const link = el("a", "Open full screenshot", card); link.href = fileLink.signedUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+      }
+    }
     const reply = document.createElement("textarea"); reply.rows = 4; reply.maxLength = 2000; reply.placeholder = "Write your reply to the player…"; reply.value = ticket.admin_reply || ""; card.appendChild(reply);
     const actions = el("div", "", card); actions.className = "actions";
     const status = document.createElement("select");
