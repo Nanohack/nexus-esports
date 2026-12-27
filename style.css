@@ -216,3 +216,54 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 @media(max-width:1050px){.nexus-dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(240px,.8fr)}.nexus-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.nexus-dash-topline{align-items:flex-start}.nexus-player-hero{min-height:190px;padding:22px}.nexus-hero-art{width:110px}.nexus-hero-art img{width:95px;height:75px}.nexus-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-dashboard-grid{grid-template-columns:1fr}.nexus-dashboard-side{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-ai-promo{grid-column:span 2}}
 @media(max-width:520px){.nexus-dash-topline{gap:8px}.nexus-notice-button{font-size:10px;padding:8px}.nexus-player-hero{padding:19px;min-height:180px}.nexus-hero-art{display:none}.nexus-hero-copy h1{font-size:36px}.nexus-hero-copy p{font-size:12px}.nexus-hero-actions button{font-size:11px;padding:9px 11px}.nexus-stat{padding:11px;gap:8px}.nexus-stat-icon{width:34px;height:34px;font-size:18px}.nexus-stat strong{font-size:21px}.nexus-stat small{font-size:9px}.nexus-match-content{grid-template-columns:1fr}.nexus-match-art{min-height:105px}.nexus-dashboard-side{grid-template-columns:1fr}.nexus-ai-promo{grid-column:auto}.nexus-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-match-details .countdown-part strong{font-size:17px}}
+
+/* Compact, non-blocking in-app notification panels. Privacy consent remains modal. */
+#consent:has(> .glass[aria-label="Notifications"]){
+  inset:calc(var(--header) + 8px) 12px auto auto;
+  display:block;width:min(360px,calc(100% - 24px));padding:0;
+  background:none;backdrop-filter:none;
+}
+#consent > .glass[aria-label="Notifications"]{
+  width:100%;padding:12px;border-radius:14px;
+  border-color:#51406f;background:#191529;
+  max-height:min(350px,48vh);max-height:min(350px,48dvh);
+  overflow-y:auto;overscroll-behavior:contain;
+  box-shadow:0 12px 36px #0009;
+  font-size:13px;line-height:1.4;
+}
+#consent > .glass[aria-label="Notifications"] h2{font-size:18px;margin:0 0 10px}
+#consent .notification-card{padding:9px 10px;margin:7px 0;gap:3px;border-radius:9px}
+#consent .notification-card b{font-size:13px}
+#consent .notification-card small{font-size:11px}
+#consent .notification-card .match-room{padding:7px 9px;margin-top:5px}
+#consent .notification-card button{font-size:12px;padding:8px;margin-top:5px}
+#consent > .glass[aria-label="Notifications"] > button:last-child{
+  position:sticky;bottom:-12px;margin-top:8px;padding:8px;
+  background:#28203b;box-shadow:0 -5px 12px #191529;
+}
+.nexus-notification-list{
+  max-height:250px;overflow-y:auto;overscroll-behavior:contain;
+  overflow-wrap:anywhere;gap:8px;padding-right:3px;
+}
+.nexus-notice-row{padding-bottom:8px}
+/* The optional push permission prompt also stays compact and out of the way. */
+#nexusPushPrompt.push-prompt-overlay{
+  inset:auto 12px 12px auto;display:block;width:min(340px,calc(100% - 24px));
+  padding:0;background:none;backdrop-filter:none;
+}
+#nexusPushPrompt .push-prompt-card{
+  width:100%;padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  text-align:left;border-radius:14px;max-height:46vh;max-height:46dvh;overflow-y:auto;
+  box-shadow:0 12px 36px #0009;
+}
+#nexusPushPrompt .push-prompt-icon{width:34px;height:34px;margin:0;font-size:18px;border-radius:10px;flex:none}
+#nexusPushPrompt .push-prompt-card h2{font-size:16px;margin:0;flex:1;min-width:0}
+#nexusPushPrompt .push-prompt-card p{flex:0 0 100%;font-size:12px;line-height:1.45;margin:0}
+#nexusPushPrompt .push-prompt-card button{flex:1 1 130px;width:auto;margin:0;font-size:12px;padding:8px;min-height:44px}
+@media(max-width:900px){
+  #nexusPushPrompt.push-prompt-overlay{bottom:calc(70px + env(safe-area-inset-bottom))}
+}
+@media(max-width:520px){
+  #consent:has(> .glass[aria-label="Notifications"]){right:8px;width:min(340px,calc(100% - 16px))}
+  #nexusPushPrompt.push-prompt-overlay{right:8px;width:min(320px,calc(100% - 16px))}
+}
