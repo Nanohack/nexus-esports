@@ -665,7 +665,7 @@ async function loadSupport() {
   const tickets = (data || []).filter(t => !filter || t.status === filter);
   $("supportList").innerHTML = "";
   if (!tickets.length) { el("p", "No support tickets in this view.", $("supportList")); return; }
-  tickets.forEach(ticket => {
+  tickets.forEach(async ticket => {
     const card = el("article", "", $("supportList")); card.className = "card support-admin-card";
     const head = el("div", "", card); head.className = "support-admin-head";
     el("h2", ticket.subject, head);
