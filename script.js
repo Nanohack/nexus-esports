@@ -142,6 +142,7 @@ async function openDashboard() {
     if (target) startRegistration(joinId);
     else { showPage("registration"); alert("This tournament is no longer open for registration."); }
   } else if (requestedPage === "profile") openProfile();
+  else if (requestedPage === "ai") showPage("nexusAiPage");
   else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
   setTimeout(maybeShowNotificationPrompt, 1800);
 }
