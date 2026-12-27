@@ -1108,7 +1108,7 @@ function appendNexusAiMessage(role, content) {
   if (role === "user") {
     bubble.textContent = content;
   } else {
-    const pattern = /\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g;
+    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
     let cursor = 0, match;
     while ((match = pattern.exec(content)) !== null) {
       if (match.index > cursor) bubble.appendChild(document.createTextNode(content.slice(cursor, match.index)));
