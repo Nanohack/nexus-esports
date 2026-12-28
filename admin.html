@@ -818,12 +818,13 @@ async function loadAppearance() {
 async function loadAnnouncements(){
   const root=$("announceContent");root.textContent="Loading announcements…";const saved=await readAdminSettings();if(currentAdminTab!=="announce")return;root.replaceChildren();
   let current=null;try{current=JSON.parse(saved.site_announcement||"null")}catch{}
+  let items=current?.history||((current?.id&&current?.title&&current?.body)?[current]:[]);const active=current?.active||(!current?.history?current?.id:null);
   const card=el("article","",root);card.className="card announcement-card";
   el("h2","Publish an announcement",card);el("p","Appears in the notification bell and is sent to phones with notifications enabled. Phone delivery is not guaranteed.",card);
   const title=field(card,"Title","","text");title.maxLength=90;const body=field(card,"Message","","area");body.maxLength=700;
   const publish=el("button","Publish to all players",card);publish.className="publish-action";
   publish.onclick=async()=>{const t=title.value.trim(),b=body.value.trim();if(!t||!b)return feedback("Enter a title and message.");if(!confirm("Publish this announcement to all signed-in players and send it to subscribed phones?"))return;publish.disabled=true;try{
-    const id=crypto.randomUUID();await saveAdminRows([{key:"site_announcement",value:JSON.stringify({id,title:t,body:b,when:new Date().toISOString()})}]);
+    const id=crypto.randomUUID();const announcement={id,title:t,body:b,when:new Date().toISOString()};const history=[announcement,...items].slice(0,100);await saveAdminRows([{key:"site_announcement",value:JSON.stringify({active:id,history})}]);
     await loadAnnouncements();feedback("Announcement published. Sending phone notifications…");
     try {
       const {data:sessionData}=await db.auth.getSession();
@@ -832,8 +833,14 @@ async function loadAnnouncements(){
       feedback("Announcement published. Phone push accepted: "+(result.sent||0)+" device(s)."+(result.warning?" "+result.warning:""));
     } catch(e){feedback("Announcement published in the notification bell, but phone push could not be confirmed: "+(e.message||"Unknown error"));}
   }catch(e){feedback(e.message)}finally{publish.disabled=false}};
-  const history=el("article","",root);history.className="card";el("h2","Currently published",history);
-  if(current?.title&&current?.body){el("strong",current.title,history);el("p",current.body,history);el("small",new Date(current.when).toLocaleString(),history);const clear=el("button","Remove announcement",history);clear.className="danger";clear.onclick=async()=>{if(!confirm("Remove the active announcement?"))return;clear.disabled=true;try{await saveAdminRows([{key:"site_announcement",value:""}]);await loadAnnouncements();feedback("Announcement removed.");}catch(e){feedback(e.message)}finally{clear.disabled=false}}}else el("p","No active announcement.",history);
+  const historyCard=el("article","",root);historyCard.className="card";el("h2","Announcement history",historyCard);
+  if(!items.length)el("p","No announcements yet.",historyCard);
+  for(const item of items){
+    const row=el("div","",historyCard);el("strong",item.title,row);el("p",item.body,row);el("small",new Date(item.when).toLocaleString(),row);
+    if(item.id===active)el("small"," Active",row);
+    const remove=el("button",item.id===active?"Remove active announcement":"Delete from history",row);remove.className="danger";
+    remove.onclick=async()=>{if(!confirm("Delete this announcement from player history?"))return;remove.disabled=true;try{const next=items.filter(n=>n.id!==item.id);await saveAdminRows([{key:"site_announcement",value:JSON.stringify({active:item.id===active?null:active,history:next})}]);await loadAnnouncements();feedback("Announcement removed.");}catch(e){feedback(e.message)}finally{remove.disabled=false}};
+  }
 }
 
 const loaders={appearance:loadAppearance,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
