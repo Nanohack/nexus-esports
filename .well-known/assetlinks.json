@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "site.masoomakhan.nexusesports",
+      "sha256_cert_fingerprints": [
+        "2F:47:24:C0:C5:F8:3F:90:E9:B3:FC:15:9A:FA:8A:C8:CD:30:08:BD:F0:95:F1:E4:77:88:60:D4:83:26:13:19"
+      ]
+    }
+  }
+]
