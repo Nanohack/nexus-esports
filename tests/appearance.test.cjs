@@ -21,10 +21,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
   const roots={appearanceContent:new Node("div"),announceContent:new Node("div")};
   const rows={background:"https://example.com/old.png",hero_title:"Nexus",pay_name:"PRIVATE PAYMENT SETTING"};
-  const writes=[];let status="";
-  const ctx=vm.createContext({URL,crypto:crypto.webcrypto,confirm:()=>true,currentAdminTab:"appearance",
+  const writes=[], pushes=[];let status="";
+  const ctx=vm.createContext({URL,crypto:crypto.webcrypto,confirm:()=>true,currentAdminTab:"appearance",fetch:async(url,options)=>{pushes.push({url,options});return {ok:true,json:async()=>({sent:2})}},
     document:{createElement:t=>new Node(t)},$:id=>roots[id],feedback:m=>status=m,
-    db:{from:()=>({select:async()=>({data:Object.entries(rows).map(([key,value])=>({key,value})),error:null}),upsert:async entries=>{writes.push(entries);entries.forEach(r=>rows[r.key]=r.value);return{error:null}}})}});
+    db:{auth:{getSession:async()=>({data:{session:{access_token:"test-token"}}})},from:()=>({select:async()=>({data:Object.entries(rows).map(([key,value])=>({key,value})),error:null}),upsert:async entries=>{writes.push(entries);entries.forEach(r=>rows[r.key]=r.value);return{error:null}}})}});
   vm.runInContext(take(admin,"function el(","async function notifyPlayer")+take(admin,"let adminFieldId =","async function run(")+take(admin,"const appearanceImages =","const loaders="),ctx);
   await ctx.loadAppearance();
   const fields=walk(roots.appearanceContent).filter(x=>x.tag==="input"&&x.type==="url");
@@ -38,7 +38,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
   nodes.find(n=>n.tag==="input").value="Test title";
   nodes.find(n=>n.tag==="textarea").value="Test message";
   await nodes.find(n=>n.textContent==="Publish to all players").onclick();
-  assert.equal(JSON.parse(rows.site_announcement).title,"Test title");
+  assert.equal(JSON.parse(rows.site_announcement).title,"Test title");assert.equal(pushes.length,1);assert.equal(JSON.parse(pushes[0].options.body).kind,"announcement");assert.match(status,/2 device/);
   nodes=walk(roots.announceContent);
   await nodes.find(n=>n.textContent==="Remove announcement").onclick();
   assert.equal(rows.site_announcement,"");
