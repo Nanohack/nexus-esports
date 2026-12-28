@@ -1109,7 +1109,7 @@ async function checkNotifications(open) {
     const support = await supportNotices(userId);
     if (userId !== currentUser?.id) return;
     notices.unshift(...support.map(n => ({key:n.id, support:n})));
-    try {const n=JSON.parse(settings.site_announcement||"null");if(n?.id&&n.title&&n.body)notices.unshift({key:"announcement:"+n.id,support:n,announcement:true});}catch{}
+    try {const n=JSON.parse(settings.site_announcement||"null");const items=Array.isArray(n?.history)?n.history:(n?.id?[n]:[]);notices.unshift(...items.filter(a=>a?.id&&a.title&&a.body).map(a=>({key:"announcement:"+a.id,support:a,announcement:true})));}catch{}
     const unread = notices.filter(n => !seen.includes(n.key));
     bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
     bell.classList.toggle("has-unread", unread.length > 0);
@@ -1157,7 +1157,7 @@ async function checkNotifications(open) {
       }
     });
     make("button", "Close", box).onclick = () => {
-      try { localStorage.setItem(key, JSON.stringify([...new Set([...seen, ...notices.map(n => n.key)])])); } catch {}
+      try { const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]), ...seen, ...notices.map(n => n.key)])])); } catch {}
       bell.textContent = "🔔";
       bell.classList.remove("has-unread");
       bell.setAttribute("aria-label", "Notifications");
