@@ -1,0 +1,35 @@
+/* Arena player hub: match the existing violet Nexus visual system. */
+.arena-card{padding:22px;margin:0 0 16px;border:1px solid #7152a377;border-radius:19px;background:linear-gradient(125deg,#251937e8,#141020e8);min-width:0;overflow:hidden}
+.arena-home{position:relative;margin-bottom:0;box-shadow:0 10px 30px #08061250}
+.arena-home:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,#a17bff,transparent 70%);pointer-events:none}
+.arena-card h2{font-size:1.25rem;margin:0 0 14px}.arena-card h3{font-size:1.05rem;margin:8px 0;color:#f5efff}
+.arena-card p,.arena-card small{color:#c7b9db;overflow-wrap:anywhere}.arena-card button{margin:5px 6px 5px 0;min-height:42px}.arena-home .text-button{margin:0;min-height:34px}
+.arena-progress-top{display:flex;align-items:center;gap:16px;min-width:0}
+.arena-level{flex:none;width:72px;height:72px;display:grid;place-items:center;border:2px solid #55d9ff;background:radial-gradient(circle,#29415a,#142036);color:#e5fbff;font-size:1.65rem;font-weight:900;border-radius:19px;box-shadow:0 0 20px #55d9ff30}
+.arena-level.gold,.arena-id.gold{border-color:#ffd071;box-shadow:0 0 20px #ffd0712b}.arena-level.violet,.arena-id.violet{border-color:#be88ff;box-shadow:0 0 20px #be88ff30}
+.arena-progress-info{flex:1;min-width:0}.arena-progress-info h3{margin:0 0 3px}.arena-progress-info p{margin:0 0 8px}
+.arena-card progress,.arena-slot progress{display:block;appearance:none;width:100%;height:9px;border:0;border-radius:20px;overflow:hidden;background:#3c2c51;accent-color:#ac82ff;margin:7px 0}
+.arena-card progress::-webkit-progress-bar,.arena-slot progress::-webkit-progress-bar{background:#3c2c51;border-radius:20px}
+.arena-card progress::-webkit-progress-value,.arena-slot progress::-webkit-progress-value{background:linear-gradient(90deg,#9365fb,#67ddfd);border-radius:20px}
+.arena-card progress::-moz-progress-bar,.arena-slot progress::-moz-progress-bar{background:linear-gradient(90deg,#9365fb,#67ddfd)}
+.arena-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:15px}
+.arena-badge{display:inline-flex;align-items:center;font-size:.76rem;font-weight:650;padding:5px 9px;border:1px solid #715ba1;color:#e1d2ff;background:#2e2147;border-radius:99px;margin:4px 5px 4px 0}
+.arena-badge.earned{border-color:#67dca35e;color:#b9ffdb;background:#1e3c39}
+.arena-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}.arena-metrics>div{background:#161023;border:1px solid #49355f;border-radius:12px;padding:13px 9px;text-align:center}.arena-metrics strong,.arena-metrics small{display:block}.arena-metrics strong{color:#eadbff;font-size:1.35rem}
+.arena-achievement-grid,.arena-directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.arena-achievement{min-width:0;border-radius:13px;border:1px solid #53406e;background:#1b1529;padding:13px;display:grid;gap:5px}.arena-achievement.earned{background:#213334;border-color:#43987e;color:#c4ffde}.arena-achievement.locked{opacity:.74}
+.arena-chart-row{display:grid;gap:3px;border-bottom:1px solid #4a365c;padding:10px 0}.arena-chart-row:last-child{border-bottom:0}
+.arena-id{display:grid;gap:9px;border-radius:16px;padding:22px;margin-bottom:12px;border:2px solid #55d9ff;background:linear-gradient(135deg,#33395d,#1b122e 65%);overflow-wrap:anywhere}.arena-id strong{font-size:1.5rem}.arena-id code{font-size:.72rem;color:#c3c3e0}
+.arena-field{display:block;margin-top:12px;color:#d7c9ee}.arena-field input,.arena-field textarea,.arena-field select{width:100%;display:block;margin-top:5px}
+.arena-check{display:flex;align-items:flex-start;gap:10px;margin:14px 0}.arena-check input{width:auto!important;flex:none;margin:3px 0 0!important;accent-color:#9e76ff}.arena-check span{flex:1;color:#e7ddf8}
+.arena-maintenance{padding:14px 18px;border:1px solid #d2a24b;color:#ffe2a0;background:#493524;border-radius:12px;margin-bottom:18px}
+.arena-slot{padding:9px 0}.arena-slot small{font-weight:650;color:#d9c7ff}.arena-detail-button{width:100%;margin:5px 0 8px!important}.arena-preline{white-space:pre-wrap}
+.arena-bracket{display:flex;gap:16px;overflow-x:auto;align-items:center;padding:6px 0 15px;scroll-snap-type:x proximity}.arena-round{flex:0 0 210px;scroll-snap-align:start}.arena-match{margin:10px 0;border:1px solid #5c4478;border-radius:12px;overflow:hidden;background:#171123}.arena-team{padding:13px;display:flex;justify-content:space-between;gap:5px;overflow-wrap:anywhere;min-width:0}.arena-team+ .arena-team{border-top:1px solid #4a355f}.arena-team.winner{background:#203b35;color:#adffd5;font-weight:700}
+.arena-squad-banner{position:relative;background:linear-gradient(120deg,#342350,#181329);min-height:130px;border:2px solid #55d9ff;border-radius:14px;display:flex;align-items:flex-end;gap:12px;padding:15px;overflow:hidden;margin-bottom:16px}.arena-squad-banner>img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;opacity:.65}.arena-squad-banner>strong,.arena-squad-logo{position:relative;text-shadow:0 2px 4px #0009}.arena-squad-logo{width:64px;height:64px;border-radius:14px;display:grid;place-items:center;color:#171221;font-size:1.25rem;font-weight:900;overflow:hidden;border:2px solid #e5def5}.arena-squad-logo img{width:100%;height:100%;object-fit:cover}
+.arena-standings{width:100%;border-collapse:collapse;font-size:.9rem}.arena-standings th,.arena-standings td{padding:10px 6px;text-align:left;border-bottom:1px solid #533d6d;overflow-wrap:anywhere}.arena-standings th{color:#bca8dd}
+@media(max-width:760px){.arena-card{padding:16px;border-radius:14px}.arena-level{width:58px;height:58px;font-size:1.3rem}.arena-progress-top{gap:11px}.arena-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.arena-directory-list{grid-template-columns:1fr}.arena-achievement-grid{gap:8px}.arena-achievement{padding:10px}.arena-round{flex-basis:185px}.arena-standings{font-size:.76rem}}
+@media(prefers-reduced-motion:no-preference){.arena-progress-top,.arena-achievement{animation:arena-in .24s ease-out}@keyframes arena-in{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:none}}.arena-directory-list .arena-card{transition:border-color .2s,transform .2s}.arena-directory-list .arena-card:hover{border-color:#b08bff;transform:translateY(-2px)}}
+.arena-footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #65458b7a;margin-top:20px;padding:14px 0;color:#c4b5dc;font-size:.83rem}
+.arena-footer a,.arena-footer button{color:#c4b5dc!important;text-decoration:none;font-size:.83rem;min-height:32px;padding:4px!important}
+html.arena-low-light #dashboard{background:#09090f!important}
+html.arena-low-light #dashboard .glass,html.arena-low-light #dashboard .nexus-stat,html.arena-low-light #dashboard .nexus-player-hero{background:#16151c!important;box-shadow:none!important;border-color:#393642!important}
+html.arena-low-light #dashboard header,html.arena-low-light #dashboard .bottom,html.arena-low-light #dashboard #sidebar{background:#111017!important;border-color:#393642!important}

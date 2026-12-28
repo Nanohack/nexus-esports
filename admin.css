@@ -44,3 +44,13 @@ button:hover:not(:disabled){background:#39285b;border-color:#bfa2ff}.metric stro
 .notice-phone-preview{margin:16px 0;padding:18px;border-radius:18px;background:linear-gradient(130deg,#35234f,#20172e);border:1px solid #7453a1}.notice-phone-preview small,.notice-phone-preview strong{display:block;margin-bottom:6px}.notice-phone-preview p{margin:0;overflow-wrap:anywhere}
 .notice-job{padding:14px 0;border-bottom:1px solid #403151;overflow-wrap:anywhere}.notice-job:last-child{border-bottom:0}.notice-job strong,.notice-job small{display:block}.notice-job p{margin:5px 0}.notice-state{display:inline-block;margin:6px 8px 6px 0;padding:4px 9px;border:1px solid #66508c;border-radius:8px;text-transform:capitalize}.notice-state.sent{color:#73e6b3}.notice-state.failed,.notice-state.cancelled{color:#ff9eae}
 .report-card{margin-top:16px}.report-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:13px 0}.report-row strong{color:#ccaaff}.report-track{grid-column:1/-1;height:7px;background:#312643;border-radius:5px;overflow:hidden}.report-track div{height:100%;background:linear-gradient(90deg,#7b49dc,#c78aff);border-radius:5px}
+
+/* Arena administration, with scrollable brackets and a clear control hierarchy. */
+.arena-admin-card>strong{display:block;color:#e4d5ff;margin-bottom:5px}
+.arena-admin-card>.card{margin:18px 0 0;background:#140e20}
+.arena-admin-bracket{display:flex;align-items:center;gap:12px;overflow-x:auto;padding:10px 0 16px}
+.arena-admin-bracket>section{flex:0 0 235px;min-width:0}
+.arena-admin-match{border:1px solid #554171;border-radius:10px;margin:8px 0;padding:10px;background:#241a38;overflow-wrap:anywhere}
+.arena-admin-match p{margin:4px 0 8px;color:#eee3ff}.arena-admin-match button{width:100%;margin:4px 0;font-size:.8rem}
+.arena-scan p{padding:9px;background:#2b203a;border-radius:8px}
+@media(max-width:700px){.arena-admin-card{padding:14px}.arena-admin-bracket>section{flex-basis:200px}}

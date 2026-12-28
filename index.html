@@ -21,10 +21,12 @@
   <meta name="twitter:title" content="Nexus Esports | Free Fire Tournaments">
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
-  <link rel="stylesheet" href="style.css?v=20261228-competition">
+  <link rel="stylesheet" href="style.css?v=20261228-arena">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="script.js?v=20261228-competition"></script>
+  <link rel="stylesheet" href="arena.css?v=1">
+  <script defer src="arena.js?v=1"></script>
+  <script defer src="script.js?v=20261228-arena"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
@@ -86,19 +88,23 @@
 
   <div id="navBackdrop" class="nav-backdrop hidden" onclick="closeMenu()"></div>
   <main id="mainContent">
+    <div id="arenaMaintenance" class="arena-maintenance hidden" role="status">Registration temporarily paused for maintenance. Your account and existing matches remain available.</div>
 
     <div id="home" class="page nexus-dashboard">
       <div class="nexus-dash-topline"><div><h2 id="welcomeName">Welcome, player</h2><p>Ready for your next battle?</p></div><button class="dashboard-profile-button" onclick="openProfile()" aria-label="Open player profile"><span id="dashboardAvatar" class="nexus-mini-avatar">N</span><span>My profile</span><span aria-hidden="true">›</span></button></div>
       <section class="nexus-player-hero"><div class="nexus-hero-copy"><div class="eyebrow">FREE FIRE TOURNAMENTS</div><h1>PLAY. COMPETE.<br><em>WIN.</em></h1><p>Find your next tournament, track your matches and stay ready for battle.</p><div class="nexus-hero-actions"><button class="primary" onclick="showPage(&quot;registration&quot;)">Explore Tournaments →</button><button class="secondary" onclick="openProfile()">My Player Profile</button></div></div><div class="nexus-hero-art"><img src="logo.svg" alt="Nexus Esports"></div></section>
       <section id="homeStats" class="nexus-stat-grid" aria-live="polite"><article class="nexus-stat"><span class="nexus-stat-icon gold">🏆</span><div><strong>—</strong><small>Upcoming Tournaments</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon purple">★</span><div><strong>—</strong><small>My Registrations</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon blue">▥</span><div><strong>—</strong><small>Matches Played</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon gold">♛</span><div><strong>—</strong><small>My Wins</small></div></article></section>
       <div class="nexus-dashboard-main">
+        <section class="glass arena-card arena-home" id="arenaHome" aria-live="polite"><h2>Player progression</h2><p>Loading your level…</p></section>
         <section id="liveSpotlight" class="live-spotlight hidden" aria-live="polite"><div><span class="live-label"><span></span> LIVE NOW</span><h2 id="liveSpotlightName"></h2><p id="liveSpotlightDetails"></p></div><button class="primary" onclick="showPage('live')">View live →</button></section>
         <section class="mode-section"><div class="section-heading"><h2>Game modes</h2><button class="text-button" onclick="browseMode('All')">View all →</button></div><div id="homeModes" class="game-mode-grid"></div></section>
         <section id="nextMatchPanel" class="nexus-next-match glass" aria-live="polite"><div class="nexus-section-title"><div><span class="eyebrow">YOUR NEXT BATTLE</span><h2 id="nextMatchName">Finding your next match…</h2><p id="nextMatchDate">Your registered match details will appear here.</p></div><span class="nexus-match-state">UPCOMING</span></div><div class="nexus-match-content"><div id="nextMatchArtwork" class="nexus-match-art"><span>⚡ NEXUS ARENA</span></div><div class="nexus-match-details"><div id="nextMatchTimer" class="countdown-timer"><span>--</span><small>Loading</small></div><div id="nextMatchAction" class="nexus-match-action"><button class="primary" onclick="openProfile()">View My Matches →</button></div></div></div></section>
         <section id="freeEntryPanel" class="home-feature hidden"><div class="section-heading"><h2>🎁 Free entry tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">Join free →</button></div><div id="freeEntryList" class="cards"></div></section>
         <section class="nexus-quick-panel glass"><div class="section-heading"><h2>Quick Access</h2></div><div class="nexus-quick-grid"><button onclick="showPage(&quot;registration&quot;)"><span>🏆</span><b>Browse Tournaments</b><small>Find your next match</small></button><button onclick="openProfile()"><span>🎮</span><b>My Matches</b><small>Entries, check-in & room</small></button><button onclick="showPage('matchCalendar')"><span>◷</span><b>Match Calendar</b><small>Upcoming dates & times</small></button><button onclick="showPage('mySquad')"><span>♟</span><b>My Squad</b><small>Roster & private invites</small></button></div></section>
+        <section id="homeWinnersPanel" class="home-feature"><div class="section-heading"><h2>Recent champions</h2><button class="text-button" onclick="showPage('winners')">All results →</button></div><div id="homeWinners" class="champion-grid"></div></section>
         <section class="home-feature"><div class="section-heading"><h2>Upcoming & live tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">View all →</button></div><div id="homeTournaments" class="cards"><p class="empty">Loading tournaments…</p></div></section>
       </div>
+      <footer class="arena-footer"><a href="/about.html">About & contact</a><button class="text-button" onclick="showPage('rules')">Fair play</button><button class="text-button" onclick="showPage('privacy')">Privacy</button><button class="text-button" onclick="arenaToggleTheme()">Toggle low-light theme</button></footer>
     </div>
     <div id="registration" class="page hidden">
       <div class="page-heading"><div><div class="eyebrow">COMPETE</div><h2>Tournaments</h2></div></div>
@@ -178,6 +184,9 @@
       <div class="page-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>My squad</h2></div></div>
       <div id="squadContent"></div>
     </div>
+    <div id="arenaPlayer" class="page hidden"><div class="page-heading"><div><h2>Player hub</h2><p>Level, achievements and your digital player ID</p></div></div><div id="arenaPlayerContent"></div></div>
+    <div id="arenaDirectory" class="page hidden"><div class="page-heading"><div><h2>Player community</h2><p>Find teammates and follow public profiles.</p></div></div><div id="arenaDirectoryContent"></div></div>
+    <div id="arenaTournament" class="page hidden"><button class="secondary" onclick="showPage('registration')">← Tournaments</button><div id="arenaTournamentContent"></div></div>
     <div id="leaderboard" class="page hidden">
       <div class="page-heading">
         <div><div class="eyebrow">SEASON RANKINGS</div><h2>Season Leaderboard</h2></div>
@@ -275,6 +284,7 @@
 
     <div id="community" class="page hidden">
       <h2>Join Our Community</h2>
+      <button class="primary" onclick="showPage('arenaDirectory')">Find teammates &amp; players →</button>
       <button onclick="openCommunity()">WhatsApp Channel</button>
       <button onclick="openTikTok()">TikTok</button>
     </div>
@@ -290,7 +300,7 @@
 <script id="nexus-auto-update">
 (() => {
   // Check static release assets, without contacting the database or changing auth.
-  const paths = ["/index.html", "/style.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
+  const paths = ["/index.html", "/style.css", "/arena.css", "/arena.js", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
   const versions = new Map();
   const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "matchCalendar", "help", "community", "privacy"]);
   let checking = false;

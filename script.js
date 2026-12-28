@@ -33,7 +33,7 @@ function showPage(id) {
   if (!target) return;
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
   target.classList.remove("hidden");
-  const navPage = ["playerForm", "payment", "upcoming", "live", "ended"].includes(id) ? "registration" : id;
+  const navPage = ["playerForm", "payment", "upcoming", "live", "ended", "arenaTournament"].includes(id) ? "registration" : id;
   document.querySelectorAll("[data-page]").forEach(link => {
     const active = link.dataset.page === navPage;
     link.classList.toggle("active", active);
@@ -45,6 +45,8 @@ function showPage(id) {
   if ((id === "support" || id === "nexusAiPage") && currentUser) loadSupportTickets();
   if (id === "matchCalendar") renderMatchCalendar();
   if (id === "mySquad") loadSquad();
+  if (id === "arenaPlayer") arenaLoadPlayer();
+  if (id === "arenaDirectory") arenaLoadDirectory();
   if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
 function toggleMenu() {
@@ -161,6 +163,7 @@ async function openDashboard() {
     await loadTournaments();
     await loadWinners();
     await loadPlayerDashboard();
+    arenaLoadHome(true);
     // Realtime updates are optional; a connection failure must not block sign-in.
     try { startPlayerRealtime(); }
     catch (error) { console.warn("Nexus realtime startup failed:", error); }
@@ -210,6 +213,7 @@ async function loadTournaments() {
   });
   allTournaments = data;
   joined = new Set((await myEntries()).map(e => e.tournament_id));
+  await arenaRefreshAvailability();
   const upcoming = data.filter(t => t.status === "upcoming");
 
   showMode();
@@ -379,10 +383,12 @@ function tournamentCard(t, register) {
       watch.onclick = () => location.href = "https://www.tiktok.com/@" + encodeURIComponent(tiktok) + "/live";
     }
   }
+  if (typeof arenaDecorateCard === "function") arenaDecorateCard(t,content);
   if (register) {
     const button = make("button", joined.has(t.id) ? "✓ Registered" : "Register now →", content, "primary");
     button.disabled = joined.has(t.id);
-    button.onclick = () => startRegistration(t.id);
+    if (typeof arenaFull === "function" && !joined.has(t.id) && arenaFull(t)) {button.textContent="Full · Waitlist →";button.onclick=()=>arenaShowTournament(t.id);}
+    else button.onclick = () => startRegistration(t.id);
   }
   return card;
 }
@@ -391,6 +397,8 @@ function startRegistration(id) {
   selectedTournament = allTournaments.find(t => t.id === id);
   if (!selectedTournament) return;
   if (joined.has(id)) return alert("You are already registered for this tournament.");
+  if (arenaMaintenance()) return alert("Registration temporarily paused for maintenance.");
+  if (arenaFull(selectedTournament)) return arenaShowTournament(id);
   document.getElementById("paymentProof").value = "";
   if (timeStatus(selectedTournament.match_date) !== "upcoming") {
     return alert("Registration closed.");
@@ -681,6 +689,7 @@ async function loadSettings() {
   if(error){console.warn("Nexus settings unavailable",error);return;}
   settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value]));
   applyAppearance(settings);
+  arenaMaintenance();
   setSettingText("#home .nexus-player-hero h1","hero_title");
   setSettingText("#home .nexus-player-hero p","hero_text");
   setSettingText("#rules .card","rules");
@@ -781,6 +790,8 @@ document.getElementById("sidebar").innerHTML =
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
+  menuItem("arenaPlayer", "Player hub", "trophy") +
+  menuItem("arenaDirectory", "Find teammates", "people") +
   menuItem("matchCalendar", "Match calendar", "rules") +
   menuItem("mySquad", "My squad", "people") +
   `<div class="sub">` +
@@ -806,6 +817,7 @@ db.auth.onAuthStateChange((event, session) => {
     currentUser = null;
     dashboardReadyForUserId = null;
     dashboardOpeningForUserId = null;
+    arenaVisitUser=null;arenaProfileState=null;arenaAvailability.clear();
     return;
   }
   if (!session) return;
@@ -898,6 +910,7 @@ async function openProfile(tab = "All") {
   buttons.innerHTML = "";
   const panel = document.createElement("div");
   panel.className = "hidden";
+  make("button", "Player hub & achievements", buttons).onclick = () => showPage("arenaPlayer");
   make("button", "My squad", buttons).onclick = () => showPage("mySquad");
   make("button", "Match calendar", buttons).onclick = () => showPage("matchCalendar");
   make("button", "✏️ Edit Profile", buttons).onclick = () => panel.classList.toggle("hidden");
@@ -1516,7 +1529,7 @@ function startPlayerRealtime() {
           try {
             if (table === "tournaments" || table === "settings") {
               if (table === "settings") { await loadSettings(); await checkNotifications(false); }
-              if (table === "tournaments") await loadTournaments();
+              if (table === "tournaments") {await loadTournaments(); if(visiblePage==="arenaTournament"&&!document.querySelector("#arenaTournament textarea:focus")&&!document.querySelector("#arenaTournament textarea")?.value)arenaRenderTournament();}
             }
             if (table === "winners") await loadWinners();
             if (table === "nexus_notices") await checkNotifications(false);
@@ -1526,6 +1539,7 @@ function startPlayerRealtime() {
               if (visiblePage === "profile") await openProfile();
               if (table === "registrations") {
                 await loadTournaments();
+                arenaLoadHome();
                 if (typeof checkNotifications === "function") await checkNotifications(false);
               }
             }
@@ -1634,11 +1648,13 @@ function renderSquad(team){
   const me=team.members.find(m=>m.user_id===user.id);
   if(me){const gn=formField(card,"Your game name",me.name),uid=formField(card,"Your Free Fire UID",me.uid,24);uid.inputMode="numeric";make("button","Update player details",card).onclick=()=>action("edit",{p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});}
   make("button",cap?"Disband squad":"Leave squad",card,"squad-danger").onclick=()=>{if(confirm(cap?"Disband this squad and remove all members?":"Leave this squad?"))action(cap?"disband":"leave");};
+  arenaSquadExtras(team);
 }
 async function prefillSquadRoster(tournamentId){
   try{
     const team=await squadCall("read");
-    if(!team||team.captain!==currentUser?.id||selectedTournament?.id!==tournamentId||document.getElementById("playerForm").classList.contains("hidden"))return;
+    const branding=team&&team.captain!==currentUser?.id?await arenaCall("squad"):null;
+    if(!team||(team.captain!==currentUser?.id&&branding?.co_captain!==currentUser?.id)||selectedTournament?.id!==tournamentId||document.getElementById("playerForm").classList.contains("hidden"))return;
     if(document.querySelector("#squadPrefill"))return;
     const players=document.getElementById("players"),button=document.createElement("button");button.textContent="Use saved squad roster";button.className="secondary";button.type="button";button.id="squadPrefill";players.prepend(button);
     button.onclick=()=>{
@@ -1689,7 +1705,7 @@ let settingsRefreshBusy=false;
 async function refreshLiveSettings(){
   if(settingsRefreshBusy || document.visibilityState==="hidden")return;
   settingsRefreshBusy=true;
-  try {if(currentUser && dashboardReadyForUserId===currentUser.id){await loadSettings();await checkNotifications(false)}else if(!currentUser)await refreshPublicAppearance()}
+  try {if(currentUser && dashboardReadyForUserId===currentUser.id){await loadSettings();await checkNotifications(false);if(!document.getElementById("home")?.classList.contains("hidden"))arenaLoadHome();}else if(!currentUser)await refreshPublicAppearance()}
   catch(error){console.warn("Live settings refresh unavailable",error)}
   finally{settingsRefreshBusy=false}
 }
