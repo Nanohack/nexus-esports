@@ -22,6 +22,10 @@ let nexusAiLastAttachmentPath = null;
 let nexusSupportTicketId = null;
 let nexusSupportPoll = null;
 let nexusAdminChatMode = false;
+let nexusAiOwner = null;
+let nexusAiBusy = false;
+let nexusAiGeneration = 0;
+const NEXUS_AI_GREETING = "Assalam-o-alaikum! Main Nexus AI hoon. Player Hub, XP, squad invites, waitlist, brackets, phone notifications aur tournament registration mein help kar sakta hoon. Neeche topic select karein ya apna sawal likhein.";
 
 function closeMenu() {
   document.getElementById("sidebar").classList.remove("open");
@@ -151,6 +155,7 @@ let dashboardOpeningForUserId = null;
 async function openDashboard() {
   if (!currentUser) return;
   const openingUserId = currentUser.id;
+  if (nexusAiOwner !== openingUserId) resetNexusAi(openingUserId);
   if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
   dashboardOpeningForUserId = openingUserId;
   try {
@@ -174,9 +179,7 @@ async function openDashboard() {
       const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
       if (target) startRegistration(joinId);
       else { showPage("registration"); alert("This tournament is no longer open for registration."); }
-    } else if (requestedPage === "profile") openProfile();
-    else if (requestedPage === "ai") showPage("nexusAiPage");
-    else if (["home","registration","support","matchCalendar","mySquad"].includes(requestedPage)) showPage(requestedPage);
+    } else if (requestedPage) openNexusHelpPage(requestedPage);
     setTimeout(maybeShowNotificationPrompt, 1800);
     if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
     dashboardReadyForUserId = openingUserId;
@@ -815,6 +818,7 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    resetNexusAi(null);
     dashboardReadyForUserId = null;
     dashboardOpeningForUserId = null;
     arenaVisitUser=null;arenaProfileState=null;arenaAvailability.clear();
@@ -822,6 +826,7 @@ db.auth.onAuthStateChange((event, session) => {
   }
   if (!session) return;
   const user = session.user;
+  if (nexusAiOwner !== user.id) resetNexusAi(user.id);
   currentUser = user;
   const name = user.user_metadata.display_name || user.user_metadata.full_name || user.email.split("@")[0];
   document.getElementById("userName").textContent = name;
@@ -1432,7 +1437,46 @@ async function submitSupportTicket() {
 
 
 
-function openNexusAI(){showPage("nexusAiPage");loadNexusSupportChat().catch(e=>appendNexusAiMessage("assistant",e.message));}
+function openNexusHelpPage(page) {
+ if(page==="profile") return openProfile();
+ if(page==="ai"||page==="nexusAiPage") return openNexusAI();
+ if(page==="notifications") {showPage("home");return checkNotifications(true);}
+ if(page==="leaderboard"){showPage(page);if(typeof loadSeasonLeaderboard==="function")return loadSeasonLeaderboard();return;}
+ if(["home","registration","support","matchCalendar","mySquad","arenaPlayer","arenaDirectory","rules","community","privacy"].includes(page))showPage(page);
+}
+function updateNexusAiMode(){
+ const human=nexusAdminChatMode;
+ const set=(id,hide)=>{const e=document.getElementById(id);if(e)e.hidden=hide};
+ set("nexusAiSuggestions",human);set("nexusAiAdmin",human);set("nexusAiBack",!human);set("nexusAiResume",human||!nexusSupportTicketId);
+ const mode=document.getElementById("nexusAiMode");if(mode)mode.textContent=human?"Admin chat":"✦ AI assistant";
+ const input=document.getElementById("nexusAiInput");if(input)input.placeholder=human?"Message Nexus Admin…":"Apna sawal likhein… / Ask Nexus AI";
+ const attachment=document.querySelector(".ai-attach-button");if(attachment)attachment.hidden=human;
+}
+function resetNexusAi(owner){
+ nexusAiOwner=owner;nexusAiGeneration++;nexusAiBusy=false;nexusAiHistory.length=0;nexusAiSelectedImage=null;nexusAiLastAttachmentPath=null;nexusSupportTicketId=null;nexusAdminChatMode=false;
+ if(nexusSupportPoll)clearInterval(nexusSupportPoll);nexusSupportPoll=null;
+ const box=document.getElementById("nexusAiMessages");if(box){box.replaceChildren();appendNexusAiMessage("assistant",NEXUS_AI_GREETING);}
+ for(const id of ["nexusAiInput","nexusAiImage"]){const e=document.getElementById(id);if(e)e.value="";}
+ const preview=document.getElementById("nexusAiAttachmentPreview");if(preview){preview.replaceChildren();preview.classList.add("hidden");}
+ const button=document.getElementById("nexusAiSend");if(button)button.disabled=false;
+ updateNexusAiMode();
+}
+function openNexusAI(){showPage("nexusAiPage");updateNexusAiMode();loadNexusSupportChat().catch(()=>{});}
+function backToNexusAI(){
+ if(nexusAiBusy)return;
+ nexusAdminChatMode=false;if(nexusSupportPoll)clearInterval(nexusSupportPoll);nexusSupportPoll=null;
+ const box=document.getElementById("nexusAiMessages");box.replaceChildren();
+ appendNexusAiMessage("assistant",NEXUS_AI_GREETING);
+ for(const m of nexusAiHistory)appendNexusAiMessage(m.role,m.content);
+ updateNexusAiMode();
+}
+async function resumeNexusAdmin(){
+ if(nexusAiBusy||!nexusSupportTicketId)return;
+ nexusAiSelectedImage=null;const image=document.getElementById("nexusAiImage");if(image)image.value="";
+ const preview=document.getElementById("nexusAiAttachmentPreview");if(preview){preview.replaceChildren();preview.classList.add("hidden");}
+ nexusAdminChatMode=true;updateNexusAiMode();
+ try{await loadNexusSupportChat();}catch{appendNexusAiMessage("assistant","Could not load admin chat. Try again.");}
+}
 function previewNexusAiImage(event){
  const file=event.target.files?.[0],preview=document.getElementById("nexusAiAttachmentPreview");if(!file)return;
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){event.target.value="";appendNexusAiMessage("assistant","Please choose a JPG, PNG or WEBP image under 5 MB.");return;}
@@ -1444,9 +1488,10 @@ function previewNexusAiImage(event){
 async function uploadNexusAiImage(){
  if(!nexusAiSelectedImage)return{path:nexusAiLastAttachmentPath,signedUrl:null};
  if(!currentUser)throw new Error("Please sign in again before sending an image.");
+ const generation=nexusAiGeneration;
  const file=nexusAiSelectedImage,ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=currentUser.id+"/"+crypto.randomUUID()+"."+ext;
  const{error}=await db.storage.from("support-attachments").upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
- const{data,error:linkError}=await db.storage.from("support-attachments").createSignedUrl(path,600);if(linkError)throw linkError;
+ const{data,error:linkError}=await db.storage.from("support-attachments").createSignedUrl(path,600);if(linkError)throw linkError;if(generation!==nexusAiGeneration)throw new Error("Session changed.");
  nexusAiLastAttachmentPath=path;nexusAiSelectedImage=null;document.getElementById("nexusAiImage").value="";
  document.getElementById("nexusAiAttachmentPreview").classList.add("hidden");document.getElementById("nexusAiAttachmentPreview").replaceChildren();
  return{path,signedUrl:data.signedUrl};
@@ -1456,7 +1501,7 @@ function appendNexusAiMessage(role,content){
  if(role==="user")bubble.textContent=content;else{
   const pattern=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;let cursor=0,match;
   while((match=pattern.exec(content))!==null){if(match.index>cursor)bubble.appendChild(document.createTextNode(content.slice(cursor,match.index)));
-   try{const url=new URL(match[2]);if(["www.masoomakhan.site","masoomakhan.site"].includes(url.hostname)){const a=document.createElement("a");a.href=url.href;a.textContent=match[1];a.className="ai-answer-link";bubble.appendChild(a);}else bubble.appendChild(document.createTextNode(match[1]));}
+   try{const url=new URL(match[2]);if(url.origin==="https://www.masoomakhan.site"&&url.pathname==="/"&&(Object.values(globalThis.NexusHelp?.routes||{}).includes(url.href)|| (url.searchParams.has("join")&&allTournaments.some(t=>t.id===url.searchParams.get("join"))))){const a=document.createElement("a");a.href=url.href;a.textContent=match[1];a.className="ai-answer-link";a.onclick=event=>{if(event.ctrlKey||event.metaKey||event.shiftKey)return;event.preventDefault();if(url.searchParams.has("join")){const id=url.searchParams.get("join");if(allTournaments.some(t=>t.id===id&&t.status==="upcoming"))startRegistration(id);else showPage("registration");}else openNexusHelpPage(url.searchParams.get("page"));};bubble.appendChild(a);}else bubble.appendChild(document.createTextNode(match[1]));}
    catch{bubble.appendChild(document.createTextNode(match[1]));}cursor=pattern.lastIndex;}
   if(cursor<content.length)bubble.appendChild(document.createTextNode(content.slice(cursor)));bubble.style.whiteSpace="pre-wrap";
  }
@@ -1465,9 +1510,9 @@ function appendNexusAiMessage(role,content){
 
 function addNexusAdminChoices(q){const box=document.getElementById("nexusAiMessages"),w=document.createElement("div");w.className="ai-bubble assistant";const p=document.createElement("p");p.textContent="Aap kis tarah help lena chahte hain?";const ai=document.createElement("button");ai.type="button";ai.textContent="AI se masla hal karo";ai.onclick=()=>{w.remove();askNexusAIWithoutHandoff(q)};const ad=document.createElement("button");ad.type="button";ad.textContent="Admin se baat karo";ad.onclick=()=>{w.remove();requestNexusAdmin(q)};w.append(p,ai,ad);box.appendChild(w);box.scrollTop=box.scrollHeight}
 async function askNexusAIWithoutHandoff(q){document.getElementById("nexusAiInput").value=q||"";await sendNexusAiQuestion(null,true)}
-async function renderNexusSupportMessages(){if(!nexusSupportTicketId)return;const {data,error}=await db.rpc("cms_support_ticket_messages",{p_ticket:nexusSupportTicketId});if(error)throw error;const box=document.getElementById("nexusAiMessages");box.replaceChildren();(data||[]).forEach(m=>{const b=document.createElement("div");b.className="ai-bubble "+(m.sender_role==="admin"?"assistant":"user");const l=document.createElement("strong");l.textContent=m.sender_role==="admin"?"Nexus Admin":"You";b.append(l,document.createElement("br"),document.createTextNode(m.message||""));box.appendChild(b)});box.scrollTop=box.scrollHeight}
-async function loadNexusSupportChat(){if(!currentUser)return;const {data,error}=await db.from("support_tickets").select("id").eq("user_id",currentUser.id).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(error)throw error;if(data?.length)nexusSupportTicketId=data[0].id;if(nexusSupportPoll){clearInterval(nexusSupportPoll);nexusSupportPoll=null}if(nexusAdminChatMode&&nexusSupportTicketId){await renderNexusSupportMessages();nexusSupportPoll=setInterval(()=>{if(nexusAdminChatMode&&!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}}
-async function requestNexusAdmin(contextText=""){if(!currentUser)return appendNexusAiMessage("assistant","Please sign in first.");const button=document.getElementById("nexusAiAdmin");if(button){button.disabled=true;button.textContent="Sending request…"}try{let attachmentPath=nexusAiLastAttachmentPath;if(nexusAiSelectedImage)attachmentPath=(await uploadNexusAiImage()).path;const transcript=nexusAiHistory.slice(-8).map(m=>(m.role==="user"?"Player: ":"Nexus AI: ")+m.content).join("\n");const message=[contextText,transcript].filter(Boolean).join("\n\n").slice(0,1900)||"Player requested admin support.";const {data:existing,error:findError}=await db.from("support_tickets").select("id").eq("user_id",currentUser.id).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(findError)throw findError;let id=existing?.[0]?.id;if(!id){const {data,error}=await db.from("support_tickets").insert({user_id:currentUser.id,category:"Other",subject:"AI Support — Admin requested",message,attachment_path:attachmentPath||null}).select("id").single();if(error)throw error;id=data.id}const {error:msgError}=await db.rpc("cms_send_support_message",{p_ticket:id,p_message:contextText||"Player requested to speak with an admin."});if(msgError)throw msgError;nexusSupportTicketId=id;nexusAdminChatMode=true;nexusAiLastAttachmentPath=null;const {data:session}=await db.auth.getSession();const response=await fetch("/api/notify-admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.session.access_token},body:JSON.stringify({kind:"support",id})});const result=await response.json();await renderNexusSupportMessages();appendNexusAiMessage("assistant",response.ok?(result.sent>0?"Admin ko phone notification bhej di gayi hai. Isi chat mein reply karein.":"Request save ho gayi. Admin push ke liye admin device par Push enable hona zaroori hai."):"Request save ho gayi, lekin push notification nahi bheji ja saki.");if(nexusSupportPoll)clearInterval(nexusSupportPoll);nexusSupportPoll=setInterval(()=>{if(!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}catch(e){appendNexusAiMessage("assistant","Admin request send nahi ho saki: "+(e.message||"Please try again."))}finally{if(button){button.disabled=false;button.textContent="Talk to Admin ↗"}}}
+async function renderNexusSupportMessages(){if(!nexusSupportTicketId||!nexusAdminChatMode)return;const ticket=nexusSupportTicketId,generation=nexusAiGeneration;const {data,error}=await db.rpc("cms_support_ticket_messages",{p_ticket:ticket});if(error)throw error;if(generation!==nexusAiGeneration||!nexusAdminChatMode||ticket!==nexusSupportTicketId)return;const box=document.getElementById("nexusAiMessages");box.replaceChildren();(data||[]).forEach(m=>{const b=document.createElement("div");b.className="ai-bubble "+(m.sender_role==="admin"?"assistant":"user");const l=document.createElement("strong");l.textContent=m.sender_role==="admin"?"Nexus Admin":"You";b.append(l,document.createElement("br"),document.createTextNode(m.message||""));box.appendChild(b)});box.scrollTop=box.scrollHeight}
+async function loadNexusSupportChat(){if(!currentUser)return;const generation=nexusAiGeneration;const {data,error}=await db.from("support_tickets").select("id").eq("user_id",currentUser.id).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(error)throw error;if(generation!==nexusAiGeneration)return;if(data?.length)nexusSupportTicketId=data[0].id;else {nexusSupportTicketId=null;if(nexusAdminChatMode)backToNexusAI();}updateNexusAiMode();if(nexusSupportPoll){clearInterval(nexusSupportPoll);nexusSupportPoll=null}if(nexusAdminChatMode&&nexusSupportTicketId){await renderNexusSupportMessages();nexusSupportPoll=setInterval(()=>{if(nexusAdminChatMode&&!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}}
+async function requestNexusAdmin(contextText=""){if(nexusAiBusy)return;if(!currentUser)return appendNexusAiMessage("assistant","Please sign in first.");const generation=nexusAiGeneration,owner=currentUser.id;nexusAiBusy=true;const button=document.getElementById("nexusAiAdmin");if(button){button.disabled=true;button.textContent="Sending request…"}try{let attachmentPath=nexusAiLastAttachmentPath;if(nexusAiSelectedImage)attachmentPath=(await uploadNexusAiImage()).path;if(generation!==nexusAiGeneration)return;const transcript=nexusAiHistory.slice(-8).map(m=>(m.role==="user"?"Player: ":"Nexus AI: ")+m.content).join("\n");const message=[contextText,transcript].filter(Boolean).join("\n\n").slice(0,1900)||"Player requested admin support.";const {data:existing,error:findError}=await db.from("support_tickets").select("id").eq("user_id",owner).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(findError)throw findError;if(generation!==nexusAiGeneration)return;let id=existing?.[0]?.id;if(!id){const {data,error}=await db.from("support_tickets").insert({user_id:owner,category:"Other",subject:"AI Support — Admin requested",message,attachment_path:attachmentPath||null}).select("id").single();if(error)throw error;id=data.id}if(generation!==nexusAiGeneration)return;const {error:msgError}=await db.rpc("cms_send_support_message",{p_ticket:id,p_message:contextText||"Player requested to speak with an admin."});if(msgError)throw msgError;if(generation!==nexusAiGeneration)return;nexusSupportTicketId=id;nexusAdminChatMode=true;updateNexusAiMode();nexusAiLastAttachmentPath=null;const {data:session}=await db.auth.getSession();if(generation!==nexusAiGeneration)return;const response=await fetch("/api/notify-admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.session.access_token},body:JSON.stringify({kind:"support",id})});const result=await response.json();if(generation!==nexusAiGeneration)return;await renderNexusSupportMessages();if(generation!==nexusAiGeneration)return;appendNexusAiMessage("assistant",response.ok?(result.sent>0?"Admin ko phone notification bhej di gayi hai. Isi chat mein reply karein.":"Request save ho gayi. Admin push ke liye admin device par Push enable hona zaroori hai."):"Request save ho gayi, lekin push notification nahi bheji ja saki.");if(nexusSupportPoll)clearInterval(nexusSupportPoll);nexusSupportPoll=setInterval(()=>{if(!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}catch(e){if(generation===nexusAiGeneration)appendNexusAiMessage("assistant","Admin request send nahi ho saki: "+(e.message||"Please try again."))}finally{if(generation===nexusAiGeneration)nexusAiBusy=false;if(button){button.disabled=false;button.textContent="Talk to Admin ↗"}}}
 async function sendNexusAiQuestion(event,skipIntent=false){
  if(event)event.preventDefault();
  const input=document.getElementById("nexusAiInput");
@@ -1475,18 +1520,22 @@ async function sendNexusAiQuestion(event,skipIntent=false){
  const box=document.getElementById("nexusAiMessages");
  if(!input||!box){console.error("Nexus AI chat elements missing");return}
  const question=input.value.trim();
- if((!question&&!nexusAiSelectedImage)||(button&&button.disabled))return;
- const intent=!skipIntent&&/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);
+ if(!currentUser||nexusAiBusy||(!question&&!nexusAiSelectedImage)||(button&&button.disabled))return;
+ const generation=nexusAiGeneration;
+ const hadImage=Boolean(nexusAiSelectedImage);
+ if(nexusAdminChatMode&&!nexusSupportTicketId){backToNexusAI();return;}
+ const intent=!nexusAdminChatMode&&!skipIntent&&/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);
  const userText=question||"Please check this screenshot.";
  appendNexusAiMessage("user",userText);
- nexusAiHistory.push({role:"user",content:userText});
+ if(!nexusAdminChatMode)nexusAiHistory.push({role:"user",content:userText});
  input.value="";
  if(button)button.disabled=true;
  if(intent){addNexusAdminChoices(question);if(button)button.disabled=false;input.focus();return}
+ nexusAiBusy=true;
  if(nexusAdminChatMode&&nexusSupportTicketId){
   try{const {error}=await db.rpc("cms_send_support_message",{p_ticket:nexusSupportTicketId,p_message:userText});if(error)throw error;await renderNexusSupportMessages()}
-  catch(e){appendNexusAiMessage("assistant","Message send nahi hua: "+(e?.message||"Unknown error"))}
-  finally{if(button)button.disabled=false;input.focus()}
+  catch(e){if(generation===nexusAiGeneration)appendNexusAiMessage("assistant","Message send nahi hua: "+(e?.message||"Unknown error"))}
+  finally{if(generation===nexusAiGeneration){nexusAiBusy=false;if(button)button.disabled=false;input.focus()}}
   return;
  }
  const waiting=document.createElement("div");
@@ -1495,19 +1544,25 @@ async function sendNexusAiQuestion(event,skipIntent=false){
  box.appendChild(waiting);box.scrollTop=box.scrollHeight;
  try{
   const uploaded=nexusAiSelectedImage?await uploadNexusAiImage():{signedUrl:null};
+  if(generation!==nexusAiGeneration)return;
   const {data,error}=await db.functions.invoke("nexus-ai-support",{body:{question:userText,history:nexusAiHistory.slice(-7,-1),image_url:uploaded.signedUrl}});
   waiting.remove();
+  if(generation!==nexusAiGeneration)return;
   if(error)throw new Error(error.message||"AI server se response nahi mila.");
   if(!data||typeof data.answer!=="string"||!data.answer.trim())throw new Error(data?.error||"AI ka jawab khali aya. Dobara koshish karein.");
   appendNexusAiMessage("assistant",data.answer);
   nexusAiHistory.push({role:"assistant",content:data.answer});
+  if(nexusAiHistory.length>24)nexusAiHistory.splice(0,nexusAiHistory.length-24);
  }catch(e){
   waiting.remove();
-  console.error("Nexus AI request failed:",e);
-  appendNexusAiMessage("assistant","Nexus AI se jawab nahi mila: "+(e?.message||"Network ya server error. Please dobara try karein."));
- }finally{if(button)button.disabled=false;input.focus()}
+  if(generation!==nexusAiGeneration)return;
+  console.warn("Nexus AI request unavailable");
+  const answer=globalThis.NexusHelp?.quickAnswer(userText,hadImage)||"Nexus AI abhi available nahi hai. Support Center use karein.";
+  appendNexusAiMessage("assistant",answer);
+  nexusAiHistory.push({role:"assistant",content:answer});
+ }finally{if(generation===nexusAiGeneration){nexusAiBusy=false;if(button)button.disabled=false;input.focus()}}
 }
-function askNexusSuggestion(question){const input=document.getElementById("nexusAiInput");input.value=question;sendNexusAiQuestion();}
+function askNexusSuggestion(question){if(nexusAiBusy||nexusAdminChatMode)return;const input=document.getElementById("nexusAiInput");input.value=question;sendNexusAiQuestion();}
 document.addEventListener("keydown",event=>{if(event.target?.id==="nexusAiInput"&&event.key==="Enter"&&!event.shiftKey){event.preventDefault();document.getElementById("nexusAiForm")?.requestSubmit();}});
 
 

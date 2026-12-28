@@ -426,3 +426,15 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
 .squad-code{padding:12px;border:1px dashed #9566d8;border-radius:10px;margin:9px 0;color:#dabaff;overflow-wrap:anywhere;font-family:monospace;user-select:all}.squad-roster{display:grid;gap:8px;margin:15px 0}.squad-player{background:#211933;border:1px solid #46315f;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}.squad-player small{display:block;margin-top:4px}.squad-feedback{color:#cfb1ff}.squad-danger{border-color:#914761!important;color:#ffbbc7!important}
 .notice-sound-control{display:flex;gap:10px;align-items:end;margin:10px 0}.notice-sound-control label{flex:1;font-size:12px;color:#bfb5d0}.notice-sound-control select{display:block;width:100%;margin-top:4px}.notice-sound-control button{width:auto!important}
 @media(max-width:520px){.calendar-match{grid-template-columns:74px minmax(0,1fr);padding:12px;gap:10px}.calendar-actions{grid-column:2;justify-content:flex-start}.calendar-time strong{font-size:12px}.squad-card{padding:16px}}
+
+/* Nexus AI: readable help topics and clearly distinguished human chat. */
+#nexusAiPage [hidden]{display:none!important}
+#nexusAiPage .nexus-ai-suggestions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+#nexusAiPage .nexus-ai-suggestions button{font-size:13px;min-height:42px;padding:8px 12px;line-height:1.25}
+#nexusAiPage .nexus-ai-messages{max-height:min(58dvh,620px);min-height:250px;overscroll-behavior:contain}
+#nexusAiPage .ai-bubble{font-size:15px;line-height:1.6}
+#nexusAiPage .nexus-ai-compose textarea{font-size:16px}
+#nexusAiPage .nexus-ai-footer{flex-wrap:wrap}
+#nexusAiPage .nexus-ai-note{flex:1 1 200px}
+#nexusAiPage #nexusAiMode{font-size:12px;color:#d4b8ff;white-space:normal;text-align:right}
+@media(max-width:650px){#nexusAiPage .nexus-ai-note{flex:0 1 auto}#nexusAiPage .nexus-ai-topbar{flex-wrap:wrap}#nexusAiPage .nexus-ai-topbar>div{min-width:160px}#nexusAiPage .nexus-ai-suggestions button{font-size:12px;min-height:44px}#nexusAiPage .ai-bubble{max-width:97%}}

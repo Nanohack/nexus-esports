@@ -1,0 +1,25 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const html=fs.readFileSync("admin.html","utf8"),css=fs.readFileSync("admin.css","utf8");
+const nav=html.slice(html.indexOf('<aside class="nav"'),html.indexOf('</aside>'));
+const tabs=[...nav.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(tabs.length,14);assert.equal(new Set(tabs).size,14);
+for(const tab of tabs)assert(html.includes('id="'+tab+'" class="tab'));
+assert.match(css,/max-width:900px\)\s*\{\s*\.layout\{grid-template-columns:minmax\(0,1fr\)/);
+assert.match(css,/\.layout>main\{min-width:0;width:100%/);
+assert.match(html,/db\.rpc\("is_admin"\)[\s\S]*Access denied\.[\s\S]*\$\("panel"\)\.hidden = false;\s*window\.NexusAdminShell\?\.init\(\)/);
+let focused, scroll=0;const nodes={};
+function node(id,text=""){const classes=new Set();return nodes[id]={id,textContent:text,hidden:false,inert:false,value:"",events:{},classList:{toggle(k,v){v?classes.add(k):classes.delete(k)},contains:k=>classes.has(k)},setAttribute(k,v){this[k]=v},addEventListener(k,v){this.events[k]=v},focus(){focused=id}}}
+for(const id of ["adminNav","adminMain","adminMenuButton","adminBackdrop","adminNavClose","adminNavSearch","adminNavEmpty","pageTitle"])node(id);
+const group=node("group");const buttons=[node("one","Tournaments"),node("two","Support tickets")];group.querySelectorAll=()=>buttons;
+const m={matches:true,addEventListener(k,fn){this.change=fn}};const events={};
+const document={getElementById:id=>nodes[id],body:node("body"),querySelectorAll:()=>[group],addEventListener(k,fn){events[k]=fn}};
+const window={matchMedia:()=>m,scrollTo:()=>scroll++};
+vm.runInNewContext(fs.readFileSync("admin-shell.js","utf8"),{document,window,requestAnimationFrame:f=>f()});
+window.NexusAdminShell.init();assert(nodes.adminNav.inert);assert(!nodes.adminMain.inert);assert(nodes.adminBackdrop.hidden);
+nodes.adminMenuButton.events.click();assert(!nodes.adminNav.inert);assert(nodes.adminMain.inert);assert.equal(nodes.adminMenuButton["aria-expanded"],"true");assert.equal(focused,"adminNavClose");
+nodes.adminNavSearch.value="support";nodes.adminNavSearch.events.input();assert(buttons[0].hidden);assert(!buttons[1].hidden);
+nodes.adminNavSearch.value="missing";nodes.adminNavSearch.events.input();assert(group.hidden);assert(!nodes.adminNavEmpty.hidden);
+window.NexusAdminShell.navigate();assert(nodes.adminBackdrop.hidden);assert.equal(focused,"pageTitle");assert.equal(scroll,1);assert(!buttons[0].hidden);
+nodes.adminMenuButton.events.click();events.keydown({key:"Escape",preventDefault(){}});assert.equal(focused,"adminMenuButton");assert(nodes.adminNav.inert);
+m.matches=false;m.change();assert(!nodes.adminNav.inert);assert(!nodes.adminMain.inert);
+console.log("PASS: all 14 views, protected admin gate, mobile single column, responsive inert drawer, search, navigation and Escape.");

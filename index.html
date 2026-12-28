@@ -21,12 +21,13 @@
   <meta name="twitter:title" content="Nexus Esports | Free Fire Tournaments">
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
-  <link rel="stylesheet" href="style.css?v=20261228-arena">
+  <link rel="stylesheet" href="style.css?v=20261228-nexus-ai">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="arena.css?v=1">
   <script defer src="arena.js?v=1"></script>
-  <script defer src="script.js?v=20261228-arena"></script>
+  <script defer src="nexus-help.js?v=1"></script>
+  <script defer src="script.js?v=20261228-nexus-ai"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
@@ -250,18 +251,18 @@
     </div>
 
     <div id="nexusAiPage" class="page hidden nexus-ai-page">
-      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI Support</strong><small>AI assistant • Admin handoff available</small></div><span class="ai-online">● Online</span></div>
+      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI Support</strong><small>AI assistant • Admin handoff available</small></div><span class="ai-online" id="nexusAiMode">✦ AI assistant</span></div>
       <section class="nexus-ai-workspace glass">
-        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Apna masla likhein ya screenshot attach karein. Agar admin se baat karni ho to “Talk to Admin” dabayein.</p></div></div>
-        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! 👋 Main Nexus AI hoon. Tournament join, Room ID, check-in ya website ke kisi bhi maslay mein help kar sakta hoon. Screenshot bhej kar bhi masla samjha sakte hain.</div></div>
-        <div class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('How do I join an upcoming tournament?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('Room ID kahan milegi?')">Room ID</button><button type="button" onclick="askNexusSuggestion('Check-in kaise karna hai?')">Check-in</button></div>
+        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Ask about matches, player levels, squads, brackets, alerts or account help in English, Urdu or Roman Urdu.</p></div></div>
+        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! Main Nexus AI hoon. Player Hub, XP, squad invites, waitlist, brackets, phone notifications aur tournament registration mein help kar sakta hoon. Neeche topic select karein ya apna sawal likhein.</div></div>
+        <div id="nexusAiSuggestions" class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('Tournament join kaise karun?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('XP aur level kaise barhta hai?')">XP &amp; levels</button><button type="button" onclick="askNexusSuggestion('Squad invite kaise use karun?')">Squad invites</button><button type="button" onclick="askNexusSuggestion('Waitlist kaise kaam karti hai?')">Waitlist</button><button type="button" onclick="askNexusSuggestion('Clash Squad bracket kahan hai?')">Match brackets</button><button type="button" onclick="askNexusSuggestion('Phone notifications kaise on karun?')">Phone alerts</button><button type="button" onclick="askNexusSuggestion('Match calendar kahan hai?')">Match calendar</button><button type="button" onclick="askNexusSuggestion('Room ID aur check-in kahan hai?')">Room &amp; check-in</button><button type="button" onclick="askNexusSuggestion('Public player profile aur digital ID kaise use karun?')">Player ID</button></div>
         <div id="nexusAiAttachmentPreview" class="nexus-ai-attachment-preview hidden"></div>
         <form id="nexusAiForm" class="nexus-ai-compose" onsubmit="sendNexusAiQuestion(event)">
           <label class="ai-attach-button" for="nexusAiImage" title="Attach screenshot">＋<input id="nexusAiImage" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="previewNexusAiImage(event)"></label>
           <textarea id="nexusAiInput" rows="2" maxlength="1000" placeholder="Apna sawal likhein… / Ask anything" aria-label="Ask Nexus AI"></textarea>
           <button id="nexusAiSend" type="submit" aria-label="Send message">Send ↑</button>
         </form>
-        <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button></div>
+        <div class="nexus-ai-footer"><small class="nexus-ai-note">Images: JPG, PNG or WEBP • Max 5 MB. Avoid sharing passwords or sensitive payment details.</small><button id="nexusAiResume" class="secondary" type="button" hidden onclick="resumeNexusAdmin()">Open admin chat</button><button id="nexusAiAdmin" class="secondary" type="button" onclick="requestNexusAdmin()">Talk to Admin ↗</button><button id="nexusAiBack" class="secondary" type="button" hidden onclick="backToNexusAI()">← Back to AI</button></div>
       </section>
       <section class="support-section ai-my-tickets">
         <div class="tickets-title-row"><div><div class="eyebrow">YOUR SUPPORT ACTIVITY</div><h2>My Support Tickets</h2><p>Track your requests and admin replies in one place.</p></div><button class="secondary tickets-refresh" type="button" onclick="loadSupportTickets()">↻ Refresh</button></div>

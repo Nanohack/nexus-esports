@@ -4,36 +4,47 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="admin.css?v=20261228-arena">
+<link rel="stylesheet" href="admin.css?v=20261228-command">
 
 </head>
 <body>
 <div id="gate" class="gate"><h1>Nexus <span>CMS</span></h1><p id="msg" role="status">Checking your session…</p><a href="/">Return to website</a></div>
 <div id="panel" class="layout" hidden>
-  <aside class="nav">
-    <a class="brand" href="/admin.html"><img src="logo.svg" alt=""> NEXUS <small>CMS</small></a>
-    <nav aria-label="Admin navigation">
-      <button data-tab="dash" class="active">◫ Dashboard</button>
-      <button data-tab="tour">◈ Tournaments</button>
-      <button data-tab="arena">✦ Arena controls</button>
-      <button data-tab="players">◎ Players</button>
-      <button data-tab="pay">▤ Payments</button>
-      <button data-tab="win">♜ Winners &amp; results</button>
-      <button data-tab="media">▧ Media library</button>
-      <button data-tab="support">✉ Support tickets</button>
-      <button data-tab="appearance">◈ Website appearance</button>
-      <button data-tab="announce">🔔 Announcements</button>
-      <button data-tab="scheduler">◷ Notification scheduler</button>
-      <button data-tab="reports">▥ Reports</button>
-      <button data-tab="activity">◴ Admin activity</button>
-      <button data-tab="set">✎ Content &amp; settings</button>
+  <button id="adminBackdrop" class="admin-backdrop" aria-label="Close navigation" hidden></button>
+  <aside class="nav" id="adminNav" aria-label="Admin navigation">
+    <div class="admin-brand-row"><a class="brand" href="/admin.html"><img src="logo.svg" alt=""> <span>NEXUS<small>ESPORTS ADMIN</small></span></a><button id="adminNavClose" class="admin-icon-button" type="button" aria-label="Close menu">×</button></div>
+    <label class="admin-nav-search"><span>Find a section</span><input id="adminNavSearch" type="search" placeholder="Search menu…" autocomplete="off"></label>
+    <nav aria-label="Admin sections">
+      <div class="admin-nav-group"><p>Overview</p>
+        <button data-tab="dash" class="active"><span aria-hidden="true">◫</span> Dashboard</button>
+        <button data-tab="reports"><span aria-hidden="true">▥</span> Reports</button>
+        <button data-tab="activity"><span aria-hidden="true">◴</span> Admin activity</button>
+      </div>
+      <div class="admin-nav-group"><p>Competition</p>
+        <button data-tab="tour"><span aria-hidden="true">◈</span> Tournaments</button>
+        <button data-tab="arena"><span aria-hidden="true">✦</span> Arena controls</button>
+        <button data-tab="win"><span aria-hidden="true">♜</span> Winners &amp; results</button>
+        <button data-tab="pay"><span aria-hidden="true">▤</span> Payments</button>
+      </div>
+      <div class="admin-nav-group"><p>Community</p>
+        <button data-tab="players"><span aria-hidden="true">◎</span> Players</button>
+        <button data-tab="support"><span aria-hidden="true">✉</span> Support tickets</button>
+        <button data-tab="announce"><span aria-hidden="true">◉</span> Announcements</button>
+        <button data-tab="scheduler"><span aria-hidden="true">◷</span> Notification scheduler</button>
+      </div>
+      <div class="admin-nav-group"><p>Website</p>
+        <button data-tab="appearance"><span aria-hidden="true">◈</span> Website appearance</button>
+        <button data-tab="media"><span aria-hidden="true">▧</span> Media library</button>
+        <button data-tab="set"><span aria-hidden="true">✎</span> Content &amp; settings</button>
+      </div>
+      <p id="adminNavEmpty" hidden>No matching sections.</p>
     </nav>
     <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
   </aside>
-  <main>
-    <header class="top"><div><small>Administration</small><h1 id="pageTitle">Dashboard</h1></div><span id="adminName"></span></header>
+  <main id="adminMain">
+    <header class="top"><button id="adminMenuButton" type="button" aria-controls="adminNav" aria-expanded="false" aria-label="Open admin menu"><span aria-hidden="true">☰</span><span>Menu</span></button><div class="admin-page-heading"><small>NEXUS CONTROL CENTER</small><h1 id="pageTitle" tabindex="-1">Dashboard</h1></div><div class="admin-account"><span class="admin-account-icon" aria-hidden="true">N</span><div><small>Admin account</small><span id="adminName"></span></div></div></header>
     <p id="feedback" role="status"></p>
-    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button> <button id="testAdminPush" type="button">Send test notification</button><p id="adminPushTestStatus" role="status"></p></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="arena">Arena controls</button><button data-tab="pay">Review payments</button><button data-tab="appearance">Customize website</button><button data-tab="announce">Publish announcement</button><button data-tab="set">Edit content</button></div></div></section>
+    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button> <button id="testAdminPush" type="button">Send test notification</button><p id="adminPushTestStatus" role="status"></p></div><div class="card admin-quick-card"><h2>Quick actions</h2><div class="admin-quick-grid"><button data-tab="tour"><span aria-hidden="true">◈</span><strong>Tournaments</strong><small>Create &amp; manage matches</small></button><button data-tab="arena"><span aria-hidden="true">✦</span><strong>Arena controls</strong><small>Brackets &amp; feedback</small></button><button data-tab="pay"><span aria-hidden="true">▤</span><strong>Review payments</strong><small>Player registrations</small></button><button data-tab="support"><span aria-hidden="true">✉</span><strong>Support inbox</strong><small>Reply to players</small></button><button data-tab="appearance"><span aria-hidden="true">◈</span><strong>Website design</strong><small>Images &amp; theme</small></button><button data-tab="announce"><span aria-hidden="true">◉</span><strong>Announcements</strong><small>Publish updates</small></button><button data-tab="scheduler"><span aria-hidden="true">◷</span><strong>Schedule alerts</strong><small>Player notifications</small></button><button data-tab="set"><span aria-hidden="true">✎</span><strong>Content settings</strong><small>Manage website</small></button></div></div></section>
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search player, email, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="arena" class="tab hidden"><div id="arenaAdminContent"></div></section>
@@ -50,6 +61,7 @@
   </main>
 </div>
 <script src="arena-admin.js?v=1"></script>
+<script src="admin-shell.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 
@@ -977,7 +989,9 @@ async function loadActivity(){
 const loaders={arena:loadArenaAdmin,scheduler:loadNotificationScheduler,reports:loadReports,activity:loadActivity,appearance:loadAppearance,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
 const titles={arena:"Arena controls",scheduler:"Notification scheduler",reports:"Reports",activity:"Admin activity",appearance:"Website appearance",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
 function openTab(tab) {
+  if (!Object.hasOwn(loaders,tab)) return;
   currentAdminTab = tab;
+  if (window.NexusAdminShell) window.NexusAdminShell.navigate();
   feedback(""); $("pageTitle").textContent=titles[tab];
   document.querySelectorAll(".tab").forEach(section=>section.classList.toggle("hidden",section.id!==tab));
   document.querySelectorAll(".nav [data-tab]").forEach(button=>{button.classList.toggle("active",button.dataset.tab===tab);button.setAttribute("aria-current",button.dataset.tab===tab?"page":"false")});
@@ -1000,6 +1014,7 @@ async function init() {
   adminUserId = data.session.user.id;
   $("gate").hidden = true;
   $("panel").hidden = false;
+  window.NexusAdminShell?.init();
   $("adminName").textContent = data.session.user.email || "Administrator";
   $("enableAdminPush").onclick = enableAdminPush;
   $("testAdminPush").onclick = async () => {
