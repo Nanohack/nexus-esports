@@ -40,7 +40,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
   await nodes.find(n=>n.textContent==="Publish to all players").onclick();
   assert.equal(JSON.parse(rows.site_announcement).history[0].title,"Test title");assert.equal(pushes.length,1);assert.equal(JSON.parse(pushes[0].options.body).kind,"announcement");assert.match(status,/2 device/);
   nodes=walk(roots.announceContent);
-  await nodes.find(n=>n.textContent==="Remove announcement").onclick();
+  await nodes.find(n=>n.textContent==="Remove active announcement").onclick();
   assert.equal(JSON.parse(rows.site_announcement).history.length,0);
   const docRoot=new Node("html"),head=new Node("head"),logo=new Node("img");
   const playerCtx=vm.createContext({URL,console,document:{documentElement:docRoot,head,querySelectorAll:()=>[logo],querySelector:()=>head.children[0]||null,createElement:t=>new Node(t)}});
