@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=20261228-control-center">
 
 </head>
 <body>
@@ -20,24 +20,29 @@
       <button data-tab="win">♜ Winners &amp; results</button>
       <button data-tab="media">▧ Media library</button>
       <button data-tab="support">✉ Support tickets</button>
-      <button data-tab="set">✎ Website &amp; settings</button>
+      <button data-tab="appearance">◈ Website appearance</button>
+      <button data-tab="announce">🔔 Announcements</button>
+      <button data-tab="set">✎ Content &amp; settings</button>
     </nav>
     <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
   </aside>
   <main>
     <header class="top"><div><small>Administration</small><h1 id="pageTitle">Dashboard</h1></div><span id="adminName"></span></header>
     <p id="feedback" role="status"></p>
-    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button> <button id="testAdminPush" type="button">Send test notification</button><p id="adminPushTestStatus" role="status"></p></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="set">Edit website</button></div></div></section>
+    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button> <button id="testAdminPush" type="button">Send test notification</button><p id="adminPushTestStatus" role="status"></p></div><div class="card"><h2>Quick actions</h2><div class="actions"><button data-tab="tour">Manage tournaments</button><button data-tab="pay">Review payments</button><button data-tab="appearance">Customize website</button><button data-tab="announce">Publish announcement</button><button data-tab="set">Edit content</button></div></div></section>
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search player, email, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
     <section id="win" class="tab hidden"><div id="wins"></div></section>
     <section id="media" class="tab hidden"><div class="card"><h2>Upload website image</h2><p>Public JPG, PNG or WebP, up to 5 MB. Do not upload private payment screenshots here.</p><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="mediaUpload">Upload image</button></div><div id="mediaList" class="media-grid"></div><div class="actions"><button id="mediaPrev">Previous</button><button id="mediaNext">Next</button></div></section>
     <section id="support" class="tab hidden"><div class="toolbar"><select id="supportFilter" aria-label="Filter support tickets"><option value="">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select><button id="supportReload">Refresh</button></div><div id="supportList"></div></section>
+    <section id="appearance" class="tab hidden"><div id="appearanceContent"></div></section>
+    <section id="announce" class="tab hidden"><div id="announceContent"></div></section>
     <section id="set" class="tab hidden"><div id="sets"></div></section>
   </main>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
 
 // Keep the currently open admin section synchronized with database changes.
 let currentAdminTab = "dash";
@@ -48,6 +53,7 @@ const nexusAdminRealtimeTables = [
   "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
 ];
 function startAdminRealtime() {
+  if (typeof db.channel !== "function") return;
   if (nexusAdminRealtimeChannel) db.removeChannel(nexusAdminRealtimeChannel);
   nexusAdminRealtimeChannel = db.channel("nexus-admin-live");
   nexusAdminRealtimeTables.forEach(table => {
@@ -60,7 +66,7 @@ function startAdminRealtime() {
             tournaments: ["tour","dash"], group_links: ["tour"],
             cms_match_rooms: ["tour"], registrations: ["pay","players","dash"],
             cms_player_blocks: ["players"], winners: ["win","dash"],
-            settings: ["set"], support_tickets: ["support"],
+            settings: [], support_tickets: ["support"], // Never replace an unsaved settings draft.
             support_ticket_messages: ["support"]
           })[table] || [];
           if (target.includes(currentAdminTab)) {
@@ -117,7 +123,7 @@ function checkImage(file) { if (!validImage(file)) { alert("Choose a JPG, PNG or
 
 async function getAdminVapidPublic() {
   const { data, error } = await db.from("settings").select("value").eq("key", "vapid_public").single();
-  if (error || !data?.value) throw new Error("VAPID public key missing. Add it in Website & settings → Phone notifications.");
+  if (error || !data?.value) throw new Error("VAPID public key missing. Add it in Content & settings → Phone notifications.");
   return data.value;
 }
 async function refreshAdminPushStatus() {
@@ -448,11 +454,13 @@ function box(parent, title) {
   return card;
 }
 
+let adminFieldId = 0;
 function field(card, label, value, type) {
-  el("label", label, card);
+  const labelNode=el("label", label, card);
   const input = document.createElement(type === "area" ? "textarea" : "input");
   if (type && type !== "area") input.type = type;
   input.value = value ?? "";
+  input.id="admin-field-"+(++adminFieldId);labelNode.htmlFor=input.id;
   card.appendChild(input);
   return input;
 }
@@ -690,23 +698,7 @@ async function loadSets() {
   const pushPublic=field(pushBox,"VAPID public key",saved.vapid_public);
   el("button","Save public key",pushBox).onclick=()=>run(db.from("settings").upsert({key:"vapid_public",value:pushPublic.value.trim()}));
 
-  const card = box("sets", "Background Photo");
-  if (saved.background) el("img", "", card).src = saved.background;
-  const file = field(card, "Photo", "", "file");
-  file.accept = "image/*";
-  const save = url => run(db.from("settings").upsert({ key: "background", value: url }), loadSets);
-  const bgUrl=field(card,"Background image URL",saved.background);
-  el("button","Save URL",card).onclick=()=>save(bgUrl.value.trim());
-  el("button", "Upload Photo", card).onclick = async () => {
-    const image = file.files[0];
-    if (!checkImage(image)) return;
-    const path = crypto.randomUUID();
-    const images = db.storage.from("winner-images");
-    const { error } = await images.upload(path, image);
-    if (error) return alert(error.message);
-    save(images.getPublicUrl(path).data.publicUrl);
-  };
-  el("button", "Remove Photo", card).onclick = () => save("");
+
 }
 
 
@@ -738,8 +730,105 @@ async function loadSupport(){
 $("supportReload").onclick = loadSupport;
 $("supportFilter").onchange = loadSupport;
 
-const loaders={dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
-const titles={dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Website & settings"};
+
+const appearanceImages = [
+  ["background", "Website background", "Behind every player page"],
+  ["hero_image", "Home hero banner", "Wide action artwork for the main tournament banner"],
+  ["login_background", "Login background", "Separate background behind the sign-in form"],
+  ["logo_image", "Website logo", "Shown on login, header and hero"],
+  ["favicon_image", "Browser icon", "Site icon in browser tabs"],
+  ["tournament_image", "Default tournament artwork", "Used only when a tournament has no custom image"]
+];
+const appearanceDefaults = {background_position:"center",background_dim:"70",hero_position:"center",hero_dim:"80",accent_color:"#9b4cff"};
+function imageUrl(value) {
+  const v=String(value||"").trim();
+  if (!v) return "";
+  try {const u=new URL(v);return u.protocol==="https:" && !u.username && !u.password ? u.href : null;} catch {return null}
+}
+function cssImage(value, fallback="none") { const url=imageUrl(value); return url ? "url("+JSON.stringify(url)+")" : fallback; }
+function bounded(value, fallback) {const n=Number(value);return value!==""&&value!=null&&Number.isFinite(n)?Math.min(90,Math.max(35,n)):fallback}
+function positionValue(value){return ["left","center","right","top","bottom"].includes(value)?value:"center"}
+async function readAdminSettings(){const {data,error}=await db.from("settings").select("*");if(error)throw error;return Object.fromEntries((data||[]).map(r=>[r.key,r.value]))}
+async function saveAdminRows(rows) {const {error}=await db.from("settings").upsert(rows);if(error)throw error}
+async function loadAppearance() {
+  const root=$("appearanceContent");
+  root.textContent="Loading appearance…";
+  const saved=await readAdminSettings(); if(currentAdminTab!=="appearance")return;
+  root.replaceChildren();
+  const layout=el("div","",root);layout.className="appearance-layout";
+  const editor=el("div","",layout);editor.className="appearance-editor";
+  const previewPanel=el("aside","",layout);previewPanel.className="appearance-preview card";
+  const pHead=el("div","",previewPanel);pHead.className="preview-head";el("h2","Live design preview",pHead);
+  const previewSwitch=el("div","",previewPanel);previewSwitch.className="preview-switch";
+  const mobile=el("button","Mobile",previewSwitch),desktop=el("button","Desktop",previewSwitch),login=el("button","Login",previewSwitch);
+  const preview=el("div","",previewPanel);preview.className="website-preview is-mobile";
+  const controls={}; let mode="mobile";
+  const selectMode=next=>{mode=next;preview.className="website-preview is-"+next;[mobile,desktop,login].forEach((b,i)=>{b.classList.toggle("selected",["mobile","desktop","login"][i]===next);b.setAttribute("aria-pressed",String(["mobile","desktop","login"][i]===next))});refreshPreview()};
+  mobile.onclick=()=>selectMode("mobile");desktop.onclick=()=>selectMode("desktop");login.onclick=()=>selectMode("login");
+  function refreshPreview(){
+    const values=Object.fromEntries(Object.entries(controls).map(([k,input])=>[k,input.value]));
+    preview.replaceChildren();const canvas=el("div","",preview);canvas.className="preview-canvas";
+    const bg=mode==="login"?(values.login_background||values.background):values.background;
+    const dim=bounded(values.background_dim,70)/100;
+    canvas.style.backgroundImage="linear-gradient(rgba(9,7,18,"+dim+"),rgba(9,7,18,"+dim+")), "+cssImage(bg,"linear-gradient(135deg,#312054,#0a1222)");
+    canvas.style.backgroundPosition=positionValue(values.background_position);
+    const head=el("div","",canvas);head.className="preview-site-header";
+    const logo=el("img","",head);logo.src=imageUrl(values.logo_image)||"logo.svg";logo.alt="Nexus logo";el("b","NEXUS ESPORTS",head);
+    const tinyBell=el("span","🔔",head);tinyBell.setAttribute("aria-hidden","true");
+    if(mode==="login"){const card=el("div","",canvas);card.className="preview-login";el("h3","Welcome back",card);el("div","Email address",card);el("div","Password",card);const b=el("span","Sign in",card);b.className="preview-cta";b.style.background=values.accent_color||appearanceDefaults.accent_color;return}
+    const hero=el("div","",canvas);hero.className="preview-hero";
+    hero.style.backgroundImage="linear-gradient(90deg,rgba(11,8,20,"+bounded(values.hero_dim,80)/100+"),rgba(11,8,20,.25)), "+cssImage(values.hero_image,'url("banner.jpg")');
+    hero.style.backgroundPosition=positionValue(values.hero_position);
+    el("small","FREE FIRE TOURNAMENTS",hero);el("h3",saved.hero_title||"PLAY. COMPETE. WIN.",hero);el("p",saved.hero_text||"Find your next tournament.",hero);
+    const cta=el("span",saved.join_label||"Explore tournaments",hero);cta.className="preview-cta";cta.style.background=values.accent_color||appearanceDefaults.accent_color;
+    const cards=el("div","",canvas);cards.className="preview-stats";["Upcoming","My matches","My wins"].forEach(label=>{const item=el("div","",cards);el("strong","—",item);el("small",label,item)});
+    el("h3","Upcoming tournaments",canvas);
+    const tournament=el("div","",canvas);tournament.className="preview-tournament";const img=el("div","",tournament);img.style.backgroundImage=cssImage(values.tournament_image,'url("banner.jpg")');el("b","Tournament card",tournament);el("small","Mode · Date · Prize",tournament);
+  }
+  const media=el("div","",editor);media.className="appearance-card-grid";
+  for(const [key,label,description] of appearanceImages){
+    const card=el("article","",media);card.className="card appearance-image-card";el("h3",label,card);el("p",description,card);
+    const thumb=el("div","",card);thumb.className="image-thumb";
+    const img=el("img","",thumb);img.alt=label+" preview";const placeholder=el("span","Default artwork",thumb);
+    const url=field(card,"Image URL",saved[key]||"","url");url.placeholder="https://…";controls[key]=url;
+    const sync=()=>{const valid=imageUrl(url.value);img.hidden=!valid;placeholder.hidden=!!valid;if(valid&&img.getAttribute("src")!==valid)img.src=valid;else if(!valid)img.removeAttribute("src");refreshPreview()};
+    url.addEventListener("input",sync);
+    const row=el("div","",card);row.className="actions";
+    const file=document.createElement("input");file.type="file";file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Upload "+label);file.hidden=true;card.appendChild(file);
+    const upload=el("button","Upload image",row),reset=el("button","Use default",row);upload.setAttribute("aria-label","Upload "+label);reset.setAttribute("aria-label","Reset "+label);
+    upload.onclick=()=>file.click();reset.onclick=()=>{url.value="";sync()};
+    file.onchange=async()=>{const image=file.files[0];if(!image)return;if(!checkImage(image)){file.value="";return}upload.disabled=true;upload.textContent="Uploading…";try{const ext=({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp"})[image.type];const path=crypto.randomUUID()+"."+ext;const bucket=db.storage.from("winner-images");const {error}=await bucket.upload(path,image,{contentType:image.type,upsert:false});if(error)throw error;url.value=bucket.getPublicUrl(path).data.publicUrl;sync();feedback("Image uploaded. Save appearance to publish it.");}catch(e){feedback(e.message||"Upload failed")}finally{upload.disabled=false;upload.textContent="Upload image";file.value=""}};
+    sync();
+  }
+  const theme=el("div","",editor);theme.className="card appearance-theme";el("h2","Theme & image placement",theme);
+  for(const [key,label] of [["background_position","Background position"],["hero_position","Hero image position"]]){
+    el("label",label,theme);const select=el("select","",theme);["center","left","right","top","bottom"].forEach(v=>{const o=el("option",v,select);o.value=v});select.value=positionValue(saved[key]);controls[key]=select;select.onchange=refreshPreview;
+  }
+  for(const [key,label,fallback] of [["background_dim","Background darkness",70],["hero_dim","Hero darkness",80]]){
+    const labelEl=el("label",label,theme);const input=el("input","",theme);input.type="range";input.min=35;input.max=90;input.value=bounded(saved[key],fallback);input.setAttribute("aria-label",label);controls[key]=input;
+    const update=()=>{labelEl.textContent=label+" · "+input.value+"%";refreshPreview()};input.oninput=update;update();
+  }
+  const accent=field(theme,"Primary button accent",/^#[0-9a-f]{6}$/i.test(saved.accent_color||"")?saved.accent_color:appearanceDefaults.accent_color,"color");controls.accent_color=accent;accent.oninput=refreshPreview;
+  const saveBar=el("div","",editor);saveBar.className="appearance-save card";
+  el("p","Changes are published only when you save. Open player pages update automatically.",saveBar);
+  const save=el("button","Save & publish appearance",saveBar);save.className="publish-action";const saveStatus=el("p","",saveBar);saveStatus.setAttribute("role","status");
+  save.onclick=async()=>{save.disabled=true;try{const rows=Object.entries(controls).map(([key,input])=>{const value=appearanceImages.some(([k])=>k===key)?imageUrl(input.value):input.value;if(value===null)throw new Error("Use a valid HTTPS image URL.");return {key,value}});await saveAdminRows(rows);saveStatus.textContent="Saved. Player pages will update automatically.";feedback("Appearance saved. Player pages will update automatically.");}catch(e){saveStatus.textContent=e.message||"Could not save appearance.";feedback(saveStatus.textContent)}finally{save.disabled=false}};
+  selectMode("mobile");
+}
+async function loadAnnouncements(){
+  const root=$("announceContent");root.textContent="Loading announcements…";const saved=await readAdminSettings();if(currentAdminTab!=="announce")return;root.replaceChildren();
+  let current=null;try{current=JSON.parse(saved.site_announcement||"null")}catch{}
+  const card=el("article","",root);card.className="card announcement-card";
+  el("h2","Publish an in-app announcement",card);el("p","Send one active announcement to all signed-in players. It appears in their existing notification bell, not as another notification section.",card);
+  const title=field(card,"Title","","text");title.maxLength=90;const body=field(card,"Message","","area");body.maxLength=700;
+  const publish=el("button","Publish to all players",card);publish.className="publish-action";
+  publish.onclick=async()=>{const t=title.value.trim(),b=body.value.trim();if(!t||!b)return feedback("Enter a title and message.");if(!confirm("Publish this announcement to all signed-in players?"))return;publish.disabled=true;try{await saveAdminRows([{key:"site_announcement",value:JSON.stringify({id:crypto.randomUUID(),title:t,body:b,when:new Date().toISOString()})}]);await loadAnnouncements();feedback("Announcement published to the notification bell.");}catch(e){feedback(e.message)}finally{publish.disabled=false}};
+  const history=el("article","",root);history.className="card";el("h2","Currently published",history);
+  if(current?.title&&current?.body){el("strong",current.title,history);el("p",current.body,history);el("small",new Date(current.when).toLocaleString(),history);const clear=el("button","Remove announcement",history);clear.className="danger";clear.onclick=async()=>{if(!confirm("Remove the active announcement?"))return;clear.disabled=true;try{await saveAdminRows([{key:"site_announcement",value:""}]);await loadAnnouncements();feedback("Announcement removed.");}catch(e){feedback(e.message)}finally{clear.disabled=false}}}else el("p","No active announcement.",history);
+}
+
+const loaders={appearance:loadAppearance,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
+const titles={appearance:"Website appearance",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
 function openTab(tab) {
   currentAdminTab = tab;
   feedback(""); $("pageTitle").textContent=titles[tab];
@@ -779,7 +868,7 @@ async function init() {
   };
   refreshAdminPushStatus();
   openTab("dash");
-  startAdminRealtime();
+  try { startAdminRealtime(); } catch (error) { console.warn("Admin live updates unavailable", error); }
 }
 init();
 </script>

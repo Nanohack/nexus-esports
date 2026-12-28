@@ -69,3 +69,10 @@ Apply `supabase/migrations/20261227071043_cms_approved_player_protection.sql` af
 ## Room ID Scheduler
 
 Apply the cms_room_scheduler migration after the private match rooms migration. In Admin CMS > Tournaments enter room credentials and choose a Pakistan-time release date, or select 5/10/15/30 minutes before the saved match time. **Save schedule** stores the future publication timestamp; **Cancel schedule** is available until release; **Publish now & notify** retains immediate publishing and best-effort phone push. Existing published rooms are unchanged. Scheduled releases use the database clock and RLS (no background job or open admin browser needed). Website notifications and profile rooms update on login, focus, and polling every 15 seconds while open. Scheduled releases do not send background phone push; credentials are never in push payloads. Changing the match date does not change an existing absolute release schedule; reschedule manually if needed.
+
+
+### Website appearance and announcements
+
+Open `/admin.html` as an authorized admin and choose **Website appearance**. Upload or paste HTTPS URLs for the site background, homepage hero, separate login background, logo, favicon and default tournament art. Preview mobile, desktop or login mode; set image positioning and darkness, then choose the primary button color. Click **Save & publish appearance**. Existing custom tournament images keep precedence. Use **Use default** beside an image to restore the original artwork. The browser applies saved settings from Supabase Realtime for signed-in users, with a 20-second foreground polling fallback, including signed-out appearance. No page reload or new deployment is needed for these setting changes.
+
+Choose **Announcements** to publish or remove one active in-app broadcast in the existing notification bell. It does not send Web Push. The existing admin role protects writes, and visitors can read only explicit public appearance keys. Apply migration `20261228073110_cms_appearance_and_announcements.sql` on other environments before rollout. Run `node tests/appearance.test.cjs` for mocked admin and player behavior tests.

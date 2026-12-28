@@ -622,33 +622,70 @@ function renderHomeWinners(data) {
 setInterval(updateNextMatchCountdown, 1000);
 
 let settings = {};
-
+const publicAppearanceKeys = ["background","hero_image","login_background","logo_image","favicon_image","tournament_image","background_position","background_dim","hero_position","hero_dim","accent_color"];
+let publicAppearanceLoading = false;
+function appearanceImage(value) {
+  if (!value) return null;
+  try { const url=new URL(value); return url.protocol==="https:" && !url.username && !url.password ? "url("+JSON.stringify(url.href)+")" : null; } catch { return null; }
+}
+function applyAppearance(values) {
+  const root=document.documentElement;
+  const style=root.style;
+  const image=(key,variable)=>{const url=appearanceImage(values[key]);if(url)style.setProperty(variable,url);else style.removeProperty(variable);return !!url;};
+  root.classList.toggle("has-site-background",image("background","--site-background"));
+  root.classList.toggle("has-login-background",image("login_background","--login-background"));
+  const customHero=image("hero_image","--hero-image");
+  root.classList.toggle("has-hero-image",customHero||!!values.hero_position||!!values.hero_dim);
+  image("tournament_image","--tournament-image");
+  const pos=value=>["left","right","center","top","bottom"].includes(value)?value:"center";
+  const dim=(value,fallback)=>value!==""&&value!=null&&Number.isFinite(Number(value))?Math.max(.35,Math.min(.9,Number(value)/100)):fallback;
+  style.setProperty("--site-position",pos(values.background_position));
+  if(values.hero_position)style.setProperty("--hero-position",pos(values.hero_position));else style.removeProperty("--hero-position");
+  style.setProperty("--site-dim",dim(values.background_dim,.7));
+  if(values.hero_dim)style.setProperty("--hero-dim",dim(values.hero_dim,.8));else style.removeProperty("--hero-dim");
+  if(/^#[0-9a-f]{6}$/i.test(values.accent_color||"")) {
+    const accent=values.accent_color;
+    const [r,g,b]=accent.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+    style.setProperty("--custom-accent",accent);style.setProperty("--custom-accent-ink",(.2126*r+.7152*g+.0722*b)>.179?"#080712":"#ffffff");root.classList.add("has-custom-accent");
+  } else {style.removeProperty("--custom-accent");style.removeProperty("--custom-accent-ink");root.classList.remove("has-custom-accent");}
+  const logo=appearanceImage(values.logo_image)?values.logo_image:"logo.svg";
+  document.querySelectorAll(".login-box .logo, #dashboard header .logo, .nexus-hero-art img").forEach(img=>{if(img.getAttribute("src")!==logo)img.src=logo});
+  let icon=document.querySelector('link[rel="icon"]');
+  if(!icon){icon=document.createElement("link");icon.rel="icon";document.head.appendChild(icon);}
+  const favicon=appearanceImage(values.favicon_image)?values.favicon_image:"logo.svg";
+  if(icon.getAttribute("href")!==favicon)icon.href=favicon;
+}
+async function refreshPublicAppearance() {
+  if(publicAppearanceLoading || currentUser)return;
+  publicAppearanceLoading=true;
+  try {
+    const {data,error}=await db.from("settings").select("key,value").in("key",publicAppearanceKeys);
+    if(!error&&!currentUser)applyAppearance(Object.fromEntries((data||[]).map(r=>[r.key,r.value])));
+  } catch(error){console.warn("Appearance could not be refreshed",error)}
+  finally{publicAppearanceLoading=false;}
+}
+const contentDefaults = new Map();
+function setSettingText(selector,key) {
+  const target=document.querySelector(selector);if(!target)return;
+  if(!contentDefaults.has(selector))contentDefaults.set(selector,{html:target.innerHTML,whiteSpace:target.style.whiteSpace});
+  const original=contentDefaults.get(selector);
+  if(settings[key]) {target.textContent=settings[key];target.style.whiteSpace="pre-line";}
+  else {if(target.innerHTML!==original.html)target.innerHTML=original.html;target.style.whiteSpace=original.whiteSpace;}
+}
 async function loadSettings() {
-  const { data } = await db.from("settings").select("*");
-  (data || []).forEach(r => settings[r.key] = r.value);
-  const set = (selector, key) => {
-    const el = document.querySelector(selector);
-    if (el && settings[key]) {
-      el.textContent = settings[key];
-      el.style.whiteSpace = "pre-line";
-    }
-  };
-  if (settings.background && /^https?:\/\//i.test(settings.background)) {
-    document.body.style.background =
-      `linear-gradient(rgba(5,11,24,.7), rgba(5,11,24,.7)), url(${JSON.stringify(settings.background)}) center / cover fixed`;
-  }
-  set("#home .nexus-player-hero h1", "hero_title");
-  set("#home .nexus-player-hero p", "hero_text");
-  set("#rules .card", "rules");
-  set("#help p", "help");
-  if (settings.support_text && !document.querySelector("#support p")) {
-    document.querySelector("#support").appendChild(document.createElement("p"));
-  }
-  set("#support p", "support_text");
-  set("#home .nexus-hero-actions .primary", "join_label");
-  set("#communityTitle", "community_title");
-  set("#privacy p", "privacy");
-  document.getElementById("paymentMethod").onchange = showPayment;
+  const {data,error}=await db.from("settings").select("*");
+  if(error){console.warn("Nexus settings unavailable",error);return;}
+  settings=Object.fromEntries((data||[]).map(r=>[r.key,r.value]));
+  applyAppearance(settings);
+  setSettingText("#home .nexus-player-hero h1","hero_title");
+  setSettingText("#home .nexus-player-hero p","hero_text");
+  setSettingText("#rules .card","rules");
+  setSettingText("#help p","help");
+  setSettingText("#support > .page-description","support_text");
+  setSettingText("#home .nexus-hero-actions .primary","join_label");
+  setSettingText("#community h2","community_title");
+  setSettingText("#privacy p","privacy");
+  document.getElementById("paymentMethod").onchange=showPayment;
   showPayment();
 }
 
@@ -1072,11 +1109,13 @@ async function checkNotifications(open) {
     const support = await supportNotices(userId);
     if (userId !== currentUser?.id) return;
     notices.unshift(...support.map(n => ({key:n.id, support:n})));
+    try {const n=JSON.parse(settings.site_announcement||"null");if(n?.id&&n.title&&n.body)notices.unshift({key:"announcement:"+n.id,support:n,announcement:true});}catch{}
     const unread = notices.filter(n => !seen.includes(n.key));
     bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
     bell.classList.toggle("has-unread", unread.length > 0);
     bell.setAttribute("aria-label", "Notifications" + (unread.length ? ": " + unread.length + " unread" : ""));
-    if (!open && !unread.length) return;
+    // Use the existing header bell for announcements; never open a second panel.
+    if (!open && !unread.some(n=>!n.announcement)) return;
     if (document.getElementById("consent")) return;
     const { data: links } = await db.from("group_links").select("*");
     if (userId !== currentUser?.id || document.getElementById("consent")) return;
@@ -1460,7 +1499,7 @@ function startPlayerRealtime() {
           const visiblePage = document.querySelector(".page:not(.hidden)")?.id;
           try {
             if (table === "tournaments" || table === "settings") {
-              if (table === "settings") await loadSettings();
+              if (table === "settings") { await loadSettings(); await checkNotifications(false); }
               if (table === "tournaments") await loadTournaments();
             }
             if (table === "winners") await loadWinners();
@@ -1492,4 +1531,16 @@ function startPlayerRealtime() {
 }
 
 // Start only after the UI bindings and realtime state are ready.
+refreshPublicAppearance();
 init().catch(error => console.error("Nexus startup failed:", error));
+// Fallback if a realtime connection is temporarily unavailable. Never reload the page.
+let settingsRefreshBusy=false;
+async function refreshLiveSettings(){
+  if(settingsRefreshBusy || document.visibilityState==="hidden")return;
+  settingsRefreshBusy=true;
+  try {if(currentUser && dashboardReadyForUserId===currentUser.id){await loadSettings();await checkNotifications(false)}else if(!currentUser)await refreshPublicAppearance()}
+  catch(error){console.warn("Live settings refresh unavailable",error)}
+  finally{settingsRefreshBusy=false}
+}
+setInterval(refreshLiveSettings,20000);
+window.addEventListener("focus",refreshLiveSettings);
