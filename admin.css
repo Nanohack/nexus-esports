@@ -37,3 +37,10 @@ button:hover:not(:disabled){background:#39285b;border-color:#bfa2ff}.metric stro
 
 @media(min-width:701px){.nav{overflow-y:auto}.nav-bottom{margin-top:auto;flex-shrink:0}}
 .appearance-save [role=status]{margin:9px 0 0;color:#c8b6ff;min-height:0;overflow-wrap:anywhere}
+
+/* Competition suite administration */
+.notice-picker{border:1px solid #48385e;border-radius:12px;padding:12px;margin:12px 0;background:#141221}.notice-picker[hidden]{display:none}
+.notice-recipient{display:flex!important;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #302441;margin:0!important;overflow-wrap:anywhere}.notice-recipient input{width:auto!important;flex:none;min-height:18px;height:18px;accent-color:#9b65f4}
+.notice-phone-preview{margin:16px 0;padding:18px;border-radius:18px;background:linear-gradient(130deg,#35234f,#20172e);border:1px solid #7453a1}.notice-phone-preview small,.notice-phone-preview strong{display:block;margin-bottom:6px}.notice-phone-preview p{margin:0;overflow-wrap:anywhere}
+.notice-job{padding:14px 0;border-bottom:1px solid #403151;overflow-wrap:anywhere}.notice-job:last-child{border-bottom:0}.notice-job strong,.notice-job small{display:block}.notice-job p{margin:5px 0}.notice-state{display:inline-block;margin:6px 8px 6px 0;padding:4px 9px;border:1px solid #66508c;border-radius:8px;text-transform:capitalize}.notice-state.sent{color:#73e6b3}.notice-state.failed,.notice-state.cancelled{color:#ff9eae}
+.report-card{margin-top:16px}.report-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:13px 0}.report-row strong{color:#ccaaff}.report-track{grid-column:1/-1;height:7px;background:#312643;border-radius:5px;overflow:hidden}.report-track div{height:100%;background:linear-gradient(90deg,#7b49dc,#c78aff);border-radius:5px}

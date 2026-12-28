@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="admin.css?v=20261228-control-center">
+<link rel="stylesheet" href="admin.css?v=20261228-competition">
 
 </head>
 <body>
@@ -22,6 +22,9 @@
       <button data-tab="support">✉ Support tickets</button>
       <button data-tab="appearance">◈ Website appearance</button>
       <button data-tab="announce">🔔 Announcements</button>
+      <button data-tab="scheduler">◷ Notification scheduler</button>
+      <button data-tab="reports">▥ Reports</button>
+      <button data-tab="activity">◴ Admin activity</button>
       <button data-tab="set">✎ Content &amp; settings</button>
     </nav>
     <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
@@ -38,6 +41,9 @@
     <section id="support" class="tab hidden"><div class="toolbar"><select id="supportFilter" aria-label="Filter support tickets"><option value="">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select><button id="supportReload">Refresh</button></div><div id="supportList"></div></section>
     <section id="appearance" class="tab hidden"><div id="appearanceContent"></div></section>
     <section id="announce" class="tab hidden"><div id="announceContent"></div></section>
+    <section id="scheduler" class="tab hidden"><div id="noticeSchedulerContent"></div></section>
+    <section id="reports" class="tab hidden"><div id="reportsContent"></div></section>
+    <section id="activity" class="tab hidden"><div id="activityContent"></div></section>
     <section id="set" class="tab hidden"><div id="sets"></div></section>
   </main>
 </div>
@@ -413,7 +419,7 @@ function renderPayments(rows) {
       el("button", "Save Result", controls).onclick = async () => {
         const row = Object.fromEntries(inputs.map(([k, i]) => [k, i.value === "" ? null : Number(i.value)]));
         const { error } = await db.from("registrations").update(row).eq("id", r.id);
-        alert(error ? error.message : "Saved.");
+        alert(error ? error.message : "Result saved. A phone and website notification will be queued if the result changed.");
       };
     }
     if (r.status !== "pending" && !archived) return;
@@ -552,7 +558,7 @@ async function loadTours() {
         run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
       };
       const room = (rooms || []).find(r => r.tournament_id === t.id);
-    if (t.id) el("p", "Match status: " + adminMatchPhase(t.match_date, room?.published_at), card);
+    if (t.id) {const phase=el("p", "Match status: " + adminMatchPhase(t.match_date, room?.published_at), card);phase.dataset.matchStatus=t.match_date;phase.dataset.roomRelease=room?.published_at||"";}
       const scheduled = room && Date.parse(room.published_at) > Date.now();
       el("h3", "Room ID Scheduler", card);
       el("p", "Save private room credentials now and release them automatically to approved players at the selected Pakistan time.", card);
@@ -624,7 +630,7 @@ async function loadTours() {
         } catch (e) { alert(e.message || "Could not cancel schedule."); }
         finally { setBusy(false); }
       };
-      el("small", "Scheduled releases update the website automatically. Phone push is sent only when using Publish now & notify. Save any match date edits before scheduling.", card);
+      el("small", "Scheduled releases update the website and queue phone notifications automatically for approved players. Save any match date edits before scheduling.", card);
       el("button", "Delete", card).onclick = () => deleteTour(t.id);
     }
   });
@@ -843,8 +849,130 @@ async function loadAnnouncements(){
   }
 }
 
-const loaders={appearance:loadAppearance,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
-const titles={appearance:"Website appearance",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
+// Advanced notification scheduler, reporting and activity history.
+async function loadNotificationScheduler(){
+  const root=$("noticeSchedulerContent");root.textContent="Loading…";
+  const {data:jobs,error}=await db.from("nexus_notice_jobs").select("id,kind,title,body,target_user,tournament_id,due_at,state,sent,failed,last_error").order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;if(currentAdminTab!=="scheduler")return;
+  root.replaceChildren();
+  const card=el("article","",root);card.className="card";
+  el("h2","Schedule phone & website notifications",card);
+  el("p","Choose all accounts or individual players. Notification jobs run automatically, even when this admin panel is closed. Times use Pakistan Standard Time; delivery may be delayed by about a minute.",card);
+  const title=field(card,"Title","","text");title.maxLength=90;
+  const body=field(card,"Message","","area");body.maxLength=700;
+  el("label","Audience",card);const audience=el("select","",card);
+  for(const [val,label] of [["all","All players"],["selected","Selected players"]]){const o=el("option",label,audience);o.value=val;}
+  const picker=el("div","",card);picker.hidden=true;picker.className="notice-picker";
+  const search=field(picker,"Find player by name, email or account ID","");
+  const find=el("button","Search players",picker),more=el("button","Next page",picker);
+  const choices=el("div","",picker),chosen=el("p","0 players selected",picker);
+  const selected=new Map();let offset=0,searching=false;
+  const updateSelected=()=>{chosen.textContent=selected.size?selected.size+" selected: "+[...selected.values()].join(", "):"0 players selected";};
+  const searchPlayers=async(reset=false)=>{
+    if(searching)return;searching=true;if(reset)offset=0;choices.textContent="Searching…";
+    try{
+      const {data,error}=await db.rpc("cms_players_with_protection",{p_search:search.value.trim(),p_offset:offset});if(error)throw error;
+      choices.replaceChildren();more.disabled=(data||[]).length<PAGE;
+      if(!data?.length)el("p","No matching players.",choices);
+      for(const u of data||[]){
+        const label=el("label","",choices);label.className="notice-recipient";
+        const input=el("input","",label);input.type="checkbox";input.checked=selected.has(u.user_id);
+        const name=u.name||u.email||u.user_id;
+        el("span",name+(u.email&&u.name?" · "+u.email:""),label);
+        input.onchange=()=>{if(input.checked)selected.set(u.user_id,name);else selected.delete(u.user_id);updateSelected();};
+      }
+    }catch(e){choices.textContent=e.message;more.disabled=true;}finally{searching=false;}
+  };
+  audience.onchange=()=>{picker.hidden=audience.value!=="selected";if(!picker.hidden)searchPlayers(true);};
+  find.onclick=()=>searchPlayers(true);more.onclick=()=>{offset+=PAGE;searchPlayers();};
+  el("button","Clear selection",picker).onclick=()=>{selected.clear();updateSelected();searchPlayers(true);};
+  const when=field(card,"Publish date & time (PKT; blank = as soon as possible)","","datetime-local");
+  const preview=el("div","",card);preview.className="notice-phone-preview";el("small","NEXUS ESPORTS · NOTIFICATION PREVIEW",preview);
+  const previewTitle=el("strong","Notification title",preview),previewBody=el("p","Your message will appear here.",preview);
+  title.oninput=body.oninput=()=>{previewTitle.textContent=title.value.trim()||"Notification title";previewBody.textContent=body.value.trim()||"Your message will appear here.";};
+  const save=el("button","Queue notification",card);save.className="publish-action";
+  save.onclick=async()=>{
+    const t=title.value.trim(),b=body.value.trim();if(!t||!b)return feedback("Enter both a title and a message.");
+    const time=when.value?parseRoomTime(when.value):Date.now();
+    if(!Number.isFinite(time)||(when.value&&time<Date.now()))return feedback("Choose a future Pakistan time, or leave blank for immediate delivery.");
+    const targets=audience.value==="all"?[null]:[...selected.keys()];
+    if(!targets.length)return feedback("Select at least one player.");
+    if(!confirm("Queue this announcement for "+(targets[0]===null?"all players":targets.length+" selected players")+"?"))return;
+    save.disabled=true;
+    try{
+      const rows=targets.map(target_user=>({kind:"announcement",title:t,body:b,target_user,due_at:new Date(time).toISOString()}));
+      const {error}=await db.from("nexus_notice_jobs").insert(rows);if(error)throw error;
+      await loadNotificationScheduler();feedback("Notification queued. Website and subscribed phones will receive it when due.");
+    }catch(e){feedback(e.message);}finally{save.disabled=false;}
+  };
+  const history=el("article","",root);history.className="card";
+  el("h2","Scheduled & automatic notifications",history);
+  el("button","Refresh delivery status",history).onclick=()=>loadNotificationScheduler();
+  if(!jobs?.length)el("p","No scheduled notifications yet.",history);
+  for(const j of jobs||[]){
+    const row=el("div","",history);row.className="notice-job";
+    el("strong",j.title,row);el("p",j.body,row);
+    el("small",j.kind+" · "+(j.target_user?"Selected player":j.tournament_id?"Approved players":"All players")+" · "+formatRoomTime(j.due_at),row);
+    const status=el("span",j.state,row);status.className="notice-state "+j.state;
+    if(j.state==="sent"||j.state==="failed")el("p","Phone push accepted: "+j.sent+" · Failed: "+j.failed+(j.last_error?" · "+j.last_error:""),row);
+    if(j.kind==="announcement"&&["pending","sent","failed"].includes(j.state)){
+      const cancel=el("button",j.state==="pending"?"Cancel schedule":"Remove from website history",row);cancel.className="danger";
+      cancel.onclick=async()=>{if(!confirm("Cancel or remove this notification? Delivered phone alerts cannot be recalled."))return;cancel.disabled=true;try{const {data,error}=await db.rpc("nexus_cancel_notice",{p_id:j.id});if(error)throw error;if(!data)throw Error("Notification is currently processing or has changed.");await loadNotificationScheduler();feedback("Notification removed.");}catch(e){feedback(e.message);cancel.disabled=false;}};
+    }
+  }
+}
+async function loadReports(){
+  const root=$("reportsContent");root.textContent="Loading reports…";
+  const count=async(q)=>{const {count,error}=await q;if(error)throw error;return count||0;};
+  const now=Date.now(),liveStart=new Date(now-3600000).toISOString(),nowIso=new Date(now).toISOString();
+  const {data:base,error}=await db.rpc("cms_dashboard");if(error)throw error;
+  const [upcoming,live,completed,pending,approved,rejected,privateResult,notices]=await Promise.all([
+    count(db.from("tournaments").select("id",{count:"exact",head:true}).eq("deleted",false).gt("match_date",nowIso)),
+    count(db.from("tournaments").select("id",{count:"exact",head:true}).eq("deleted",false).lte("match_date",nowIso).gt("match_date",liveStart)),
+    count(db.from("tournaments").select("id",{count:"exact",head:true}).eq("deleted",false).lte("match_date",liveStart)),
+    ...["pending","approved","rejected"].map(status=>count(db.from("registrations").select("id",{count:"exact",head:true}).eq("status",status).eq("admin_hidden",false))),
+    db.rpc("nexus_report_private_counts"),
+    db.from("nexus_notice_jobs").select("state,sent,failed").order("created_at",{ascending:false}).limit(100)
+  ]);
+  if(privateResult.error)throw privateResult.error;if(notices.error)throw notices.error;
+  const {open,in_progress:progress,resolved,blocked,squads}=privateResult.data;
+  if(currentAdminTab!=="reports")return;root.replaceChildren();
+  el("button","Refresh reports",root).onclick=()=>loadReports();
+  function group(title,rows){
+    const card=el("div","",root);card.className="card report-card";el("h2",title,card);
+    const max=Math.max(1,...rows.map(x=>Number(x[1]||0)));
+    for(const [label,value] of rows){
+      const row=el("div","",card);row.className="report-row";el("span",label,row);el("strong",String(value||0),row);
+      const track=el("div","",row);track.className="report-track";const bar=el("div","",track);bar.style.width=(100*Number(value||0)/max)+"%";
+    }
+  }
+  group("Community", [["Registered accounts",base.players],["Active squads",squads],["Registration blocks",blocked]]);
+  group("Tournament status",[["Upcoming",upcoming],["Live",live],["Completed",completed]]);
+  group("Registration review",[["Pending",pending],["Approved",approved],["Rejected",rejected]]);
+  group("Support tickets",[["Open",open],["In progress",progress],["Resolved",resolved]]);
+  const rows=notices.data||[];
+  group("Latest 100 scheduled push jobs",[["Queued",rows.filter(x=>x.state==="pending").length],["Phone push accepted",rows.reduce((s,x)=>s+Number(x.sent||0),0)],["Failed devices",rows.reduce((s,x)=>s+Number(x.failed||0),0)]]);
+  el("small","Phone push accepted means the device push provider accepted the notification, not that a player opened it.",root);
+}
+async function loadActivity(){
+  const root=$("activityContent");root.textContent="Loading admin activity…";
+  const {data,error}=await db.from("nexus_admin_activity").select("id,actor,action,resource,record_key,created_at").order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;if(currentAdminTab!=="activity")return;
+  root.replaceChildren();el("button","Refresh activity",root).onclick=()=>loadActivity();
+  const card=el("section","",root);card.className="card";
+  el("h2","Recent admin activity",card);el("p","Shows changes made after this update; passwords, payment proofs and message contents are not logged.",card);
+  if(!data?.length)el("p","No new admin actions recorded yet.",card);
+  for(const row of data||[]){
+    const item=el("div","",card);item.className="notice-job";
+    el("strong",row.action+" · "+row.resource.replaceAll("_"," "),item);
+    el("small",formatRoomTime(row.created_at),item);
+    el("p","Admin: "+(row.actor===adminUserId?"You":row.actor||"Unknown"),item);
+    if(row.record_key)el("small","Record: "+row.record_key,item);
+  }
+}
+
+const loaders={scheduler:loadNotificationScheduler,reports:loadReports,activity:loadActivity,appearance:loadAppearance,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
+const titles={scheduler:"Notification scheduler",reports:"Reports",activity:"Admin activity",appearance:"Website appearance",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
 function openTab(tab) {
   currentAdminTab = tab;
   feedback(""); $("pageTitle").textContent=titles[tab];
@@ -886,6 +1014,7 @@ async function init() {
   openTab("dash");
   try { startAdminRealtime(); } catch (error) { console.warn("Admin live updates unavailable", error); }
 }
+setInterval(()=>document.querySelectorAll("[data-match-status]").forEach(el=>el.textContent="Match status: "+adminMatchPhase(el.dataset.matchStatus,el.dataset.roomRelease)),15000);
 init();
 </script>
 </body>

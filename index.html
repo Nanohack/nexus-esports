@@ -21,11 +21,11 @@
   <meta name="twitter:title" content="Nexus Esports | Free Fire Tournaments">
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
-  <link rel="stylesheet" href="style.css?v=20261228-appearance">
+  <link rel="stylesheet" href="style.css?v=20261228-competition">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="script.js?v=20261228-appearance"></script>
-  <script defer src="leaderboard.js"></script>
+  <script defer src="script.js?v=20261228-competition"></script>
+  <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
 
@@ -96,7 +96,7 @@
         <section class="mode-section"><div class="section-heading"><h2>Game modes</h2><button class="text-button" onclick="browseMode('All')">View all →</button></div><div id="homeModes" class="game-mode-grid"></div></section>
         <section id="nextMatchPanel" class="nexus-next-match glass" aria-live="polite"><div class="nexus-section-title"><div><span class="eyebrow">YOUR NEXT BATTLE</span><h2 id="nextMatchName">Finding your next match…</h2><p id="nextMatchDate">Your registered match details will appear here.</p></div><span class="nexus-match-state">UPCOMING</span></div><div class="nexus-match-content"><div id="nextMatchArtwork" class="nexus-match-art"><span>⚡ NEXUS ARENA</span></div><div class="nexus-match-details"><div id="nextMatchTimer" class="countdown-timer"><span>--</span><small>Loading</small></div><div id="nextMatchAction" class="nexus-match-action"><button class="primary" onclick="openProfile()">View My Matches →</button></div></div></div></section>
         <section id="freeEntryPanel" class="home-feature hidden"><div class="section-heading"><h2>🎁 Free entry tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">Join free →</button></div><div id="freeEntryList" class="cards"></div></section>
-        <section class="nexus-quick-panel glass"><div class="section-heading"><h2>Quick Access</h2></div><div class="nexus-quick-grid"><button onclick="showPage(&quot;registration&quot;)"><span>🏆</span><b>Browse Tournaments</b><small>Find your next match</small></button><button onclick="openProfile()"><span>🎮</span><b>My Matches</b><small>Entries, check-in & room</small></button></div></section>
+        <section class="nexus-quick-panel glass"><div class="section-heading"><h2>Quick Access</h2></div><div class="nexus-quick-grid"><button onclick="showPage(&quot;registration&quot;)"><span>🏆</span><b>Browse Tournaments</b><small>Find your next match</small></button><button onclick="openProfile()"><span>🎮</span><b>My Matches</b><small>Entries, check-in & room</small></button><button onclick="showPage('matchCalendar')"><span>◷</span><b>Match Calendar</b><small>Upcoming dates & times</small></button><button onclick="showPage('mySquad')"><span>♟</span><b>My Squad</b><small>Roster & private invites</small></button></div></section>
         <section class="home-feature"><div class="section-heading"><h2>Upcoming & live tournaments</h2><button class="text-button" onclick="showPage(&quot;registration&quot;)">View all →</button></div><div id="homeTournaments" class="cards"><p class="empty">Loading tournaments…</p></div></section>
       </div>
     </div>
@@ -169,6 +169,15 @@
       <div id="winnerList" class="leaderboard"><p class="empty">Loading results…</p></div>
     </div>
 
+    <div id="matchCalendar" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">MATCH SCHEDULE · PKT</div><h2>Match calendar</h2></div></div>
+      <div class="calendar-toolbar"><label for="calendarFilter">Show matches</label><select id="calendarFilter" onchange="renderMatchCalendar()"><option value="all">All matches</option><option value="joined">My registrations</option></select></div>
+      <div id="matchCalendarList"></div>
+    </div>
+    <div id="mySquad" class="page hidden">
+      <div class="page-heading"><div><div class="eyebrow">TEAM MANAGEMENT</div><h2>My squad</h2></div></div>
+      <div id="squadContent"></div>
+    </div>
     <div id="leaderboard" class="page hidden">
       <div class="page-heading">
         <div><div class="eyebrow">SEASON RANKINGS</div><h2>Season Leaderboard</h2></div>
@@ -283,7 +292,7 @@
   // Check static release assets, without contacting the database or changing auth.
   const paths = ["/index.html", "/style.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
   const versions = new Map();
-  const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "help", "community", "privacy"]);
+  const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "matchCalendar", "help", "community", "privacy"]);
   let checking = false;
   let pending = false;
   let reloading = false;

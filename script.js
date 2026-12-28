@@ -12,7 +12,7 @@ let nexusPlayerRealtimeChannel = null;
 const nexusPlayerRealtimeTimers = new Map();
 const nexusPlayerRealtimeTables = [
   "tournaments","registrations","winners","settings","group_links",
-  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks"
+  "cms_match_rooms","support_tickets","support_ticket_messages","cms_player_blocks","nexus_notices"
 ];
 
 // Initialize AI/support state before any page or realtime callbacks can run.
@@ -43,6 +43,8 @@ function showPage(id) {
   closeMenu();
   window.scrollTo(0, 0);
   if ((id === "support" || id === "nexusAiPage") && currentUser) loadSupportTickets();
+  if (id === "matchCalendar") renderMatchCalendar();
+  if (id === "mySquad") loadSquad();
   if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
 function toggleMenu() {
@@ -171,7 +173,7 @@ async function openDashboard() {
       else { showPage("registration"); alert("This tournament is no longer open for registration."); }
     } else if (requestedPage === "profile") openProfile();
     else if (requestedPage === "ai") showPage("nexusAiPage");
-    else if (["home","registration","support"].includes(requestedPage)) showPage(requestedPage);
+    else if (["home","registration","support","matchCalendar","mySquad"].includes(requestedPage)) showPage(requestedPage);
     setTimeout(maybeShowNotificationPrompt, 1800);
     if ("Notification" in window && Notification.permission === "granted") syncPlayerPush(false).catch(error => console.warn("Push subscription refresh failed:",error));
     dashboardReadyForUserId = openingUserId;
@@ -219,6 +221,7 @@ async function loadTournaments() {
   fillList("upcomingList", upcoming, true);
   fillList("liveList", data.filter(t => t.status === "live"), false);
   fillList("endedList", data.filter(t => t.status === "ended"), false);
+  if (!document.getElementById("matchCalendar")?.classList.contains("hidden")) renderMatchCalendar();
 }
 
 // Time se pehle upcoming, time par live, 1 ghante baad ended
@@ -232,7 +235,7 @@ function matchPhase(date, releasedAt) {
   const start = Date.parse(date), now = Date.now();
   if (!Number.isFinite(start)) return "Upcoming";
   if (now >= start + 3600000) return "Completed";
-  if (releasedAt && now < Date.parse(releasedAt) + 300000) return "Room ID released";
+  if (releasedAt && now >= Date.parse(releasedAt) && now < Date.parse(releasedAt) + 300000) return "Room ID released";
   if (now >= start) return "Live";
   if (now >= start - 1800000) return "Check-in open";
   return "Upcoming";
@@ -299,7 +302,7 @@ async function updateHomeStats(upcoming) {
   const stats = document.getElementById("homeStats")?.querySelectorAll("strong");
   if (!stats?.length) return;
   let entries = []; try { entries = await myEntries(); } catch (error) { console.warn("Dashboard stats unavailable:", error); }
-  const played = entries.filter(e => e.status === "approved" && e.tournaments && timeStatus(e.tournaments.match_date) === "ended");
+  const played = entries.filter(e => e.status === "approved" && (e.position != null || e.kills != null || e.points != null || (e.checked_in_at && e.tournaments && timeStatus(e.tournaments.match_date) === "ended")));
   const wins = played.filter(e => Number(e.position) === 1).length;
   [upcoming.length, entries.length, played.length, wins].forEach((value,i) => { if(stats[i]) stats[i].textContent=Number(value).toLocaleString("en-PK"); });
 }
@@ -413,6 +416,7 @@ function startRegistration(id) {
   document.getElementById("players").innerHTML =
     `<input id="whatsappNumber" type="tel" placeholder="WhatsApp Number (03XXXXXXXXX)">` + html;
   showPage("playerForm");
+  if (selectedTournament.mode !== "Solo") prefillSquadRoster(id);
 }
 
 function getPlayers() {
@@ -777,6 +781,8 @@ document.getElementById("sidebar").innerHTML =
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
+  menuItem("matchCalendar", "Match calendar", "rules") +
+  menuItem("mySquad", "My squad", "people") +
   `<div class="sub">` +
     menuItem("upcoming", "Upcoming") +
     menuItem("live", "Live") +
@@ -892,6 +898,8 @@ async function openProfile(tab = "All") {
   buttons.innerHTML = "";
   const panel = document.createElement("div");
   panel.className = "hidden";
+  make("button", "My squad", buttons).onclick = () => showPage("mySquad");
+  make("button", "Match calendar", buttons).onclick = () => showPage("matchCalendar");
   make("button", "✏️ Edit Profile", buttons).onclick = () => panel.classList.toggle("hidden");
   buttons.appendChild(panel);
   make("small", "Name", panel);
@@ -915,7 +923,7 @@ async function openProfile(tab = "All") {
   const entries = await myEntries();
   const { rooms } = await myMatchRooms();
   const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
-  const played = entries.filter(e => e.status === "approved" && ended(e));
+  const played = entries.filter(e => e.status === "approved" && (e.position != null || e.kills != null || e.points != null || (ended(e) && e.checked_in_at)));
   const wins = played.filter(e => Number(e.position) === 1).length;
   const results = played.filter(e => Number(e.position) > 0);
   const leaderUid = meta.free_fire_uid || entries.find(e => e.players?.[0]?.uid)?.players[0].uid;
@@ -936,6 +944,8 @@ async function openProfile(tab = "All") {
   stats.innerHTML = "";
   [["Tournaments", played.length], ["Wins", wins],
    ["Win Rate", (played.length ? Math.round(wins / played.length * 100) : 0) + "%"],
+   ["Total Kills", played.reduce((sum,e)=>sum+Number(e.kills||0),0)],
+   ["Total Points", played.reduce((sum,e)=>sum+Number(e.points||0),0)],
    ["Best Finish", results.length ? "#" + Math.min(...results.map(e => Number(e.position))) : "—"]].forEach(([label, value]) => {
     const box = make("div", "", stats, "glass");
     make("small", label, box);
@@ -1110,12 +1120,16 @@ async function checkNotifications(open) {
     if (userId !== currentUser?.id) return;
     notices.unshift(...support.map(n => ({key:n.id, support:n})));
     try {const n=JSON.parse(settings.site_announcement||"null");const items=Array.isArray(n?.history)?n.history:(n?.id?[n]:[]);notices.unshift(...items.filter(a=>a?.id&&a.title&&a.body).map(a=>({key:"announcement:"+a.id,support:a,announcement:true})));}catch{}
+    const {data: queuedNotices,error:queuedError} = await db.from("nexus_notices").select("id,kind,title,body,created_at").or("user_id.is.null,user_id.eq."+userId).order("created_at",{ascending:false}).limit(100);
+    if (userId !== currentUser?.id) return;
+    if (!queuedError) notices.unshift(...(queuedNotices||[]).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true})));
+    updateNoticeSound(notices,userId);
     const unread = notices.filter(n => !seen.includes(n.key));
     bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
     bell.classList.toggle("has-unread", unread.length > 0);
     bell.setAttribute("aria-label", "Notifications" + (unread.length ? ": " + unread.length + " unread" : ""));
     // Use the existing header bell for announcements; never open a second panel.
-    if (!open && !unread.some(n=>!n.announcement)) return;
+    if (!open && !unread.some(n=>!n.announcement&&!n.queued)) return;
     if (document.getElementById("consent")) return;
     const { data: links } = await db.from("group_links").select("*");
     if (userId !== currentUser?.id || document.getElementById("consent")) return;
@@ -1123,8 +1137,10 @@ async function checkNotifications(open) {
     overlay.id = "consent";
     const box = make("div", "", overlay, "glass");
     box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", "Notifications");
     make("h2", "Notifications", box);
+    renderNoticeSound(box);
     if (settings.vapid_public && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window) {
       const pushButton = make("button", Notification.permission === "granted" ? "Refresh phone notifications" : "Enable phone notifications", box, "secondary notification-push-action");
       pushButton.id = "playerPushButton";
@@ -1503,6 +1519,7 @@ function startPlayerRealtime() {
               if (table === "tournaments") await loadTournaments();
             }
             if (table === "winners") await loadWinners();
+            if (table === "nexus_notices") await checkNotifications(false);
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (table === "cms_match_rooms") await checkNotifications(false);
             if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
@@ -1529,6 +1546,140 @@ function startPlayerRealtime() {
     }
   });
 }
+
+// Competition calendar, squad management, and optional in-site alert sound.
+function matchCalendarDate(date,options={dateStyle:"medium",timeStyle:"short"}) {
+  return new Intl.DateTimeFormat("en-PK",{timeZone:"Asia/Karachi",...options}).format(new Date(date));
+}
+function renderMatchCalendar(){
+  const root=document.getElementById("matchCalendarList");
+  if(!root)return;
+  root.replaceChildren();
+  const filter=document.getElementById("calendarFilter")?.value||"all";
+  const events=allTournaments.filter(t=>timeStatus(t.match_date)!=="ended"&&(filter!=="joined"||joined.has(t.id)));
+  if(!events.length){make("p","No upcoming or live matches.",root,"empty");return;}
+  const groups=new Map();
+  events.forEach(t=>{const day=matchCalendarDate(t.match_date,{weekday:"long",day:"numeric",month:"long",year:"numeric"});if(!groups.has(day))groups.set(day,[]);groups.get(day).push(t)});
+  for(const [day,list] of groups){
+    const g=make("section","",root,"calendar-day");make("h3",day,g);
+    for(const t of list){
+      const card=make("article","",g,"glass calendar-match");
+      const time=make("div","",card,"calendar-time");make("strong",matchCalendarDate(t.match_date,{hour:"numeric",minute:"2-digit"}),time);make("small","PKT",time);
+      const main=make("div","",card,"calendar-main");make("strong",t.name,main);make("small",t.mode+" · "+(t.phase||matchPhase(t.match_date)),main);
+      if(joined.has(t.id))make("small","Registered",main,"calendar-joined");
+      const actions=make("div","",card,"calendar-actions");
+      if(timeStatus(t.match_date)==="upcoming"&&!joined.has(t.id))make("button","Join",actions,"primary").onclick=()=>startRegistration(t.id);
+      else if(joined.has(t.id))make("button","Details",actions).onclick=()=>openProfile();
+      if(timeStatus(t.match_date)==="upcoming")make("button","Add to calendar",actions).onclick=()=>downloadMatchCalendar(t);
+    }
+  }
+}
+function downloadMatchCalendar(t){
+  const esc=s=>String(s).replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+  const stamp=d=>new Date(d).toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");
+  const contents=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Nexus Esports//Match Calendar//EN","BEGIN:VEVENT","UID:"+t.id+"@masoomakhan.site","DTSTAMP:"+stamp(Date.now()),"DTSTART:"+stamp(t.match_date),"DTEND:"+stamp(Date.parse(t.match_date)+3600000),"SUMMARY:"+esc(t.name),"DESCRIPTION:Free Fire "+esc(t.mode)+" tournament. See Nexus Esports for current details.","URL:https://www.masoomakhan.site/","BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Tournament starts in 30 minutes","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+  const href=URL.createObjectURL(new Blob([contents],{type:"text/calendar;charset=utf-8"}));
+  const a=document.createElement("a");a.href=href;a.download="nexus-match.ics";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+async function squadCall(action,extra={}){
+  const {data,error}=await db.rpc("nexus_squad_action",{p_action:action,...extra});
+  if(error)throw error;return data;
+}
+async function loadSquad(){
+  const root=document.getElementById("squadContent");if(!currentUser||!root)return;
+  const me=currentUser.id;root.textContent="Loading your squad…";
+  try{const team=await squadCall("read");if(currentUser?.id!==me)return;renderSquad(team);}
+  catch(e){root.textContent=e.message||"Could not load squad.";}
+}
+function renderSquad(team){
+  const root=document.getElementById("squadContent");if(!root||!currentUser)return;root.replaceChildren();
+  const user=currentUser,meta=user.user_metadata||{};
+  const card=make("section","",root,"glass squad-card");
+  const status=make("p","",card,"squad-feedback");status.setAttribute("role","status");
+  const formField=(parent,label,value="",max=40)=>{
+    const lab=make("label",label,parent,"squad-label"),input=make("input","",lab);input.value=value;input.maxLength=max;return input;
+  };
+  let busy=false;
+  const action=async (name,args={})=>{
+    if(busy)return;busy=true;root.querySelectorAll("button").forEach(b=>b.disabled=true);
+    try{const next=await squadCall(name,args);if(currentUser?.id===user.id)renderSquad(next);}
+    catch(e){status.textContent=e.message||"Squad action failed.";root.querySelectorAll("button").forEach(b=>b.disabled=false);}
+    finally{busy=false;}
+  };
+  if(!team){
+    make("h3","Create your squad or join one",card);
+    make("p","Invite teammates using a private code. Maximum five players, including a substitute.",card);
+    const gn=formField(card,"Free Fire game name",meta.display_name||meta.full_name||"");
+    const uid=formField(card,"Free Fire UID",meta.free_fire_uid||"",24);uid.inputMode="numeric";
+    const name=formField(card,"Squad name");
+    make("button","Create squad",card,"primary").onclick=()=>action("create",{p_name:name.value.trim(),p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});
+    make("hr","",card);
+    const code=formField(card,"Private invite code","",36);
+    make("button","Join squad",card).onclick=()=>action("join",{p_code:code.value.trim(),p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});
+    return;
+  }
+  const cap=team.captain===user.id;
+  make("h3",team.name,card);make("p",(cap?"Captain":"Member")+" · "+team.members.length+"/5 players",card);
+  if(cap){
+    make("small","Share this private code only with teammates.",card);
+    const code=make("div",team.invite_code,card,"squad-code");
+    make("button","Copy invite",card).onclick=async()=>{try{await navigator.clipboard.writeText(team.invite_code);status.textContent="Invite copied.";}catch{status.textContent="Select and copy the code above.";}};
+    make("button","New invite code",card).onclick=()=>{if(confirm("Invalidate the old invite code?"))action("rotate");};
+  }
+  const roster=make("div","",card,"squad-roster");
+  for(const m of team.members){
+    const row=make("div","",roster,"squad-player");const detail=make("div","",row);make("strong",m.name+(m.user_id===team.captain?" · Captain":""),detail);make("small","UID "+m.uid,detail);
+    if(cap&&m.user_id!==user.id)make("button","Remove",row).onclick=()=>{if(confirm("Remove "+m.name+" from your squad?"))action("remove",{p_member:m.user_id});};
+  }
+  const me=team.members.find(m=>m.user_id===user.id);
+  if(me){const gn=formField(card,"Your game name",me.name),uid=formField(card,"Your Free Fire UID",me.uid,24);uid.inputMode="numeric";make("button","Update player details",card).onclick=()=>action("edit",{p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});}
+  make("button",cap?"Disband squad":"Leave squad",card,"squad-danger").onclick=()=>{if(confirm(cap?"Disband this squad and remove all members?":"Leave this squad?"))action(cap?"disband":"leave");};
+}
+async function prefillSquadRoster(tournamentId){
+  try{
+    const team=await squadCall("read");
+    if(!team||team.captain!==currentUser?.id||selectedTournament?.id!==tournamentId||document.getElementById("playerForm").classList.contains("hidden"))return;
+    if(document.querySelector("#squadPrefill"))return;
+    const players=document.getElementById("players"),button=document.createElement("button");button.textContent="Use saved squad roster";button.className="secondary";button.type="button";button.id="squadPrefill";players.prepend(button);
+    button.onclick=()=>{
+      const limit=players.querySelectorAll(".player").length;
+      if([...players.querySelectorAll(".player input")].some(i=>i.value.trim())&&!confirm("Replace current player fields with your saved roster?"))return;
+      for(let i=0;i<limit;i++){const member=team.members[i];document.getElementById("name"+(i+1)).value=member?.name||"";document.getElementById("uid"+(i+1)).value=member?.uid||"";}
+    };
+  }catch(e){console.warn("Squad roster unavailable",e.message);}
+}
+let nexusSoundContext=null, nexusNoticeSnapshot=null, nexusNoticeSnapshotUser=null;
+function nexusSoundPreference(){try{return localStorage.getItem("nexus-sound-"+currentUser?.id)||"off";}catch{return "off";}}
+function unlockNexusSound(){
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  if(!nexusSoundContext)nexusSoundContext=new Audio();
+  if(nexusSoundContext.state==="suspended")nexusSoundContext.resume().catch(()=>{});
+}
+function playNexusAlert(style=nexusSoundPreference()){
+  if(style==="off"||!nexusSoundContext||nexusSoundContext.state!=="running")return;
+  const ctx=nexusSoundContext,now=ctx.currentTime;
+  // Short non-musical interface alert, never an external audio download.
+  const tone=ctx.createOscillator(),gain=ctx.createGain();
+  tone.type=style==="soft"?"sine":"triangle";tone.frequency.setValueAtTime(style==="soft"?660:960,now);tone.frequency.exponentialRampToValueAtTime(style==="soft"?440:720,now+.13);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.09,now+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+.17);
+  tone.connect(gain);gain.connect(ctx.destination);tone.start(now);tone.stop(now+.18);
+}
+function updateNoticeSound(notices,userId){
+  const next=new Set(notices.map(n=>n.key));
+  if(nexusNoticeSnapshotUser===userId&&nexusNoticeSnapshot&&notices.some(n=>!nexusNoticeSnapshot.has(n.key))&&document.visibilityState==="visible")playNexusAlert();
+  nexusNoticeSnapshot=next;nexusNoticeSnapshotUser=userId;
+}
+function renderNoticeSound(parent){
+  const wrap=make("div","",parent,"notice-sound-control");
+  const label=make("label","Website alert sound",wrap);
+  const select=make("select","",label);for(const [value,name] of [["off","Off"],["soft","Soft"],["arcade","Arcade"]]){const opt=make("option",name,select);opt.value=value;}
+  select.value=nexusSoundPreference();
+  const test=make("button","Preview",wrap);
+  select.onchange=()=>{try{localStorage.setItem("nexus-sound-"+currentUser.id,select.value);}catch{}unlockNexusSound();};
+  test.onclick=async()=>{unlockNexusSound();if(nexusSoundContext)await nexusSoundContext.resume();playNexusAlert(select.value==="off"?"soft":select.value);};
+}
+document.addEventListener("pointerdown",()=>{if(currentUser&&nexusSoundPreference()!=="off")unlockNexusSound();},{passive:true});
 
 // Start only after the UI bindings and realtime state are ready.
 refreshPublicAppearance();

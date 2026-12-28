@@ -42,7 +42,7 @@ async function loadSeasonLeaderboard(){
       seasonNode("small",formatSeasonNumber(item.total_points)+" points",card);
     });
     const header=seasonNode("div",null,rows,"season-row header");
-    ["Rank","Team / player","Pts","Kills","Wins","Prize"].forEach((label,i)=>seasonNode("span",label,header,i===5?"season-prize":""));
+    ["Rank","Team / player","Pts","Kills","Wins"].forEach(label=>seasonNode("span",label,header));
     results.forEach((item,index)=>{
       const row=seasonNode("div",null,rows,"season-row"+(index===0?" top-one":""));
       seasonNode("span","#"+(index+1),row,"season-rank");
@@ -50,7 +50,6 @@ async function loadSeasonLeaderboard(){
       seasonNode("span",formatSeasonNumber(item.total_points),row,"season-metric");
       seasonNode("span",formatSeasonNumber(item.total_kills),row,"season-metric");
       seasonNode("span",formatSeasonNumber(item.wins),row,"season-metric");
-      seasonNode("span","Rs. "+formatSeasonNumber(item.prize_total),row,"season-metric season-prize");
     });
   }catch(error){
     rows.replaceChildren();

@@ -1,9 +1,11 @@
 self.addEventListener("push", event => {
-  const data = event.data.json();
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: "/logo.svg", data: { url: data.url } }));
+  let data;try{data=event.data?.json()||{}}catch{return}
+  if(!data.title)return;
+  const target=["/admin.html","/?page=profile","/"].includes(data.url)?data.url:"/";
+  event.waitUntil(self.registration.showNotification(data.title,{body:data.body||"",icon:"/logo.svg",tag:data.tag||undefined,data:{url:target}}));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const target = event.notification.data?.url === "/admin.html" ? "/admin.html" : "/";
+  const target=["/admin.html","/?page=profile","/"].includes(event.notification.data?.url)?event.notification.data.url:"/";
   event.waitUntil(clients.openWindow(target));
 });

@@ -11,16 +11,17 @@ class Element {
   querySelectorAll(){return this.children}
 }
 const list=new Element("div"), stats=new Element("div");
-stats.children=Array.from({length:3},()=>new Element("strong"));
+stats.children=Array.from({length:4},()=>new Element("strong"));
 const nodes={winnerList:list,homeStats:stats,tournaments:new Element("div")};
 const ctx=vm.createContext({
+  setInterval:()=>0, console, myEntries:async()=>[{status:"approved",position:1}],
   document:{getElementById:id=>nodes[id],createElement:tag=>new Element(tag)},
   make:(tag,text,parent,cls)=>{const el=new Element(tag);el.textContent=text;el.className=cls||"";parent.appendChild(el);return el},
   joined:new Set(["joined"]),allTournaments:[{status:"live"},{status:"upcoming"}],
   db:{from:()=>({select:()=>({order:async()=>({data:[{position:1,team_name:"Champion",prize:3000},{position:2,team_name:"Previous",is_previous:true}],error:null})})})},
   startRegistration:id=>ctx.registered=id,location:{href:""}
 });
-vm.runInContext(take("function money(","function startRegistration(")+take("async function loadWinners()","let settings ="),ctx);
+vm.runInContext(take("function timeStatus(","let selectedMode =")+take("function money(","function startRegistration(")+take("async function loadWinners()","let settings ="),ctx);
 (async()=>{
   const t={id:"joined",name:"Solo Cup",mode:"Solo",prize:4500,entry_fee:0,status:"upcoming",match_date:"2027-01-01T10:00:00Z"};
   const card=ctx.tournamentCard(t,true);
@@ -34,8 +35,8 @@ vm.runInContext(take("function money(","function startRegistration(")+take("asyn
   assert.equal(ctx.registered,"open");
   ctx.fillList("tournaments",[],true);
   assert.match(nodes.tournaments.children[0].textContent,/No tournaments/);
-  ctx.updateHomeStats([t]);
-  assert.deepEqual(stats.children.map(x=>x.textContent),["1","1","1"]);
+  await ctx.updateHomeStats([t]);
+  assert.deepEqual(stats.children.map(x=>x.textContent),["1","1","1","1"]);
   await ctx.loadWinners();
   assert.equal(list.children.length,2);
   assert.equal(list.children[0].children[1].children[0].textContent,"#1");

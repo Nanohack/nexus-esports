@@ -97,7 +97,7 @@ body>main{max-width:800px;margin:auto;padding:32px 20px}body>main .glass{margin:
 .season-podium-card small{color:#bdb2d0;font-size:11px}
 .season-table-wrap{padding:17px;margin:18px 0}
 .season-table{display:grid;gap:8px}
-.season-row{display:grid;grid-template-columns:48px minmax(0,1.8fr) repeat(4,minmax(55px,.7fr));gap:10px;align-items:center;padding:13px 12px;border:1px solid #342b46;border-radius:10px;background:#171425;min-width:0}
+.season-row{display:grid;grid-template-columns:48px minmax(0,1.8fr) repeat(3,minmax(55px,.7fr));gap:10px;align-items:center;padding:13px 12px;border:1px solid #342b46;border-radius:10px;background:#171425;min-width:0}
 .season-row.header{background:transparent;border:0;color:#9f94b5;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
 .season-row .season-rank{font-size:19px;font-weight:900;color:#c7b7e6}
 .season-row .season-team{font-size:13px;font-weight:800;overflow-wrap:anywhere}
@@ -413,3 +413,16 @@ html.has-custom-accent #dashboard .primary,html.has-custom-accent #loginPage .pr
 html.has-custom-accent #dashboard .bottom button.active{background:color-mix(in srgb,var(--custom-accent),#100b1b 78%);color:color-mix(in srgb,var(--custom-accent),white 40%);box-shadow:inset 0 2px var(--custom-accent)}
 html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0 0 5px var(--custom-accent))}
 @media(max-width:700px){html.has-site-background body,html.has-login-background body:has(#loginPage:not(.hidden)){background-attachment:scroll}}
+
+/* Competition suite — compact, responsive panels in the existing Nexus theme. */
+.calendar-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0;color:#c3b8d7}
+.calendar-toolbar select{width:auto;min-width:160px}
+.calendar-day{margin:22px 0}.calendar-day h3{color:#cab8ec;font-size:14px;margin-bottom:10px}
+.calendar-match{display:grid;grid-template-columns:90px minmax(0,1fr) auto;align-items:center;gap:13px;padding:14px;margin-bottom:10px;border:1px solid #5c397e;background:linear-gradient(110deg,#271a41,#171326)}
+.calendar-time{border-right:1px solid #574075;padding-right:8px}.calendar-time strong{font-size:15px;color:#cfb1ff;display:block}.calendar-time small,.calendar-main small{display:block;margin-top:4px}.calendar-main strong{display:block;overflow-wrap:anywhere}.calendar-joined{color:#63e3b0!important}
+.calendar-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.calendar-actions button{font-size:12px;padding:7px 12px}
+.squad-card{max-width:650px;padding:22px;background:linear-gradient(145deg,#26183b,#151225);border:1px solid #68418d}
+.squad-card h3{font-size:23px;margin-bottom:8px}.squad-label{display:block;margin:14px 0 7px;font-size:13px;color:#d6c9ed}.squad-label input{display:block;width:100%;margin-top:6px}.squad-card button{margin:5px 7px 5px 0}
+.squad-code{padding:12px;border:1px dashed #9566d8;border-radius:10px;margin:9px 0;color:#dabaff;overflow-wrap:anywhere;font-family:monospace;user-select:all}.squad-roster{display:grid;gap:8px;margin:15px 0}.squad-player{background:#211933;border:1px solid #46315f;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}.squad-player small{display:block;margin-top:4px}.squad-feedback{color:#cfb1ff}.squad-danger{border-color:#914761!important;color:#ffbbc7!important}
+.notice-sound-control{display:flex;gap:10px;align-items:end;margin:10px 0}.notice-sound-control label{flex:1;font-size:12px;color:#bfb5d0}.notice-sound-control select{display:block;width:100%;margin-top:4px}.notice-sound-control button{width:auto!important}
+@media(max-width:520px){.calendar-match{grid-template-columns:74px minmax(0,1fr);padding:12px;gap:10px}.calendar-actions{grid-column:2;justify-content:flex-start}.calendar-time strong{font-size:12px}.squad-card{padding:16px}}
