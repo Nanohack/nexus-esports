@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   if (!/^Bearer [^\s]+$/i.test(req.headers.authorization || "")) return res.status(401).json({ error: "Login required" });
   const { id, kind = "status" } = req.body || {};
   if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
-      !["status","room","support"].includes(kind)) return res.status(400).json({ error: "Invalid notification" });
+      !["status","room","support","announcement"].includes(kind)) return res.status(400).json({ error: "Invalid notification" });
   const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
     global: { headers: { Authorization: req.headers.authorization || "" } }
   });
@@ -27,7 +27,36 @@ module.exports = async (req, res) => {
   if (adminError || !admin) return res.status(403).json({ error: "Not admin" });
 
   let message, entry;
-  if (kind === "support") {
+  if (kind === "announcement") {
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({error:"Phone push service unavailable."});
+    const serverDb=createClient(SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
+    const {data:setting,error}=await serverDb.from("settings").select("value").eq("key","site_announcement").single();
+    let announcement; try { announcement=JSON.parse(setting?.value||"null"); } catch {}
+    if(error||!announcement||announcement.id!==id||!announcement.title||!announcement.body) return res.status(400).json({error:"Announcement is not active."});
+    const {data:key}=await serverDb.from("settings").select("value").eq("key","vapid_public").single();
+    if(!key?.value||!process.env.VAPID_PRIVATE_KEY)return res.status(200).json({sent:0,failed:0,warning:"Phone push is not configured."});
+    try { webpush.setVapidDetails("https://www.masoomakhan.site",key.value,process.env.VAPID_PRIVATE_KEY); }
+    catch { return res.status(200).json({sent:0,failed:0,warning:"Invalid phone push configuration."}); }
+    const payload=JSON.stringify({title:announcement.title,body:announcement.body,url:"/",tag:"announcement-"+id});
+    let sent=0,failed=0;
+    try {
+      for(let page=0;;page++){
+        const {data:devices,error:deviceError}=await serverDb.from("push_subscriptions").select("endpoint,subscription").order("endpoint").range(page*100,page*100+99);
+        if(deviceError)throw deviceError;
+        if(!devices?.length)break;
+        for(let i=0;i<devices.length;i+=20){
+          const results=await Promise.allSettled(devices.slice(i,i+20).map(d=>{
+            if(!validSubscription(d.subscription)||d.endpoint!==d.subscription.endpoint)return Promise.reject(new Error("Invalid push endpoint"));
+            return webpush.sendNotification(d.subscription,payload,{timeout:5000,TTL:86400});
+          }));
+          sent+=results.filter(r=>r.status==="fulfilled").length;
+          failed+=results.filter(r=>r.status==="rejected").length;
+        }
+        if(devices.length<100)break;
+      }
+    }catch {return res.status(200).json({sent,failed,warning:"Some subscriptions could not be processed."});}
+    return res.status(200).json({sent,failed,warning:failed?failed+" device(s) could not receive push.":sent?null:"No enabled phone notifications."});
+  } else if (kind === "support") {
     // Only an authenticated admin reaches this branch. The ticket table is owner-read only.
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({error:"Push configuration incomplete"});
     const serverDb=createClient(SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
