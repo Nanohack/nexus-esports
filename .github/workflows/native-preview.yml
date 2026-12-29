@@ -32,14 +32,26 @@ jobs:
           npm ci
           env -u EXPO_PUBLIC_LOCAL_PREVIEW npm test
           cp .env.example .env
-      - name: Set up Java and Android SDK
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK explicitly
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          sdk="$RUNNER_TEMP/nexus-android-sdk"
+          mkdir -p "$sdk/cmdline-tools"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/nexus-sdk.zip" https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+          echo "040d3996a65543d22ec4bf73e4c37aa37a8d4af4  $RUNNER_TEMP/nexus-sdk.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/nexus-sdk.zip" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/latest"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           set +o pipefail
-          yes | sdkmanager --licenses > /dev/null
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
           set -o pipefail
-          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'platform-tools' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' 'platform-tools' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Generate isolated Android preview
         run: npx expo prebuild --platform android --clean --no-install
       - name: Assemble self-contained test APK

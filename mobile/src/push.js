@@ -13,8 +13,18 @@ export async function registerNativeAlerts(user){
   if(permission.status!=='granted')permission=await Notifications.requestPermissionsAsync();
   if(permission.status!=='granted')throw Error('Allow notifications in device settings first.');
   const token=(await Notifications.getExpoPushTokenAsync({projectId})).data;
+  const storageKey='nexus-native-push-'+user.id;
+  const prior=await secureStorage.getItem(storageKey);
+  if(prior&&prior!==token){
+    unwrap(await db.from('nexus_native_push_devices').delete().eq('user_id',user.id).eq('expo_token',prior));
+  }
   unwrap(await db.from('nexus_native_push_devices').upsert({user_id:user.id,expo_token:token,platform:Platform.OS,enabled:true,updated_at:new Date().toISOString()},{onConflict:'user_id,expo_token'}));
-  await secureStorage.setItem('nexus-native-push-'+user.id,token);
+  try{await secureStorage.setItem(storageKey,token);}
+  catch(error){
+    // Avoid an orphaned enabled token if local opt-in persistence fails.
+    try{unwrap(await db.from('nexus_native_push_devices').delete().eq('user_id',user.id).eq('expo_token',token));}catch{}
+    throw error;
+  }
 }
 export async function disableNativeAlerts(user){
   const token=await secureStorage.getItem('nexus-native-push-'+user.id);
