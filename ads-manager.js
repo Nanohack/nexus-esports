@@ -30,7 +30,9 @@
   }
   function mountAdSense(container, client, slot) {
     if (!/^ca-pub-\d{8,20}$/.test(client || "") || !/^\d{5,20}$/.test(slot || "")) return;
-    if (!document.querySelector('script[data-nexus-adsense="true"]')) {
+    const existing = document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]');
+    if (existing && !existing.src.includes("client=" + encodeURIComponent(client))) return;
+    if (!existing) {
       const script = document.createElement("script");
       script.async = true;
       script.crossOrigin = "anonymous";
