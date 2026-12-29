@@ -182,7 +182,8 @@ async function arenaRenderTournament(){
 async function arenaSquadExtras(team){
   if(!team||!currentUser)return;
   const root=document.getElementById("squadContent"),id=currentUser.id;
-  try{const d=await arenaCall("squad");if(!d||currentUser?.id!==id||!root||document.getElementById("mySquad")?.classList.contains("hidden"))return;
+  try{const d=await arenaCall("squad");if(!d||currentUser?.id!==id||!root||root.closest(".page")?.classList.contains("hidden")||document.getElementById("npSquad")?.hidden||root.dataset.squadId!==team.id)return;
+    if(typeof npRenderSquadSummary==="function")npRenderSquadSummary(team,d);
     root.querySelector(".arena-squad-extras")?.remove();
     const card=arenaElement("section","",root,"glass arena-card arena-squad-extras");
     const banner=arenaElement("div","",card,"arena-squad-banner");banner.style.borderColor=d.color;
