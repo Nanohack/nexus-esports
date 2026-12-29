@@ -36,9 +36,63 @@ function closeMenu() {
   document.getElementById("navBackdrop").classList.add("hidden");
   document.getElementById("menuButton").setAttribute("aria-expanded", "false");
 }
+// Keep internal dashboard navigation in the browser's real Back/Forward history.
+let nexusNavigationReady = false;
+let nexusRestoringRoute = false;
+let nexusRegistrationDraft = null;
+function nexusRoute(page) {
+  const route = { owner: currentUser.id, page };
+  if (page === "arenaTournament") route.tournament = arenaSelected;
+  if (page === "registration") route.mode = selectedMode;
+  if (page === "playerForm" || page === "payment") route.draft = nexusRegistrationDraft;
+  return route;
+}
+function nexusRememberPage(page) {
+  if (!nexusNavigationReady || nexusRestoringRoute || !currentUser) return;
+  const next = nexusRoute(page);
+  const previous = history.state?.nexusPlayer;
+  if (previous?.owner === next.owner && previous.page === next.page &&
+      previous.tournament === next.tournament && previous.draft === next.draft) {
+    history.replaceState({...history.state, nexusPlayer: next}, "");
+    return;
+  }
+  history.pushState({...history.state, nexusPlayer: next}, "");
+}
+function nexusRestorePage(route) {
+  if (!currentUser || route?.owner !== currentUser.id) return;
+  let page = route.page;
+  if (!document.getElementById(page)?.classList.contains("page")) page = "home";
+  // A registration form only belongs to its current in-memory draft.
+  if (["playerForm","payment"].includes(page) &&
+      (!nexusRegistrationDraft || route.draft !== nexusRegistrationDraft ||
+       !allTournaments.some(t => t.id === selectedTournament?.id && activeTournament(t)) ||
+       joined.has(selectedTournament?.id) || timeStatus(selectedTournament?.match_date) !== "upcoming")) page = "registration";
+  if (page === "arenaTournament" && !allTournaments.some(t => t.id === route.tournament && activeTournament(t))) page = "registration";
+  nexusRestoringRoute = true;
+  try {
+    if (page === "arenaTournament") arenaShowTournament(route.tournament).catch(console.warn);
+    else if (page === "profile") openProfile().catch(console.warn);
+    else if (page === "nexusAiPage") openNexusAI();
+    else if (page === "leaderboard") { showPage(page); if(typeof loadSeasonLeaderboard === "function") loadSeasonLeaderboard(); }
+    else if (page === "registration") browseMode(["All","Solo","Duo","Squad","Clash Squad"].includes(route.mode) ? route.mode : "All");
+    else showPage(page);
+    if (page !== route.page) history.replaceState({...history.state, nexusPlayer: nexusRoute(page)}, "");
+  } finally { nexusRestoringRoute = false; }
+}
+window.addEventListener("popstate", event => {
+  if (!nexusNavigationReady || !currentUser || document.getElementById("dashboard").classList.contains("hidden")) return;
+  if (event.state?.nexusPlayer?.owner === currentUser.id) nexusRestorePage(event.state.nexusPlayer);
+  else {
+    // A same-document entry without our route is the dashboard's entry point.
+    history.replaceState({...history.state, nexusPlayer: nexusRoute("home")}, "");
+    nexusRestorePage(history.state.nexusPlayer);
+  }
+});
+
 function showPage(id) {
   const target = document.getElementById(id);
   if (!target) return;
+  nexusRememberPage(id);
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
   target.classList.remove("hidden");
   const navPage = ["playerForm", "payment", "upcoming", "live", "ended", "arenaTournament"].includes(id) ? "registration" : id;
@@ -165,6 +219,12 @@ async function openDashboard() {
   try {
     document.getElementById("loginPage").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
+    const savedRoute = history.state?.nexusPlayer;
+    nexusNavigationReady = savedRoute?.owner === openingUserId;
+    if (!nexusNavigationReady) {
+      history.replaceState({...history.state, nexusPlayer: nexusRoute("home")}, "");
+      nexusNavigationReady = true;
+    }
     await loadSettings();
     checkPrivacy();
     const name = currentUser.user_metadata.display_name || currentUser.user_metadata.full_name || currentUser.email.split("@")[0];
@@ -179,7 +239,8 @@ async function openDashboard() {
     const pageParams = new URLSearchParams(location.search);
     const joinId = pageParams.get("join");
     const requestedPage = pageParams.get("page");
-    if (joinId) {
+    if (savedRoute?.owner === openingUserId) nexusRestorePage(history.state?.nexusPlayer);
+    else if (joinId) {
       const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
       if (target) startRegistration(joinId);
       else { showPage("registration"); alert("This tournament is no longer open for registration."); }
@@ -414,6 +475,7 @@ function tournamentCard(t, register) {
 }
 
 function startRegistration(id) {
+  nexusRegistrationDraft = null;
   selectedTournament = allTournaments.find(t => t.id === id);
   if (!selectedTournament) return;
   if (joined.has(id)) return alert("You are already registered for this tournament.");
@@ -443,6 +505,7 @@ function startRegistration(id) {
 
   document.getElementById("players").innerHTML =
     `<input id="whatsappNumber" type="tel" placeholder="WhatsApp Number (03XXXXXXXXX)">` + html;
+  nexusRegistrationDraft = crypto.randomUUID();
   showPage("playerForm");
   if (selectedTournament.mode !== "Solo") prefillSquadRoster(id);
 }
@@ -522,6 +585,7 @@ async function submitRegistration() {
     return;
   }
 
+  nexusRegistrationDraft = null;
   // Notify subscribed admin devices in the background; registration success must not depend on push delivery.
   try {
     const { data: sessionData } = await db.auth.getSession();
@@ -835,6 +899,9 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    nexusNavigationReady = false;
+    nexusRegistrationDraft = null;
+    if (history.state?.nexusPlayer) { const {nexusPlayer, ...rest} = history.state; history.replaceState(rest, ""); }
     ++tournamentLoadVersion; ++playerDashboardVersion; ++profileLoadVersion;
     allTournaments = []; joined.clear();
     resetNexusAi(null);
