@@ -17,8 +17,8 @@ WebBrowser.maybeCompleteAuthSession();
 const received=new Set();
 async function completeAuth(url){
   const parsed=new URL(url);
-  if(parsed.protocol!==new URL(redirect).protocol||parsed.hostname!=='auth')return;
-  const error=parsed.searchParams.get('error_description');
+  if(parsed.protocol!==new URL(redirect).protocol||parsed.host!=='auth'||(parsed.pathname!==''&&parsed.pathname!=='/')||parsed.username||parsed.password)return;
+  const error=parsed.searchParams.get('error_description')||parsed.searchParams.get('error');
   if(error)throw Error(error);
   const code=parsed.searchParams.get('code');
   if(!code||received.has(code))return;
@@ -26,9 +26,9 @@ async function completeAuth(url){
   try{unwrap(await db.auth.exchangeCodeForSession(code));}catch(e){received.delete(code);throw e;}
 }
 async function googleLogin(){
-  if(localPreview)throw Error('Google sign-in is available in the official build after the OAuth redirect is configured. Use your Nexus email and password for this preview.');
   const {data,error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});
   if(error)throw error;
+  if(!data?.url)throw Error('Google sign-in is temporarily unavailable. Try again.');
   const result=await WebBrowser.openAuthSessionAsync(data.url,redirect);
   if(result.type==='success')await completeAuth(result.url);
 }
@@ -56,7 +56,8 @@ function Login({accounts,removeAccount}){
   useEffect(()=>{if(Platform.OS==='ios')AppleAuthentication.isAvailableAsync().then(setApple).catch(()=>{});},[]);
   return <SafeAreaView style={s.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><Screen><View style={s.loginHero}><Image source={logo} style={s.logoBig}/><T style={s.brand}>NEXUS <T style={{color:C.cyan,fontSize:28,fontWeight:'900'}}>ESPORTS</T></T><Muted>Your squad. Your arena.</Muted></View>
   <Card><Heading>{signup?'Create a player account':'Welcome back'}</Heading>
-  {localPreview?<Muted>Preview build: email and password sign-in. Google and phone push require official app credentials.</Muted>:<Button label="Continue with Google" secondary disabled={a.busy} onPress={()=>a.run(googleLogin)}/>}
+  <Button label="Continue with Google" secondary disabled={a.busy} onPress={()=>a.run(googleLogin)}/>
+  {localPreview&&<Muted>Preview build: mobile push notifications still require setup.</Muted>}
   {apple&&<AppleAuthentication.AppleAuthenticationButton buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN} buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE} cornerRadius={12} style={{height:48,width:'100%'}} onPress={()=>a.run(appleLogin)}/>}
   <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com"/>
   <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password"/>

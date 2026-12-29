@@ -14,7 +14,7 @@ const own={alias:'Alice',username:'alice',player_code:'NEXUS-0001',stats:{xp:320
 const free={id:'free-event',name:'Free practice match',mode:'Solo',match_date:new Date(Date.now()+3600000).toISOString(),entry_fee:0,prize:0,deleted:false};
 const paid={...free,id:'paid-event',name:'Paid event must not appear',entry_fee:200,prize:500};
 const notice={id:'follow-1',kind:'follow',title:'Nova followed you',body:'New follower',created_at:new Date().toISOString()};
-function setup(os,googleSuccess=false){
+function setup(os,googleSuccess=false,preview=false){
   let session=null, authListener, notificationListener, backListener, following=false, squadState=null;
   const calls=[], alerts=[], saved=new Map([['nexus-saved-native-accounts',JSON.stringify([{id:'test-old',name:'Saved player',hint:'sa•••@example.test',provider:'email'}])]]);
   const record=(type,details)=>calls.push({type,details});
@@ -49,14 +49,14 @@ function setup(os,googleSuccess=false){
   const rn=Object.fromEntries(['ActivityIndicator','Image','KeyboardAvoidingView','Pressable','RefreshControl','ScrollView','Switch','Text','TextInput','View'].map(x=>[x,x]));
   Object.assign(rn,{Platform:{OS:os},StyleSheet:{create:x=>x},Alert:{alert:(...a)=>alerts.push(a)},AppState:{currentState:'active',addEventListener:()=>subscription},BackHandler:{addEventListener:(event,cb)=>{backListener=cb;return subscription}},Linking:{addEventListener:()=>subscription,getInitialURL:async()=>null},Share:{share:async()=>({})}});
   const mocks={'react':React,'react-native':rn,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',SafeAreaProvider:'SafeAreaProvider'},'expo-status-bar':{StatusBar:'StatusBar'},
-    'expo-web-browser':{maybeCompleteAuthSession(){},openAuthSessionAsync:async()=>googleSuccess?{type:'success',url:'nexusesports://auth?code=mock-pkce-code'}:{type:'cancel'}},
+    'expo-web-browser':{maybeCompleteAuthSession(){},openAuthSessionAsync:async(url,returnUrl)=>{record('oauth-browser',{url,returnUrl});return googleSuccess?{type:'success',url:returnUrl+'?code=mock-pkce-code'}:{type:'cancel'}}},
     'expo-apple-authentication':{isAvailableAsync:async()=>os==='ios',AppleAuthenticationButton:'AppleButton',AppleAuthenticationButtonType:{SIGN_IN:'SIGN_IN'},AppleAuthenticationButtonStyle:{WHITE:'WHITE'},AppleAuthenticationScope:{FULL_NAME:'name',EMAIL:'email'},signInAsync:async()=>({identityToken:'mock-token'})},
     'expo-crypto':{getRandomBytes:n=>new Uint8Array(n),digestStringAsync:async()=>'mock-hash',CryptoDigestAlgorithm:{SHA256:'sha256'}},
     'expo-notifications':{addNotificationResponseReceivedListener:cb=>{notificationListener=cb;return subscription}},
     './src/client':client,'./src/push':{registerNativeAlerts:async()=>{record('pushAttempt',os);throw Error('Push setup is pending app build credentials.');},disableNativeAlerts:async()=>{}},
     './src/logic.cjs':require('../src/logic.cjs'),'./assets/icon.png':1};
   const m={exports:{}};
-  new Function('require','module','exports',source)(id=>{if(!(id in mocks))throw Error('Unexpected import '+id);return mocks[id];},m,m.exports);
+  new Function('require','module','exports','process',source)(id=>{if(!(id in mocks))throw Error('Unexpected import '+id);return mocks[id];},m,m.exports,{env:{...process.env,EXPO_PUBLIC_LOCAL_PREVIEW:preview?'1':'0'}});
   return {App:m.exports.default,calls,alerts,saved,emit,notification:target=>notificationListener?.({notification:{request:{content:{data:{user_id:target}}}}}),back:()=>backListener?.()};
 }
 function strings(node){if(typeof node==='string'||typeof node==='number')return String(node);return (node.children||[]).map(strings).join('');}
@@ -108,4 +108,13 @@ test('Android Google OAuth callback exchanges a code and opens dashboard (mock)'
 test('iPhone Apple sign-in submits token and nonce and opens dashboard (mock)',async()=>{
   const x=setup('ios');let root;await act(async()=>{root=create(React.createElement(x.App));await pause(5);});
   try{const apple=root.root.findByType('AppleButton');await act(async()=>{await apple.props.onPress();await pause(8);});ui(root).has('WELCOME TO THE ARENA');const c=x.calls.find(c=>c.type==='apple');assert.equal(c.details.provider,'apple');assert.equal(c.details.token,'mock-token');assert.equal(c.details.nonce.length,64);}finally{await act(async()=>root.unmount())}
+});
+
+test('Android preview Google sign-in uses isolated return address and exchanges PKCE code (mock)',async()=>{
+  const x=setup('android',true,true);let root;await act(async()=>{root=create(React.createElement(x.App));await pause(5);});
+  try{const u=ui(root);u.has('Continue with Google');await u.press('Continue with Google');await act(async()=>{await pause(8)});u.has('WELCOME TO THE ARENA');assert.equal(x.calls.find(c=>c.type==='google').details.options.redirectTo,'nexusesports-preview://auth');assert.equal(x.calls.find(c=>c.type==='oauth-browser').details.returnUrl,'nexusesports-preview://auth');assert(x.calls.some(c=>c.type==='exchange'&&c.details==='mock-pkce-code'));}finally{await act(async()=>root.unmount())}
+});
+test('Android preview Google cancellation leaves email login available without session exchange (mock)',async()=>{
+  const x=setup('android',false,true);let root;await act(async()=>{root=create(React.createElement(x.App));await pause(5);});
+  try{const u=ui(root);await u.press('Continue with Google');u.has('Welcome back');u.has('Continue with Google');assert(!x.calls.some(c=>c.type==='exchange'));}finally{await act(async()=>root.unmount())}
 });

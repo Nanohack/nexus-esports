@@ -4,7 +4,7 @@ module.exports = ({ config }) => ({
   name: localPreview ? 'Nexus Esports Preview' : 'Nexus Esports',
   slug: localPreview ? 'nexus-esports-preview' : 'nexus-esports',
   scheme: localPreview ? 'nexusesports-preview' : 'nexusesports',
-  version: '0.1.0',
+  version: localPreview ? '0.1.1' : '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
   icon: './assets/icon.png',
@@ -16,7 +16,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: localPreview ? 'site.masoomakhan.nexusesports.preview' : 'site.masoomakhan.nexusesports',
-    versionCode: 1,
+    versionCode: localPreview ? 2 : 1,
     adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#0a0f1d' },
     ...(process.env.GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.GOOGLE_SERVICES_FILE } : {})
   },
