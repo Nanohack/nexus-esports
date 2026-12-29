@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-const script=fs.readFileSync("script.js","utf8"),workerCode=fs.readFileSync("sw.js","utf8");
+const script=fs.readFileSync("script.js","utf8"),workerCode=fs.readFileSync("sw.js","utf8"),noticeWorker=fs.readFileSync("api/notice-worker.js","utf8");
 const start=script.indexOf("let playerPushTask = null;"),end=script.indexOf("function maybeShowNotificationPrompt",start);
 const pushCode=script.slice(start,end);
 class Node{
@@ -9,7 +9,7 @@ class Node{
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.isConnected=false}
 }
 const root=new Node("root",""),walk=n=>[n,...n.children.flatMap(walk)];
-let subscription=null,counter=0,unsubscribeCount=0;
+let subscription=null,counter=0,unsubscribeCount=0,registerGate=null;
 const rows=new Map(),local=new Map(),alerts=[],requests=[];
 let pushTestStatus=200;
 const key=(endpoint,user)=>endpoint+"|"+user;
@@ -22,7 +22,7 @@ const manager={
   }
 };
 const swReg={pushManager:manager};
-const navigator={serviceWorker:{register:async()=>swReg,ready:Promise.resolve(swReg),getRegistration:async()=>swReg}};
+const navigator={serviceWorker:{register:async()=>{if(registerGate){const gate=registerGate;registerGate=null;await gate;}return swReg;},ready:Promise.resolve(swReg),getRegistration:async()=>swReg}};
 const Notification={permission:"default",requestPermission:async()=>{Notification.permission="granted";return "granted"}};
 let ctx;
 const query=()=>{
@@ -59,6 +59,7 @@ ctx=vm.createContext({
 vm.runInContext(pushCode,ctx);
 (async()=>{
   ctx.renderPhoneAlertControls(root);
+  assert.match(walk(root).map(n=>n.textContent).join(" "),/saved separately for each Nexus account/);
   const enable=walk(root).find(n=>n.textContent==="Enable / repair");
   const test=walk(root).find(n=>n.textContent==="Send test alert");
   const disable=walk(root).find(n=>n.textContent==="Turn off");
@@ -71,6 +72,7 @@ vm.runInContext(pushCode,ctx);
   assert.equal(Notification.permission,"granted");
   assert.equal(rows.size,1);
   assert.match(alerts.at(-1),/enabled/);
+  assert.match(alerts.at(-1),/Other accounts on this phone keep their own alerts/);
   const sharedEndpoint=subscription.endpoint;
   assert.equal(rows.get(key(sharedEndpoint,"test-a")).account_label,"nano_afridi");
 
@@ -113,6 +115,29 @@ vm.runInContext(pushCode,ctx);
   assert.equal(unsubscribeCount,1);
   assert.equal(rows.size,1);
   assert.ok(rows.has(key(subscription.endpoint,"test-a")));
+
+  // Account B must still be registered if it signs in while account A's
+  // service-worker registration is in flight.
+  ctx.currentUser={id:"test-c",email:"c@example.invalid",user_metadata:{}};
+  let releaseRegister;
+  registerGate=new Promise(resolve=>releaseRegister=resolve);
+  const accountC=ctx.syncPlayerPush(false);
+  await Promise.resolve();
+  ctx.currentUser={id:"test-d",email:"d@example.invalid",user_metadata:{}};
+  const accountD=ctx.syncPlayerPush(false);
+  releaseRegister();
+  const [resultC,resultD]=await Promise.allSettled([accountC,accountD]);
+  assert.equal(resultC.status,"rejected");
+  assert.equal(resultD.status,"fulfilled");
+  assert.equal(rows.has(key(subscription.endpoint,"test-c")),false);
+  assert.equal(rows.has(key(subscription.endpoint,"test-d")),true);
+  assert.ok(rows.has(key(subscription.endpoint,"test-a")));
+  assert.match(script,/pending\.userId===userId/);
+  assert.match(script,/pending\.promise\.catch/);
+  // Social notifications are sent only to subscriptions mapped to the recipient.
+  assert.match(noticeWorker,/\.in\("user_id",users\)/);
+  assert.match(noticeWorker,/d\.user_id/);
+  assert.match(noticeWorker,/account_label/);
 
   const logout=script.match(/async function logout\(\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(logout);
