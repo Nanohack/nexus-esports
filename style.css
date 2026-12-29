@@ -442,3 +442,8 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
 
 #sidebar .sidebar-notifications{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin:2px 0 7px;padding:11px 12px;border:1px solid #7650a2;border-radius:10px;background:linear-gradient(110deg,#302044,#1c172b);color:#f3e8ff;text-align:left;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
 #sidebar .sidebar-notifications:hover,#sidebar .sidebar-notifications:focus-visible{background:#3a2853;border-color:#bd8bff;color:#fff;outline:2px solid #9d6be0;outline-offset:2px}
+
+/* Account switching is a sidebar action, not a profile action. */
+#sidebar .sidebar-account-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:11px 13px;margin:2px 0;border:1px solid transparent;border-radius:12px;background:transparent;color:#c5b9d8;text-align:left;font:inherit;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0}
+#sidebar .sidebar-account-switch svg{width:20px;height:20px;flex:none;color:#9487b4}
+#sidebar .sidebar-account-switch:hover,#sidebar .sidebar-account-switch:focus-visible{background:linear-gradient(100deg,#7135a633,#1c1730);border-color:#68439a;color:#fff;outline:2px solid #9d6be0;outline-offset:2px}
