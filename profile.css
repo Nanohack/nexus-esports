@@ -92,3 +92,25 @@
  .np-profile .np-person-detail h2{font-size:21px}
  .np-profile .np-tabbar button{letter-spacing:-.2px}
 }
+
+/* Dedicated in-app profile editor */
+.np-profile.np-edit-mode .np-identity,.np-profile.np-edit-mode #npSquadSummary,.np-profile.np-edit-mode .np-tabbar,.np-profile.np-edit-mode > #npFeedback{display:none!important}
+.np-profile.np-edit-mode #npSettings{max-width:640px;margin:0 auto;width:100%}
+.np-profile.np-edit-mode .np-heading{max-width:640px;margin-inline:auto}
+.np-profile #npSettings .np-card{padding:18px;border-radius:18px}
+.np-profile #npSettings h3{font-size:23px;letter-spacing:0;text-transform:none;margin:0 0 6px}
+.np-edit-intro{font-size:13px;color:#c7b9db;margin:0 0 18px}
+.np-profile #pButtons{display:grid;gap:14px}
+.np-profile #pButtons .arena-field{display:grid;gap:6px;font-weight:600}
+.np-profile #pButtons input,.np-profile #pButtons textarea,.np-profile #pButtons select{width:100%;box-sizing:border-box;min-height:44px;border-radius:10px}
+.np-edit-photos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.np-edit-photos button{width:100%!important;margin:0!important;min-height:46px}
+.np-privacy-card{display:grid;gap:9px;padding:15px;border:1px solid #7750a5;border-radius:14px;background:#24163b}
+.np-privacy-card>strong{font-size:16px}.np-privacy-card>small{color:#d4c5eb;line-height:1.5}
+.np-profile #pButtons .arena-check{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:38px}
+.np-profile #pButtons .arena-check input{appearance:none;flex:0 0 44px;width:44px;height:24px;min-height:24px;border-radius:20px;background:#594b6b;position:relative;cursor:pointer;margin:0;transition:background .2s}
+.np-profile #pButtons .arena-check input:before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;transition:transform .2s}
+.np-profile #pButtons .arena-check input:checked{background:#9959eb}.np-profile #pButtons .arena-check input:checked:before{transform:translateX(20px)}
+.np-profile #pButtons .arena-check input:disabled{opacity:.4;cursor:not-allowed}
+.np-profile #pButtons .np-save-profile{width:100%!important;min-height:50px;font-size:16px!important;border-radius:12px!important}
+@media(max-width:420px){.np-profile #npSettings .np-card{padding:14px}.np-edit-photos{grid-template-columns:1fr}}
