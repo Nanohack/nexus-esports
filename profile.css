@@ -60,3 +60,35 @@
 @media(max-width:370px){.np-card{padding:12px}.np-person{gap:11px}.np-squad-row{gap:8px;flex-wrap:wrap}.np-squad-logo{height:52px;width:52px;flex-basis:52px}.np-squad-actions{flex:1 1 100%;flex-direction:row}.np-squad-actions button{flex:1}.np-metric small{font-size:10px}.np-metrics{gap:5px}}
 
 .np-avatar.np-frame-gold{background:conic-gradient(#ffc86c,#f4a9ff,#fd9f5d,#fff1a5,#ffc86c);box-shadow:0 0 24px #ffc86c66}.np-avatar.np-frame-violet{background:conic-gradient(#a65bff,#ed7bff,#6f4ef0,#c2a3ff,#a65bff)}
+
+
+/* TikTok-inspired profile layout with Nexus gaming colors. */
+.np-profile .np-identity{padding:clamp(16px,4vw,24px);background:radial-gradient(ellipse at 95% 0%,#59317b55,transparent 42%),linear-gradient(135deg,#201332,#100e20 68%,#171329);border-color:#7750a5}
+.np-profile .np-heading h2{letter-spacing:.5px;text-transform:none;font-size:22px}
+.np-profile .np-person{align-items:center;gap:16px}
+.np-profile .np-avatar{flex-basis:clamp(82px,24vw,112px);box-shadow:0 0 0 4px #171126,0 0 0 6px #8d59cf,0 0 22px #a65bff55}
+.np-profile .np-person-detail{gap:6px}
+.np-profile .np-person-detail h2{font-size:clamp(21px,5.4vw,29px);font-weight:850}
+.np-profile .np-handle{font-size:13px;color:#c8b6e6}
+.np-profile .np-bio{font-size:13px;line-height:1.45;color:#e4d9f5}
+.np-profile .np-social{gap:0;margin:18px 0 0;padding:12px 0;border-top:1px solid #49355f;border-bottom:1px solid #49355f}
+.np-profile .np-social .np-metric{border:0;border-radius:0;background:transparent;box-shadow:none;padding:5px 4px;gap:2px}
+.np-profile .np-social .np-metric+.np-metric{border-left:1px solid #49355f}
+.np-profile .np-social .np-symbol{display:none}
+.np-profile .np-social .np-metric strong{font-size:19px;color:#fff}
+.np-profile .np-social .np-metric small{font-size:11px;color:#c7b9db}
+.np-profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.np-profile-actions button{width:100%!important;min-height:43px!important;border-radius:10px!important;font-size:13px!important}
+.np-profile .np-tabbar{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;border:0;border-bottom:1px solid #4b3768;background:transparent;border-radius:0;margin:0 0 14px;position:sticky;top:var(--header);z-index:5;backdrop-filter:blur(12px)}
+.np-profile .np-tabbar button{min-height:44px;font-size:clamp(10px,2.8vw,12px);border-radius:9px 9px 0 0;padding:7px 2px}
+.np-profile .np-tabbar button.active{background:linear-gradient(180deg,#51307166,#261839);border-color:#9e73d4 #69458e #b88aff;color:#fff;box-shadow:inset 0 -2px #c79bff}
+.np-profile #npSettings .np-card h3{font-size:15px;letter-spacing:.5px}
+.np-profile #pButtons{gap:12px}
+.np-profile #pButtons .nexus-phone-controls{grid-column:1/-1}
+.np-profile #pButtons .nexus-phone-controls strong{display:block;font-size:14px;margin-bottom:4px}
+@media(max-width:420px){
+ .np-profile .np-person{align-items:flex-start;gap:12px}
+ .np-profile .np-avatar{flex-basis:84px}
+ .np-profile .np-person-detail h2{font-size:21px}
+ .np-profile .np-tabbar button{letter-spacing:-.2px}
+}
