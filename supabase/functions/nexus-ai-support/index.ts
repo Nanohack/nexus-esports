@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
         imageUrl = candidate.toString();
       } catch { return json({ error: "Please upload your own Nexus support screenshot again." }, 400); }
     }
-    const fallback = () => json({ answer: help.quickAnswer(question, Boolean(imageUrl)), mode: "quick-guide" });
+    const fallback = () => { const urdu=/[\\u0600-\\u06ff]/.test(question); const roman=/\\b(hai|hain|kya|kyun|kaise|kese|kesy|mujhe|mera|meri|mere|kar|karo|krdo|jani|nahi|nhi|ye|aur|apna|apni|batao|btao)\\b/i.test(question); return json({answer:urdu?"لائیو AI عارضی طور پر دستیاب نہیں ہے۔ دوبارہ کوشش کریں یا سپورٹ سینٹر سے رابطہ کریں۔":roman?"Live AI filhal available nahi hai. Dobara try karein ya Support Center use karein.":help.quickAnswer(question,Boolean(imageUrl)),mode:"quick-guide"}); };
     const groqKey = Deno.env.get("GROQ_API_KEY");
     if (!groqKey) return fallback();
     let upcoming: any[] | null = null;
