@@ -1057,7 +1057,7 @@ function npRenderIdentity(p){
   npMetric(social,"Followers",p?.followers,"♟","cyan",p?()=>socialOpenConnections(p.player_id,"followers"):null);
   npMetric(social,"Following",p?.following,"♧","violet",p?()=>socialOpenConnections(p.player_id,"following"):null);
   npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
-  if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private in player search.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
+  if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
   if(actions){
     npButton(actions,"Edit profile",()=>openProfile("Settings"),"np-primary");
     npButton(actions,"Share profile",async()=>{
@@ -1120,15 +1120,14 @@ function npRenderSettings(p){
   make("small","3–30 letters, numbers or underscores. Other players cannot use the same username.",root,"social-muted");
   const uid=arenaInput(root,"Free Fire UID",p?.free_fire_uid||meta.free_fire_uid||"","text",24);uid.inputMode="numeric";
   const team=arenaInput(root,"Preferred tournament team name",meta.team_name||"","text",40);make("small","Team names are checked for uniqueness when you create a squad or enter a tournament.",root,"social-muted");
-  npButton(root,"Upload profile picture",()=>uploadPicture("photo"),"np-outline");
-  npButton(root,"Upload team logo",()=>uploadPicture("team_logo"),"np-outline");
+  const photos=make("div","",root,"np-edit-photos");npButton(photos,"📷 Change profile picture",()=>uploadPicture("photo"),"np-outline");npButton(photos,"Change team logo",()=>uploadPicture("team_logo"),"np-outline");
   let bio,frame,visible,looking;
   if(p){
     bio=arenaInput(root,"Short bio",p.bio||"","textarea",180);
     const label=make("label","Profile frame",root,"arena-field");frame=make("select","",label);
     ["cyan","violet","gold"].forEach(v=>{const o=make("option",v,frame);o.value=v;});frame.value=p.frame||"cyan";
     const flag=(label,checked)=>{const l=make("label","",root,"arena-check"),cb=make("input","",l);cb.type="checkbox";cb.checked=!!checked;make("span",label,l);return cb;};
-    visible=flag("Show my profile in player search and let signed-in players view my profile, squad and connections",p.visible);looking=flag("Looking for teammates",p.looking);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;};
+    const privacy=make("div","",root,"np-privacy-card");make("strong","Profile visibility",privacy);const privacyHint=make("small","",privacy);const updateVisibility=()=>{privacyHint.textContent=visible.checked?"Public: players can find your profile, squad and connections.":"Private: your profile is hidden from player search and public profile views.";};visible=flag("Enable profile visibility",p.visible);privacy.appendChild(visible.parentElement);looking=flag("Looking for teammates",p.looking);privacy.appendChild(looking.parentElement);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;updateVisibility();};updateVisibility();
   }
   const status=make("p","",root,"np-feedback");status.setAttribute("role","status");
   const save=npButton(root,"Save profile",async()=>{
@@ -1139,7 +1138,7 @@ function npRenderSettings(p){
     try{if(p)await arenaCall("save_profile",{alias:name.value.trim(),username:username.value.trim().toLowerCase(),free_fire_uid:uid.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});
       const {data,error}=await db.auth.updateUser({data:{display_name:name.value.trim(),team_name:team.value.trim(),free_fire_uid:uid.value.trim()}});if(error)throw error;currentUser=data.user;await openProfile("Overview");
     }catch(e){status.textContent=e.message||"Could not save profile.";}finally{save.disabled=false;}
-  },"np-primary");
+  },"np-primary");save.classList.add("np-save-profile");
 }
 async function openProfile(view="Overview"){
   if(!currentUser)return;
@@ -1148,10 +1147,10 @@ async function openProfile(view="Overview"){
   profileView=view;
   const owner=currentUser.id,version=++profileLoadVersion;
   showPage("profile");
-  const tabs=npEl("npTabBar");tabs.replaceChildren();
+  const profile=npEl("profile");profile.classList.toggle("np-edit-mode",view==="Settings");npEl("npBack").setAttribute("aria-label",view==="Settings"?"Back to profile":"Back");profile.querySelector(".np-heading h2").textContent=view==="Settings"?"EDIT PROFILE":"PROFILE";const tabs=npEl("npTabBar");tabs.replaceChildren();
   for(const [name,label] of [["Overview","Overview"],["My Matches","Matches"],["Achievements","Awards"],["Squad","Squad"]]){const b=npButton(tabs,label,()=>openProfile(name),name===view?"active":"");b.setAttribute("aria-pressed",String(name===view));}
   for(const [name,id] of [["Overview","npOverview"],["My Matches","npMatches"],["Achievements","npAchievements"],["Squad","npSquad"],["Settings","npSettings"]])npEl(id).hidden=name!==view;
-  npEl("npBack").onclick=()=>{if(history.state?.nexusPlayer?.page==="profile"&&history.length>1)history.back();else showPage("home");};
+  npEl("npBack").onclick=()=>{if(profileView==="Settings"){openProfile("Overview");return;}if(history.state?.nexusPlayer?.page==="profile"&&history.length>1)history.back();else showPage("home");};
   npEl("npGear").onclick=()=>openProfile(view==="Settings"?"Overview":"Settings");
   npEl("npViewAll").onclick=()=>openProfile("My Matches");
   npEl("npCalendar").onclick=()=>showPage("matchCalendar");
