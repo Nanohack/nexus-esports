@@ -141,7 +141,7 @@ document.addEventListener("pointerdown", event => {
   const notificationOverlay = document.querySelector("#consent.notification-overlay");
   if (notificationOverlay) {
     const notificationPanel = notificationOverlay.querySelector('.glass[aria-label="Notifications"]');
-    const notificationBell = document.querySelector('header button[aria-label^="Notifications"]');
+    const notificationBell = document.querySelector("#sidebar .sidebar-notifications");
     if (!notificationPanel?.contains(event.target) &&
         !notificationBell?.contains(event.target)) {
       notificationOverlay.closeNexusNotifications?.();
@@ -976,8 +976,8 @@ db.auth.onAuthStateChange((event, session) => {
 // Unified player profile, Player Hub and squad.
 document.querySelector("main").insertAdjacentHTML("beforeend", `
 <div id="profile" class="page hidden np-profile">
-  <div class="np-heading"><button type="button" id="npBack" aria-label="Back">‹</button><h2>MY PROFILE</h2><button type="button" id="npGear" aria-label="Edit profile settings">⚙</button></div>
-  <section class="np-card np-identity"><div id="pInfo"></div><div id="npSocial" class="np-social"></div></section>
+  <div class="np-heading"><button type="button" id="npBack" aria-label="Back">‹</button><h2>PROFILE</h2><button type="button" id="npGear" aria-label="Edit profile settings">⚙</button></div>
+  <section class="np-card np-identity"><div id="pInfo"></div><div id="npSocial" class="np-social"></div><div id="npProfileActions" class="np-profile-actions"></div></section>
   <section id="npSquadSummary" class="np-card np-squad-summary"></section>
   <nav id="npTabBar" class="np-tabbar" aria-label="Profile sections"></nav>
   <div id="npOverview" class="np-view"><div id="pStats" class="np-metrics"></div><section id="npPlayerId" class="np-card np-player-id"></section><section class="np-card np-history"><div class="np-section-title"><h3>MATCH HISTORY</h3><button type="button" id="npViewAll">View All ›</button></div><div id="npRecent"></div></section></div>
@@ -1041,6 +1041,7 @@ async function npCopy(value,what){try{await navigator.clipboard.writeText(value)
 function npRenderIdentity(p){
   const info=npEl("pInfo"),social=npEl("npSocial"),meta=currentUser.user_metadata||{},handle=currentUser.email?.split("@")[0]||"player";
   info.replaceChildren();social.replaceChildren();
+  const actions=npEl("npProfileActions");if(actions)actions.replaceChildren();
   const name=p?.alias||meta.display_name||meta.full_name||handle;
   const row=make("div","",info,"np-person");
   const avatar=make("div","",row,"np-avatar np-frame-"+(p?.frame||"cyan"));
@@ -1057,6 +1058,14 @@ function npRenderIdentity(p){
   npMetric(social,"Following",p?.following,"♧","violet",p?()=>socialOpenConnections(p.player_id,"following"):null);
   npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
   if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private in player search.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
+  if(actions){
+    npButton(actions,"Edit profile",()=>openProfile("Settings"),"np-primary");
+    npButton(actions,"Share profile",async()=>{
+      const shareText=[name,p?.username?"@"+p.username:"",p?.player_code?"Nexus ID: "+p.player_code:""].filter(Boolean).join(" • ");
+      try{if(navigator.share)await navigator.share({title:"Nexus Esports profile",text:shareText});else await npCopy(shareText,"Profile details");}
+      catch(error){if(error?.name!=="AbortError")await npCopy(shareText,"Profile details");}
+    },"np-outline");
+  }
 }
 function npRenderSquadSummary(team,brand,unavailable=false){
   if(!currentUser)return;
@@ -1114,7 +1123,6 @@ function npRenderSettings(p){
   const team=arenaInput(root,"Preferred tournament team name",meta.team_name||"","text",40);make("small","Team names are checked for uniqueness when you create a squad or enter a tournament.",root,"social-muted");
   npButton(root,"Upload profile picture",()=>uploadPicture("photo"),"np-outline");
   npButton(root,"Upload team logo",()=>uploadPicture("team_logo"),"np-outline");
-  renderPhoneAlertControls(root);
   let bio,frame,visible,looking;
   if(p){
     bio=arenaInput(root,"Short bio",p.bio||"","textarea",180);
@@ -1142,7 +1150,7 @@ async function openProfile(view="Overview"){
   const owner=currentUser.id,version=++profileLoadVersion;
   showPage("profile");
   const tabs=npEl("npTabBar");tabs.replaceChildren();
-  for(const name of ["Overview","My Matches","Achievements"]){const b=npButton(tabs,name,()=>openProfile(name),name===view?"active":"");b.setAttribute("aria-pressed",String(name===view));}
+  for(const [name,label] of [["Overview","Overview"],["My Matches","Matches"],["Achievements","Awards"],["Squad","Squad"]]){const b=npButton(tabs,label,()=>openProfile(name),name===view?"active":"");b.setAttribute("aria-pressed",String(name===view));}
   for(const [name,id] of [["Overview","npOverview"],["My Matches","npMatches"],["Achievements","npAchievements"],["Squad","npSquad"],["Settings","npSettings"]])npEl(id).hidden=name!==view;
   npEl("npBack").onclick=()=>{if(history.state?.nexusPlayer?.page==="profile"&&history.length>1)history.back();else showPage("home");};
   npEl("npGear").onclick=()=>openProfile(view==="Settings"?"Overview":"Settings");
@@ -1220,8 +1228,11 @@ function npRenderHistory(entries,rooms,tab){
 
 const headerBar = document.querySelector("header");
 const logoutButton = headerBar.lastElementChild;
-make("button", "🔔", headerBar);
-headerBar.appendChild(logoutButton);
+const sidebar = document.getElementById("sidebar");
+const bell = make("button","🔔  Notifications",sidebar,"sidebar-notifications");
+bell.type="button";
+bell.setAttribute("aria-label","Notifications");
+sidebar.insertBefore(bell,sidebar.children[1]||null);
 
 const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
 nav.setAttribute("aria-label", "Quick navigation");
@@ -1283,8 +1294,7 @@ function showHome(upcoming) {
 
 // Notifications use current registration state and private room publications.
 // Room credentials are fetched only from the RLS-protected table, never stored locally.
-const bell = [...document.querySelectorAll("header button")].find(b => b.textContent === "🔔");
-bell.setAttribute("aria-label", "Notifications");
+// Notifications live in the main sidebar; the header stays focused on account actions.
 
 
 async function myMatchRooms() {
