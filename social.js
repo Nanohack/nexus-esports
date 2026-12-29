@@ -7,7 +7,7 @@ const socialEl=id=>document.getElementById(id);
 const socialActive=(page,owner)=>!!owner&&currentUser?.id===owner&&!!socialEl(page)&&!socialEl(page).classList.contains("hidden");
 function socialBack(){if(history.state?.nexusPlayer?.owner===currentUser?.id&&history.length>1)history.back();else showPage("home");}
 function socialIcon(parent,type){
-  const paths={search:"M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z",follow:"M16 21v-2a6 6 0 0 0-12 0v2m10-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm3 4h6m-3-3v6",view:"M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"};
+  const paths={search:"M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z",follow:"M16 21v-2a6 6 0 0 0-12 0v2m10-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm3 4h6m-3-3v6",view:"M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",people:"M3 21v-2a6 6 0 0 1 12 0v2M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm5-4a4 4 0 0 1 0 8m-1 3a5 5 0 0 1 5 5v1"};
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",paths[type]);svg.appendChild(path);parent.appendChild(svg);
 }
 function socialButton(parent,label,fn,cls="",icon){
@@ -21,14 +21,14 @@ function socialAvatar(parent,p,cls="social-avatar"){
 }
 function socialFeedback(parent,text,cls="social-feedback"){const el=make("p",text,parent,cls);el.setAttribute("role","status");return el;}
 async function socialToggle(p,button,onChange,feedback){
-  if(p.is_self||!currentUser)return;
+  if(p.is_self||!currentUser||(p.private&&!p.is_following))return;
   const owner=currentUser.id,key=owner+":"+p.player_id;
   if(socialFollowBusy.has(key))return;
   socialFollowBusy.add(key);button.disabled=true;feedback.textContent="";
   try{
     await arenaCall("follow",{id:p.player_id,on:!p.is_following});
     if(currentUser?.id!==owner)return;
-    const fresh=await arenaCall("social_profile",{id:p.player_id});
+    const fresh=p.private?{...p,is_following:false}:await arenaCall("social_profile",{id:p.player_id});
     if(currentUser?.id!==owner)return;
     await onChange(fresh);
   }catch(e){if(feedback.isConnected)feedback.textContent=e.message||"Could not update follow. Try again.";}
@@ -40,15 +40,15 @@ function socialCard(parent,p,{onOpen,onChanged}={}){
     card.replaceChildren();
     socialAvatar(card,player);
     const detail=make("div","",card,"social-result-detail");
-    const name=make("div","",detail,"social-result-name");make("strong",player.alias,name);make("span","Lv. "+arenaLevel(player.stats).level,name,"social-level");
-    make("small",player.followers+" Followers • "+player.following_count+" Following",detail,"social-result-count");
+    const name=make("div","",detail,"social-result-name");make("strong",player.alias,name);if(!player.private)make("span","Lv. "+arenaLevel(player.stats).level,name,"social-level");
+    if(player.private)make("small","Private profile",detail,"social-result-count");else {make("small",player.followers+" Followers • "+player.following_count+" Following",detail,"social-result-count");if(player.player_code)make("small",player.player_code,detail,"social-result-squad");}
     if(player.squad?.name)make("small",player.squad.name,detail,"social-result-squad");
     const actions=make("div","",card,"social-result-actions");
     const info=socialFeedback(card,"");
-    if(!player.is_self){
-      const btn=socialButton(actions,player.is_following?"Following":"Follow",()=>socialToggle(player,btn,async fresh=>{if(!card.isConnected)return;render(fresh);if(onChanged)await onChanged(fresh,card);},info),player.is_following?"social-outline":"social-primary",player.is_following?null:"follow");btn.setAttribute("aria-label",player.is_following?"Unfollow "+player.alias:"Follow "+player.alias);
-    }else make("span","You",actions,"social-you");
-    socialButton(actions,"View",()=>onOpen?onOpen(player):socialOpenProfile(player.player_id),"social-outline","view");
+    if(!player.is_self&&(!player.private||player.is_following)){
+      const btn=socialButton(actions,player.is_following?(player.private?"Unfollow":"Following"):"Follow",()=>socialToggle(player,btn,async fresh=>{if(!card.isConnected)return;render(fresh);if(onChanged)await onChanged(fresh,card);},info),player.is_following?"social-outline":"social-primary",player.is_following?null:"follow");btn.setAttribute("aria-label",player.is_following?"Unfollow "+player.alias:"Follow "+player.alias);
+    }else if(player.is_self)make("span","You",actions,"social-you");
+    if(!player.private)socialButton(actions,"View",()=>onOpen?onOpen(player):socialOpenProfile(player.player_id),"social-outline","view");
   };
   render(p);return card;
 }
@@ -148,7 +148,7 @@ function socialRenderProfile(p){
   else socialButton(buttons,"My profile",()=>openProfile("Overview"),"social-outline");
   if(p.squad){const squad=make("section","",root,"np-card np-squad-summary");make("h3","SQUAD",squad);const line=make("div","",squad,"np-squad-row");const logo=make("div","",line,"np-squad-logo");npImage(logo,p.squad.logo,p.squad.name);const info=make("div","",line,"np-squad-detail");make("strong",p.squad.name,info);make("small",p.squad.role+" • "+p.squad.members+"/5 members",info);}
   const stats=make("div","",root,"np-metrics");socialMetric(stats,"Matches",p.stats?.played,"⚔","cyan");socialMetric(stats,"Kills",p.stats?.kills,"◎","violet");socialMetric(stats,"Points",p.stats?.points,"◆","gold");socialMetric(stats,"Level",lv.level,"★","cyan");
-  const id=make("section","",root,"np-card np-player-id"),info=make("div","",id,"np-id-details");make("h3","DIGITAL PLAYER ID",info);make("code",p.player_id,info);socialButton(id,"Copy",async()=>{try{await navigator.clipboard.writeText(p.player_id);feedback.textContent="Player ID copied."; }catch{window.prompt("Copy player ID",p.player_id);}},"social-outline");
+  const id=make("section","",root,"np-card np-player-id"),info=make("div","",id,"np-id-details");make("h3","DIGITAL PLAYER ID",info);make("code",p.player_code||p.player_id,info);socialButton(id,"Copy",async()=>{const value=p.player_code||p.player_id;try{await navigator.clipboard.writeText(value);feedback.textContent="Player ID copied."; }catch{window.prompt("Copy player ID",value);}},"social-outline");
 }
 async function socialLoadProfile(){
   const root=socialEl("socialProfileContent"),owner=currentUser?.id,id=socialPlayerId,version=++socialProfileVersion;
@@ -175,7 +175,7 @@ async function socialLoadConnections(){
       if(request!==seq||!alive())return;
       title.textContent=p.alias;tabButtons.followers.textContent=p.followers+" Followers";tabButtons.following.textContent=p.following_count+" Following";
       for(const player of result.rows)socialCard(list,player,{onChanged:async()=>{if(alive())await load(true);}});
-      offset=start+result.rows.length;more.hidden=!result.has_more;status.textContent=offset?"":kind==="followers"?"No public followers yet.":"Not following any public players yet.";
+      offset=start+result.rows.length;more.hidden=!result.has_more;const total=kind==="followers"?p.followers:p.following_count;status.textContent=!result.has_more&&offset<total?"Private connections are included in the count but hidden from other players.":offset?"":kind==="followers"?"No followers yet.":"Not following any players yet.";
     }catch(e){if(request===seq&&alive())status.textContent=e.message||"Connections unavailable.";}
     finally{if(request===seq&&alive())more.disabled=false;}
   };

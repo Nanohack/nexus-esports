@@ -1050,8 +1050,8 @@ function npRenderOverview(p,entries){
   npMetric(stats,"Kills",p?.stats?.kills,"◎","violet");
   npMetric(stats,"Points",p?.stats?.points,"◆","gold");
   npMetric(stats,"Level",p?arenaLevel(p.stats).level:null,"★","cyan");
-  const info=make("div","",id,"np-id-details");make("h3","DIGITAL PLAYER ID",info);make("code",p?.player_id||"Unavailable",info);
-  if(p?.player_id)npButton(id,"▣ Copy",()=>npCopy(p.player_id,"Player ID"),"np-outline");
+  const info=make("div","",id,"np-id-details");make("h3","DIGITAL PLAYER ID",info);make("code",p?.player_code||p?.player_id||"Unavailable",info);
+  if(p?.player_id)npButton(id,"▣ Copy",()=>npCopy(p.player_code||p.player_id,"Player ID"),"np-outline");
   const rows=(p?.history||[]).slice().sort((a,b)=>Date.parse(b.match_date)-Date.parse(a.match_date)).slice(0,3);
   if(!rows.length)make("p",p?"No official match results yet.":"Match results unavailable.",recent,"np-empty");
   for(const m of rows){
@@ -1254,9 +1254,18 @@ function roomDetails(parent, room) {
   make("p", "Password: " + room.room_password, detail);
 }
 
-let notificationBusy = false;
+let notificationBusy = false,notificationPendingOpen=false;
+function showNexusSocialToast(notice,count,owner){
+  document.getElementById("nexusSocialToast")?.remove();
+  const toast=make("div","",document.body,"social-activity-toast");toast.id="nexusSocialToast";toast.setAttribute("role","status");
+  const icon=make("div","",toast,"social-notice-icon "+(notice.social.kind==="follow"?"cyan":"violet"));socialIcon(icon,notice.social.kind==="follow"?"follow":"people");
+  const detail=make("div","",toast,"social-toast-detail");make("strong",count>1?count+" new notifications":notice.support.title,detail);make("small",notice.support.body,detail);
+  socialButton(toast,"Open",()=>{toast.remove();if(currentUser?.id===owner)checkNotifications(true);},"social-outline");
+  setTimeout(()=>toast.remove(),6500);
+}
 async function checkNotifications(open) {
-  if (!currentUser || notificationBusy) return;
+  if(!currentUser)return;
+  if(notificationBusy){if(open)notificationPendingOpen=true;return;}
   notificationBusy = true;
   const userId = currentUser.id;
   try {
@@ -1289,9 +1298,14 @@ async function checkNotifications(open) {
     if (userId !== currentUser?.id) return;
     notices.unshift(...support.map(n => ({key:n.id, support:n})));
     try {const n=JSON.parse(settings.site_announcement||"null");const items=Array.isArray(n?.history)?n.history:(n?.id?[n]:[]);notices.unshift(...items.filter(a=>a?.id&&a.title&&a.body).map(a=>({key:"announcement:"+a.id,support:a,announcement:true})));}catch{}
-    const {data: queuedNotices,error:queuedError} = await db.from("nexus_notices").select("id,kind,title,body,created_at").or("user_id.is.null,user_id.eq."+userId).order("created_at",{ascending:false}).limit(100);
+    let queuedResult=await db.from("nexus_notices").select("id,kind,title,body,created_at,action_ref").or("user_id.is.null,user_id.eq."+userId).order("created_at",{ascending:false}).limit(100);
+    // During a rolling update the previous schema is still supported.
+    if(queuedResult.error?.code==="42703"||queuedResult.error?.code==="PGRST204")queuedResult=await db.from("nexus_notices").select("id,kind,title,body,created_at").or("user_id.is.null,user_id.eq."+userId).order("created_at",{ascending:false}).limit(100);
+    const {data:queuedNotices,error:queuedError}=queuedResult;
     if (userId !== currentUser?.id) return;
-    if (!queuedError) notices.unshift(...(queuedNotices||[]).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true})));
+    if (!queuedError) notices.unshift(...(queuedNotices||[]).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true,social:["follow","squad_join","squad_leave"].includes(n.kind)?{kind:n.kind,ref:n.action_ref}:null})));
+    const newSocial=nexusNoticeSnapshotUser===userId&&nexusNoticeSnapshot?notices.filter(n=>n.social&&!seen.includes(n.key)&&!nexusNoticeSnapshot.has(n.key)):[];
+    if(newSocial.length&&document.visibilityState==="visible"&&!open&&!document.getElementById("consent"))showNexusSocialToast(newSocial[0],newSocial.length,userId);
     updateNoticeSound(notices,userId);
     const unread = notices.filter(n => !seen.includes(n.key));
     bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
@@ -1308,7 +1322,12 @@ async function checkNotifications(open) {
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", "Notifications");
-    make("h2", "Notifications", box);
+    const heading=make("div","",box,"social-notice-heading");
+    make("h2","Notifications",heading);if(unread.length)make("span",unread.length+" new",heading,"social-notice-count");
+    const closeNotices=()=>{
+      try {const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]),...seen,...notices.map(n=>n.key)])]));}catch{}
+      bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
+    };
     renderNoticeSound(box);
     if (settings.vapid_public && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window) {
       const pushButton = make("button", Notification.permission === "granted" ? "Refresh phone notifications" : "Enable phone notifications", box, "secondary notification-push-action");
@@ -1318,7 +1337,23 @@ async function checkNotifications(open) {
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
     notices.forEach(n => {
-      const card = make("div", "", box, "notification-card");
+      const card = make("div", "", box, "notification-card"+(n.social?" social-notice-card":""));
+      if(n.social){
+        const icon=make("div","",card,"social-notice-icon "+(n.social.kind==="follow"?"cyan":"violet"));icon.setAttribute("aria-hidden","true");socialIcon(icon,n.social.kind==="follow"?"follow":"people");
+        const content=make("div","",card,"social-notice-content");
+        const title=make("div","",content,"social-notice-title");make("b",n.support.title,title);if(!seen.includes(n.key))make("small","New",title,"notification-new");
+        make("p",n.support.body,content);if(n.support.when)make("small",new Date(n.support.when).toLocaleString(),content,"social-notice-time");
+        const actions=make("div","",content,"social-notice-actions");
+        if(n.social.kind==="follow"&&n.social.ref){
+          const msg=make("p","",content,"social-feedback");
+          socialButton(actions,"View profile",()=>{closeNotices();socialOpenProfile(n.social.ref);},"social-outline");
+          const back=socialButton(actions,"Follow back",async()=>{if(back.disabled)return;back.disabled=true;try{await arenaCall("follow",{id:n.social.ref,on:true});if(back.isConnected){back.textContent="Following ✓";msg.textContent="Followed successfully.";}}catch(e){if(back.isConnected){back.disabled=false;msg.textContent=e.message||"Player is unavailable.";}}},"social-primary");
+          // Do not display a misleading follow-back action for someone already followed.
+          const noticeOwner=userId;
+          arenaCall("social_profile",{id:n.social.ref}).then(p=>{if(back.isConnected&&currentUser?.id===noticeOwner&&p.is_following){back.disabled=true;back.textContent="Following ✓";}}).catch(()=>{if(back.isConnected)back.hidden=true;});
+        }else if(n.social.kind!=="follow")socialButton(actions,"View squad",()=>{closeNotices();openProfile("Squad");},"social-outline");
+        return;
+      }
       if (!seen.includes(n.key)) make("small", "New", card, "notification-new");
       if (n.support) {
         make("b", n.support.title, card);
@@ -1341,17 +1376,11 @@ async function checkNotifications(open) {
         }
       }
     });
-    make("button", "Close", box).onclick = () => {
-      try { const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]), ...seen, ...notices.map(n => n.key)])])); } catch {}
-      bell.textContent = "🔔";
-      bell.classList.remove("has-unread");
-      bell.setAttribute("aria-label", "Notifications");
-      overlay.remove();
-    };
+    make("button","Mark read & close",box).onclick=closeNotices;
   } catch (error) {
     console.warn("Notification bell refresh failed:",error);
     if (open) alert("Could not load notifications. Try again.");
-  } finally { notificationBusy = false; }
+  } finally { notificationBusy=false;if(notificationPendingOpen){notificationPendingOpen=false;setTimeout(()=>checkNotifications(true),0);} }
 }
 
 bell.onclick = () => checkNotifications(true);

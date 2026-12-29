@@ -23,7 +23,9 @@ async function pages(factory) {
 async function processJob(db, job, pushReady) {
   const {kind}=job;
   let title=job.title,body=job.body,users=job.target_user?[job.target_user]:null;
-  if(kind!=="announcement"){
+  const social=["follow","squad_join","squad_leave"].includes(kind);
+  if(social){if(!job.target_user)return {state:"cancelled",last_error:"Social notice requires a recipient"};}
+  else if(kind!=="announcement"){
     const t=await get(db.from("tournaments").select("id,name,match_date,deleted").eq("id",job.tournament_id).maybeSingle());
     if(!t||t.deleted)return {state:"cancelled",last_error:"Tournament removed"};
     if(kind==="reminder"){
@@ -56,7 +58,7 @@ async function processJob(db, job, pushReady) {
   if(users){for(let i=0;i<users.length;i+=100)devices.push(...await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").in("user_id",users.slice(i,i+100)).order("endpoint")));}
   else devices=await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").order("endpoint"));
   const unique=[...new Map(devices.map(d=>[d.endpoint,d])).values()];
-  const payload=JSON.stringify({title,body,url:kind==="room"||kind==="result"?"/?page=profile":"/",tag:"nexus-"+job.id});
+  const payload=JSON.stringify({title,body,url:social?"/?page=notifications":kind==="room"||kind==="result"?"/?page=profile":"/",tag:"nexus-"+job.id});
   let sent=0,failed=0;
   for(let i=0;i<unique.length;i+=20){
     const results=await Promise.allSettled(unique.slice(i,i+20).map(async d=>{

@@ -32,12 +32,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="arena.css?v=1">
     <link rel="stylesheet" href="profile.css?v=20261229-neon">
-    <link rel="stylesheet" href="social.css?v=20261229-search">
+    <link rel="stylesheet" href="social.css?v=20261229-social-notices">
   <link rel="stylesheet" href="/android-download.css?v=2">
-  <script defer src="arena.js?v=20261229-search"></script>
-  <script defer src="social.js?v=20261229-search"></script>
+  <script defer src="arena.js?v=20261229-social-notices"></script>
+  <script defer src="social.js?v=20261229-social-notices"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <script defer src="script.js?v=20261229-search"></script>
+  <script defer src="script.js?v=20261229-social-notices"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
@@ -332,7 +332,7 @@
 <script id="nexus-auto-update">
 (() => {
   // Check static release assets, without contacting the database or changing auth.
-  const paths = ["/index.html", "/style.css", "/arena.css", "/arena.js", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
+  const paths = ["/index.html", "/style.css", "/arena.css", "/arena.js", "/social.js", "/social.css", "/profile.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
   const versions = new Map();
   const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "matchCalendar", "help", "community", "privacy"]);
   let checking = false;
