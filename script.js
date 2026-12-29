@@ -7,7 +7,7 @@ let currentUser = null;
 let selectedTournament = null;
 let allTournaments = [];
 let tournamentLoadVersion = 0, playerDashboardVersion = 0, profileLoadVersion = 0;
-let profileHistoryTab = "All";
+let profileHistoryTab = "All", profileView = "Overview";
 function activeTournament(t) { return t?.deleted === false; }
 function upcomingEntry(e) { return activeTournament(e.tournaments) && timeStatus(e.tournaments.match_date) === "upcoming"; }
 
@@ -42,6 +42,7 @@ let nexusRestoringRoute = false;
 let nexusRegistrationDraft = null;
 function nexusRoute(page) {
   const route = { owner: currentUser.id, page };
+  if (page === "profile") route.view = profileView;
   if (page === "arenaTournament") route.tournament = arenaSelected;
   if (page === "registration") route.mode = selectedMode;
   if (page === "playerForm" || page === "payment") route.draft = nexusRegistrationDraft;
@@ -52,7 +53,7 @@ function nexusRememberPage(page) {
   const next = nexusRoute(page);
   const previous = history.state?.nexusPlayer;
   if (previous?.owner === next.owner && previous.page === next.page &&
-      previous.tournament === next.tournament && previous.draft === next.draft) {
+      previous.tournament === next.tournament && previous.draft === next.draft && previous.view === next.view) {
     history.replaceState({...history.state, nexusPlayer: next}, "");
     return;
   }
@@ -61,6 +62,7 @@ function nexusRememberPage(page) {
 function nexusRestorePage(route) {
   if (!currentUser || route?.owner !== currentUser.id) return;
   let page = route.page;
+  if(page==="mySquad"||page==="arenaPlayer"){route={...route,view:page==="mySquad"?"Squad":"Achievements"};page="profile";}
   if (!document.getElementById(page)?.classList.contains("page")) page = "home";
   // A registration form only belongs to its current in-memory draft.
   if (["playerForm","payment"].includes(page) &&
@@ -71,7 +73,7 @@ function nexusRestorePage(route) {
   nexusRestoringRoute = true;
   try {
     if (page === "arenaTournament") arenaShowTournament(route.tournament).catch(console.warn);
-    else if (page === "profile") openProfile().catch(console.warn);
+    else if (page === "profile") openProfile(route.view || "Overview").catch(console.warn);
     else if (page === "nexusAiPage") openNexusAI();
     else if (page === "leaderboard") { showPage(page); if(typeof loadSeasonLeaderboard === "function") loadSeasonLeaderboard(); }
     else if (page === "registration") browseMode(["All","Solo","Duo","Squad","Clash Squad"].includes(route.mode) ? route.mode : "All");
@@ -90,6 +92,9 @@ window.addEventListener("popstate", event => {
 });
 
 function showPage(id) {
+  if(id === "mySquad") return openProfile("Squad");
+  if(id === "arenaPlayer") return openProfile("Achievements");
+  if(id === "profile" && !currentUser) return;
   const target = document.getElementById(id);
   if (!target) return;
   nexusRememberPage(id);
@@ -106,8 +111,6 @@ function showPage(id) {
   window.scrollTo(0, 0);
   if ((id === "support" || id === "nexusAiPage") && currentUser) loadSupportTickets();
   if (id === "matchCalendar") renderMatchCalendar();
-  if (id === "mySquad") loadSquad();
-  if (id === "arenaPlayer") arenaLoadPlayer();
   if (id === "arenaDirectory") arenaLoadDirectory();
   if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
@@ -407,13 +410,13 @@ async function loadPlayerDashboard() {
   const candidates = entries.filter(upcomingEntry).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
   const next = candidates.find(e=>e.status==="approved") || candidates[0];
   const title=document.getElementById("nextMatchName"), date=document.getElementById("nextMatchDate"), timer=document.getElementById("nextMatchTimer"), action=document.getElementById("nextMatchAction"), art=document.getElementById("nextMatchArtwork");
-  if (!next) { const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)delete matchPanel.dataset.matchTimestamp; if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML="<button class=primary onclick=openProfile()>View My Matches →</button>"; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
+  if (!next) { const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)delete matchPanel.dataset.matchTimestamp; if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML=`<button class="primary" onclick="openProfile('My Matches')">View My Matches →</button>`; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
   else {
     const t=next.tournaments, start=Date.parse(t.match_date); const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)matchPanel.dataset.matchTimestamp=String(start); if(title)title.textContent=t.name||"Tournament match"; if(date)date.textContent=new Date(start).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+" • "+(next.status||"Registration");
     if(art){art.replaceChildren();if(t.image_url&&/^https?:\/\//i.test(t.image_url)){const img=document.createElement("img");img.src=t.image_url;img.alt=t.name||"Tournament artwork";art.appendChild(img)}else art.innerHTML="<span>⚡ NEXUS ARENA</span>"}
     const remain=Math.max(0,start-Date.now()), values=[[Math.floor(remain/86400000),"Days"],[Math.floor(remain%86400000/3600000),"Hours"],[Math.floor(remain%3600000/60000),"Mins"],[Math.floor(remain%60000/1000),"Secs"]];
     if(timer){timer.replaceChildren();values.forEach(([v,label])=>{const part=document.createElement("div");part.className="countdown-part";const strong=document.createElement("strong");strong.textContent=String(v).padStart(2,"0");const small=document.createElement("small");small.textContent=label;part.append(strong,small);timer.appendChild(part)})}
-    if(action){action.replaceChildren();const btn=document.createElement("button");btn.className="primary";const open=Date.now()>=start-1800000&&Date.now()<start;if(next.status==="approved"&&next.checked_in_at){btn.textContent="✓ You are checked in";btn.disabled=true}else if(next.status==="approved"&&open){btn.textContent="Check in — Ready →";btn.onclick=async()=>{btn.disabled=true;const {data,error}=await db.rpc("cms_check_in",{p_entry:next.id});if(error){alert(error.message);btn.disabled=false;return}btn.textContent="✓ You are checked in";btn.disabled=true}}else{btn.textContent="View Match Details →";btn.onclick=()=>openProfile()}action.appendChild(btn);const small=document.createElement("small");small.className="nexus-entry-status";small.textContent=next.status==="approved"?(open?"Check-in is open":"Approved entry"):"Registration: "+(next.status||"pending");action.appendChild(small)}
+    if(action){action.replaceChildren();const btn=document.createElement("button");btn.className="primary";const open=Date.now()>=start-1800000&&Date.now()<start;if(next.status==="approved"&&next.checked_in_at){btn.textContent="✓ You are checked in";btn.disabled=true}else if(next.status==="approved"&&open){btn.textContent="Check in — Ready →";btn.onclick=async()=>{btn.disabled=true;const {data,error}=await db.rpc("cms_check_in",{p_entry:next.id});if(error){alert(error.message);btn.disabled=false;return}btn.textContent="✓ You are checked in";btn.disabled=true}}else{btn.textContent="View Match Details →";btn.onclick=()=>openProfile("My Matches")}action.appendChild(btn);const small=document.createElement("small");small.className="nexus-entry-status";small.textContent=next.status==="approved"?(open?"Check-in is open":"Approved entry"):"Registration: "+(next.status||"pending");action.appendChild(small)}
   }
 }
 async function supportNotices(userId, ticketResult) {
@@ -874,10 +877,8 @@ document.getElementById("sidebar").innerHTML =
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
-  menuItem("arenaPlayer", "Player hub", "trophy") +
   menuItem("arenaDirectory", "Find teammates", "people") +
   menuItem("matchCalendar", "Match calendar", "rules") +
-  menuItem("mySquad", "My squad", "people") +
   `<div class="sub">` +
     menuItem("upcoming", "Upcoming") +
     menuItem("live", "Live") +
@@ -923,14 +924,21 @@ db.auth.onAuthStateChange((event, session) => {
   }
 });
 
-// My Profile
+// Unified player profile, Player Hub and squad.
 document.querySelector("main").insertAdjacentHTML("beforeend", `
-  <div id="profile" class="page hidden">
-    <div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h2>Player profile</h2></div></div>
-    <div class="glass profile-panel"><div id="pInfo"></div><div id="pStats" class="stats"></div><div id="pAchievements" class="profile-achievements"></div><div id="pButtons"></div></div>
-    <div class="section-heading"><h2>Tournament history &amp; results</h2></div>
-    <div id="pTabs"></div><div id="pHistory"></div>
-  </div>`);
+<div id="profile" class="page hidden np-profile">
+  <div class="np-heading"><button type="button" id="npBack" aria-label="Back">‹</button><h2>MY PROFILE</h2><button type="button" id="npGear" aria-label="Edit profile settings">⚙</button></div>
+  <section class="np-card np-identity"><div id="pInfo"></div><div id="npSocial" class="np-social"></div></section>
+  <section id="npSquadSummary" class="np-card np-squad-summary"></section>
+  <nav id="npTabBar" class="np-tabbar" aria-label="Profile sections"></nav>
+  <div id="npOverview" class="np-view"><div id="pStats" class="np-metrics"></div><section id="npPlayerId" class="np-card np-player-id"></section><section class="np-card np-history"><div class="np-section-title"><h3>MATCH HISTORY</h3><button type="button" id="npViewAll">View All ›</button></div><div id="npRecent"></div></section></div>
+  <div id="npMatches" class="np-view" hidden><div class="np-section-title"><h3>MY MATCHES</h3><button type="button" id="npCalendar">Calendar ›</button></div><div id="pTabs"></div><div id="pHistory"></div></div>
+  <div id="npAchievements" class="np-view" hidden><section class="np-card"><h3>ACHIEVEMENTS</h3><div id="pAchievements" class="np-achievements"></div></section></div>
+  <div id="npSquad" class="np-view" hidden><div class="np-section-title"><h3>MY SQUAD</h3><button type="button" id="npSquadBack">Overview ›</button></div></div>
+  <div id="npSettings" class="np-view" hidden><section class="np-card"><h3>PROFILE SETTINGS</h3><div id="pButtons"></div></section></div>
+  <p id="npFeedback" role="status" class="np-feedback"></p>
+</div>`);
+document.getElementById("npSquad").appendChild(document.getElementById("squadContent"));
 
 function make(tag, text, parent, className) {
   const el = document.createElement(tag);
@@ -944,7 +952,7 @@ async function saveProfile(data) {
   const { data: result, error } = await db.auth.updateUser({ data });
   if (error) return alert(error.message);
   currentUser = result.user;
-  openProfile();
+  openProfile(profileView);
 }
 
 function uploadPicture(key) {
@@ -973,93 +981,136 @@ async function myEntries() {
   return data || [];
 }
 
-async function openProfile(tab = "All") {
-  if (!currentUser) return;
-  const version = ++profileLoadVersion, userId = currentUser.id;
-  profileHistoryTab = tab;
+let npSquadSequence=0;
+function npEl(id){return document.getElementById(id);}
+function npButton(parent,label,action,cls=""){const b=make("button",label,parent,cls);b.type="button";b.onclick=action;return b;}
+function npMetric(parent,label,value,icon,color){const c=make("div","",parent,"np-metric "+color);make("span",icon,c,"np-symbol");make("strong",value==null?"—":String(value),c);make("small",label,c);}
+function npInitials(name){return String(name||"Player").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();}
+function npImage(parent,url,name){if(url){const img=make("img","",parent);img.src=url;img.alt=name;img.onerror=()=>{img.remove();if(!parent.textContent)parent.textContent=npInitials(name);};}else make("span",npInitials(name),parent);}
+function npInviteCode(raw){const m=String(raw||"").trim().match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/ig);return m?.length===1?m[0].toLowerCase():null;}
+async function npCopy(value,what){try{await navigator.clipboard.writeText(value);npEl("npFeedback").textContent=what+" copied.";}catch{window.prompt("Copy "+what,value);}}
+function npRenderIdentity(p){
+  const info=npEl("pInfo"),social=npEl("npSocial"),meta=currentUser.user_metadata||{},handle=currentUser.email?.split("@")[0]||"player";
+  info.replaceChildren();social.replaceChildren();
+  const name=meta.display_name||meta.full_name||p?.alias||handle;
+  const row=make("div","",info,"np-person");
+  const avatar=make("div","",row,"np-avatar np-frame-"+(p?.frame||"cyan"));
+  npImage(avatar,meta.photo||meta.avatar_url||meta.picture,name);
+  const pic=npButton(avatar,"✎",()=>uploadPicture("photo"),"np-avatar-edit");pic.setAttribute("aria-label","Change profile picture");
+  const detail=make("div","",row,"np-person-detail");
+  make("h2",name,detail);
+  make("p","@"+handle,detail,"np-handle");
+  if(p?.bio)make("p",p.bio,detail,"np-bio");
+  if(meta.free_fire_uid)make("small","Free Fire UID: "+meta.free_fire_uid,detail,"np-uid");
+  if(p){const lv=arenaLevel(p.stats);make("span","Lv. "+lv.level,detail,"np-level");const xp=make("div","",detail,"np-xp");make("span","XP",xp);const bar=make("progress","",xp);bar.max=250;bar.value=lv.progress;bar.setAttribute("aria-label","XP toward next level");make("small",lv.progress+" / 250",xp);make("small",lv.xp+" XP total",detail,"np-xp-total");}
+  else make("small","Player progress unavailable",detail);
+  npMetric(social,"Followers",p?.followers,"♟","cyan");
+  npMetric(social,"Following",p?.following,"♧","violet");
+  npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
+}
+function npRenderSquadSummary(team,brand,unavailable=false){
+  if(!currentUser)return;
+  const root=npEl("npSquadSummary");root.replaceChildren();
+  make("h3","MY SQUAD",root);
+  if(unavailable){make("p","Squad unavailable. Try again.",root);npButton(root,"Retry",()=>openProfile("Squad"),"np-outline");return;}
+  const row=make("div","",root,"np-squad-row");
+  const logo=make("div","",row,"np-squad-logo");
+  npImage(logo,brand?.logo,team?.name||"Squad");
+  const detail=make("div","",row,"np-squad-detail");
+  make("strong",team?.name||"No squad yet",detail);
+  if(team){const cap=team.captain===currentUser.id,co=brand?.co_captain===currentUser.id;make("small",(cap?"Captain":co?"Co-captain":"Member")+" • "+team.members.length+"/5 members",detail);
+    const roster=make("div","",detail,"np-roster");
+    team.members.forEach(m=>{const item=make("span",npInitials(m.name),roster);item.title=m.name+(m.user_id===team.captain?" (Captain)":"");});
+  }else make("small","Create a team or join with an invite code.",detail);
+  const actions=make("div","",row,"np-squad-actions");
+  npButton(actions,team?"View Squad":"Create / Join",()=>openProfile("Squad"),"np-primary");
+  const code=team?.invite_code||brand?.invite_code;
+  if(code)npButton(actions,"Invite +",async()=>{if(navigator.share){try{await navigator.share({title:"Nexus Esports squad",text:"Join "+team.name+" with invite code: "+code});return;}catch(e){if(e.name==="AbortError")return;}}await npCopy(code,"Invite code");},"np-outline");
+}
+async function npSyncSquad(team,unavailable=false){
+  const seq=++npSquadSequence,owner=currentUser?.id;
+  npRenderSquadSummary(team,null,unavailable);
+  if(!team||unavailable)return;
+  try{const branding=await arenaCall("squad");if(seq===npSquadSequence&&currentUser?.id===owner)npRenderSquadSummary(team,branding);}catch(e){console.warn("Squad branding:",e.message);}
+}
+function npRenderOverview(p,entries){
+  const stats=npEl("pStats"),id=npEl("npPlayerId"),recent=npEl("npRecent");
+  stats.replaceChildren();id.replaceChildren();recent.replaceChildren();
+  npMetric(stats,"Matches",p?.stats?.played,"⚔","cyan");
+  npMetric(stats,"Kills",p?.stats?.kills,"◎","violet");
+  npMetric(stats,"Points",p?.stats?.points,"◆","gold");
+  npMetric(stats,"Level",p?arenaLevel(p.stats).level:null,"★","cyan");
+  const info=make("div","",id,"np-id-details");make("h3","DIGITAL PLAYER ID",info);make("code",p?.player_id||"Unavailable",info);
+  if(p?.player_id)npButton(id,"▣ Copy",()=>npCopy(p.player_id,"Player ID"),"np-outline");
+  const rows=(p?.history||[]).slice().sort((a,b)=>Date.parse(b.match_date)-Date.parse(a.match_date)).slice(0,3);
+  if(!rows.length)make("p",p?"No official match results yet.":"Match results unavailable.",recent,"np-empty");
+  for(const m of rows){
+    const row=make("div","",recent,"np-recent-row");
+    const img=make("div","",row,"np-match-art");const match=entries.find(e=>e.tournaments?.name===m.name&&e.tournaments?.match_date===m.match_date);npImage(img,match?.tournaments?.image_url,m.name);
+    const detail=make("div","",row,"np-match-info");make("strong",m.name,detail);make("small",new Date(m.match_date).toLocaleDateString()+" • "+(m.kills??0)+" kills",detail);
+    const result=make("div","",row,"np-result");make("strong",m.position?"#"+m.position:"—",result);make("small",(m.points??0)+" pts",result);
+  }
+  const badges=npEl("pAchievements");badges.replaceChildren();
+  if(!p){make("p","Achievements unavailable.",badges);return;}
+  for(const [name,desc,earned] of arenaAchievements(p)){const tile=make("div","",badges,"np-achievement "+(earned?"earned":"locked"));make("span",earned?"★":"◇",tile);make("strong",name,tile);make("small",desc,tile);make("small",earned?"Unlocked":"Locked",tile);}
+}
+function npRenderSettings(p){
+  const root=npEl("pButtons"),meta=currentUser.user_metadata||{};root.replaceChildren();
+  const name=arenaInput(root,"Display name",meta.display_name||meta.full_name||p?.alias||"","text",30);
+  const uid=arenaInput(root,"Free Fire UID",meta.free_fire_uid||"","text",24);uid.inputMode="numeric";
+  const team=arenaInput(root,"Team display name",meta.team_name||"","text",40);
+  npButton(root,"Upload profile picture",()=>uploadPicture("photo"),"np-outline");
+  npButton(root,"Upload team logo",()=>uploadPicture("team_logo"),"np-outline");
+  let bio,frame,visible,looking;
+  if(p){
+    bio=arenaInput(root,"Short bio",p.bio||"","textarea",180);
+    const label=make("label","Profile frame",root,"arena-field");frame=make("select","",label);
+    ["cyan","violet","gold"].forEach(v=>{const o=make("option",v,frame);o.value=v;});frame.value=p.frame||"cyan";
+    const flag=(label,checked)=>{const l=make("label","",root,"arena-check"),cb=make("input","",l);cb.type="checkbox";cb.checked=!!checked;make("span",label,l);return cb;};
+    visible=flag("Show my profile to signed-in players",p.visible);looking=flag("Looking for teammates",p.looking);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;};
+  }
+  const status=make("p","",root,"np-feedback");status.setAttribute("role","status");
+  const save=npButton(root,"Save profile",async()=>{
+    if(name.value.trim().length<2||name.value.trim().length>30){status.textContent="Use 2–30 characters for your display name.";return;}
+    if(uid.value.trim()&&!/^\d{1,24}$/.test(uid.value.trim())){status.textContent="Enter a numeric Free Fire UID.";return;}
+    save.disabled=true;
+    try{if(p)await arenaCall("save_profile",{alias:name.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});
+      const {data,error}=await db.auth.updateUser({data:{display_name:name.value.trim(),team_name:team.value.trim(),free_fire_uid:uid.value.trim()}});if(error)throw error;currentUser=data.user;await openProfile("Overview");
+    }catch(e){status.textContent=e.message||"Could not save profile.";}finally{save.disabled=false;}
+  },"np-primary");
+}
+async function openProfile(view="Overview"){
+  if(!currentUser)return;
+  if(["All","Played","Ended","Upcoming"].includes(view)){profileHistoryTab=view;view="My Matches";}
+  if(!["Overview","My Matches","Achievements","Squad","Settings"].includes(view))view="Overview";
+  profileView=view;
+  const owner=currentUser.id,version=++profileLoadVersion;
   showPage("profile");
-  const meta = currentUser.user_metadata || {};
-  const handle = currentUser.email?.split("@")[0] || "player";
-  const info = document.getElementById("pInfo");
-  info.innerHTML = "";
-  info.className = "who";
-  const name = meta.display_name || meta.full_name || handle;
-  const avatar = make("div", "", info, "avatar");
-  if (meta.photo || meta.avatar_url || meta.picture) make("img", "", avatar).src = meta.photo || meta.avatar_url || meta.picture;
-  else make("span", name.charAt(0).toUpperCase(), avatar);
-  make("button", "📷", avatar, "cam").onclick = () => uploadPicture("photo");
-  const details = make("div", "", info);
-  make("h2", name, details);
-  make("p", "@" + handle, details);
-  make("small", "Team Name:", details);
-  const team = make("p", "", details, "team");
-  if (meta.team_logo) make("img", "", team).src = meta.team_logo;
-  make("b", meta.team_name || "Not added", team);
-  make("button", "✏️", team, "pencil").onclick = () => {
-    const team_name = prompt("Team name", meta.team_name || "");
-    if (team_name !== null) saveProfile({ team_name: team_name.trim() });
-  };
-
-  const buttons = document.getElementById("pButtons");
-  buttons.innerHTML = "";
-  const panel = document.createElement("div");
-  panel.className = "hidden";
-  make("button", "Player hub & achievements", buttons).onclick = () => showPage("arenaPlayer");
-  make("button", "My squad", buttons).onclick = () => showPage("mySquad");
-  make("button", "Match calendar", buttons).onclick = () => showPage("matchCalendar");
-  make("button", "✏️ Edit Profile", buttons).onclick = () => panel.classList.toggle("hidden");
-  buttons.appendChild(panel);
-  make("small", "Name", panel);
-  const nameInput = make("input", "", panel);
-  nameInput.value = name;
-  make("small", "Team Name", panel);
-  const teamInput = make("input", "", panel);
-  teamInput.value = meta.team_name || "";
-  make("button", "⬆️ Upload Logo", panel).onclick = () => uploadPicture("team_logo");
-  make("small", "Free Fire UID", panel);
-  const uidInput = make("input", "", panel);
-  uidInput.placeholder = "Free Fire UID";
-  uidInput.inputMode = "numeric";
-  uidInput.value = meta.free_fire_uid || "";
-  uidInput.setAttribute("aria-label","Free Fire UID");
-  make("button", "💾 Save", panel).onclick = () => {
-    if (uidInput.value.trim() && !/^\d+$/.test(uidInput.value.trim())) return alert("Enter a numeric Free Fire UID.");
-    saveProfile({ display_name: nameInput.value.trim(), team_name: teamInput.value.trim(), free_fire_uid: uidInput.value.trim() });
-  };
-
-  const entries = await myEntries();
-  const { rooms } = await myMatchRooms();
-  if (version !== profileLoadVersion || currentUser?.id !== userId || document.getElementById("profile")?.classList.contains("hidden")) return;
+  const tabs=npEl("npTabBar");tabs.replaceChildren();
+  for(const name of ["Overview","My Matches","Achievements"]){const b=npButton(tabs,name,()=>openProfile(name),name===view?"active":"");b.setAttribute("aria-pressed",String(name===view));}
+  for(const [name,id] of [["Overview","npOverview"],["My Matches","npMatches"],["Achievements","npAchievements"],["Squad","npSquad"],["Settings","npSettings"]])npEl(id).hidden=name!==view;
+  npEl("npBack").onclick=()=>{if(history.state?.nexusPlayer?.page==="profile"&&history.length>1)history.back();else showPage("home");};
+  npEl("npGear").onclick=()=>openProfile(view==="Settings"?"Overview":"Settings");
+  npEl("npViewAll").onclick=()=>openProfile("My Matches");
+  npEl("npCalendar").onclick=()=>showPage("matchCalendar");
+  npEl("npSquadBack").onclick=()=>openProfile("Overview");
+  npEl("npFeedback").textContent="";
+  npRenderIdentity(null);npRenderOverview(null,[]);
+  npEl("npSquadSummary").textContent="Loading squad…";npEl("pHistory").textContent="Loading matches…";
+  if(view==="Squad")npEl("squadContent").textContent="Loading squad…";
+  if(view==="Settings")npEl("pButtons").textContent="Loading settings…";
+  const [pResult,sResult,eResult,rResult]=await Promise.allSettled([arenaCall("profile"),squadCall("read"),myEntries(),myMatchRooms()]);
+  if(version!==profileLoadVersion||currentUser?.id!==owner||npEl("profile").classList.contains("hidden"))return;
+  const p=pResult.status==="fulfilled"?pResult.value:null,team=sResult.status==="fulfilled"?sResult.value:null,entries=eResult.status==="fulfilled"?eResult.value:[],rooms=rResult.status==="fulfilled"?rResult.value.rooms:[];
+  if(p)arenaProfileState=p;
+  npRenderIdentity(p);npRenderOverview(p,entries);npSyncSquad(team,sResult.status==="rejected");
+  if(view==="My Matches")npRenderHistory(entries,rooms,profileHistoryTab);
+  if(view==="Settings")npRenderSettings(p);
+  if(view==="Squad"){if(sResult.status==="fulfilled")renderSquad(team);else npEl("squadContent").textContent=sResult.reason?.message||"Could not load squad.";}
+  if(!p)npEl("npFeedback").textContent="Player Hub could not load. Reopen Profile to retry.";
+}
+function npRenderHistory(entries,rooms,tab){
   const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
-  const played = entries.filter(e => e.status === "approved" && (e.position != null || e.kills != null || e.points != null || (ended(e) && e.checked_in_at)));
-  const wins = played.filter(e => Number(e.position) === 1).length;
-  const results = played.filter(e => Number(e.position) > 0);
-  const leaderUid = meta.free_fire_uid || entries.find(e => e.players?.[0]?.uid)?.players[0].uid;
-  make("small", leaderUid ? "Free Fire UID: " + leaderUid : "Free Fire UID not added", details, "profile-uid");
-  if (!uidInput.value) uidInput.value = leaderUid || "";
-  const achievements = document.getElementById("pAchievements");
-  achievements.replaceChildren();
-  make("h3","Achievements",achievements);
-  const badgeGrid = make("div","",achievements,"achievement-grid");
-  [["◆","First registration",entries.length > 0],["⚔","First match",played.length > 0],["♛","First win",wins > 0],["★","Top 3 finish",results.some(e => Number(e.position) <= 3)]].forEach(([icon,label,unlocked]) => {
-    const tile = make("div","",badgeGrid,"achievement " + (unlocked ? "unlocked" : "locked"));
-    make("span",icon,tile,"achievement-icon");
-    make("strong",label,tile);
-    make("small",unlocked ? "Unlocked" : "Not yet earned",tile);
-  });
-
-  const stats = document.getElementById("pStats");
-  stats.innerHTML = "";
-  [["Tournaments", played.length], ["Wins", wins],
-   ["Win Rate", (played.length ? Math.round(wins / played.length * 100) : 0) + "%"],
-   ["Total Kills", played.reduce((sum,e)=>sum+Number(e.kills||0),0)],
-   ["Total Points", played.reduce((sum,e)=>sum+Number(e.points||0),0)],
-   ["Best Finish", results.length ? "#" + Math.min(...results.map(e => Number(e.position))) : "—"]].forEach(([label, value]) => {
-    const box = make("div", "", stats, "glass");
-    make("small", label, box);
-    make("b", value, box);
-  });
-
   const filters = {
     All: () => true,
     Played: e => e.status === "approved" && ended(e),
@@ -1069,7 +1120,7 @@ async function openProfile(tab = "All") {
   const tabs = document.getElementById("pTabs");
   tabs.innerHTML = "";
   Object.keys(filters).forEach(name => {
-    make("button", name, tabs, name === tab ? "on" : "").onclick = () => openProfile(name);
+    make("button", name, tabs, name === tab ? "on" : "").onclick = () => { profileHistoryTab=name; npRenderHistory(entries,rooms,name); };
   });
 
   const history = document.getElementById("pHistory");
@@ -1681,7 +1732,7 @@ function startPlayerRealtime() {
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (table === "cms_match_rooms") await checkNotifications(false);
             if (["tournaments","registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
-              if (visiblePage === "profile" && document.querySelector(".page:not(.hidden)")?.id === "profile") await openProfile(profileHistoryTab);
+              if (visiblePage === "profile" && document.querySelector(".page:not(.hidden)")?.id === "profile" && !["Squad","Settings"].includes(profileView)) await openProfile(profileView);
               if (table === "registrations") {
                 await loadTournaments();
                 arenaLoadHome();
@@ -1728,7 +1779,7 @@ function renderMatchCalendar(){
       if(joined.has(t.id))make("small","Registered",main,"calendar-joined");
       const actions=make("div","",card,"calendar-actions");
       if(timeStatus(t.match_date)==="upcoming"&&!joined.has(t.id))make("button","Join",actions,"primary").onclick=()=>startRegistration(t.id);
-      else if(joined.has(t.id))make("button","Details",actions).onclick=()=>openProfile();
+      else if(joined.has(t.id))make("button","Details",actions).onclick=()=>openProfile("My Matches");
       if(timeStatus(t.match_date)==="upcoming")make("button","Add to calendar",actions).onclick=()=>downloadMatchCalendar(t);
     }
   }
@@ -1751,7 +1802,7 @@ async function loadSquad(){
   catch(e){root.textContent=e.message||"Could not load squad.";}
 }
 function renderSquad(team){
-  const root=document.getElementById("squadContent");if(!root||!currentUser)return;root.replaceChildren();
+  const root=document.getElementById("squadContent");if(!root||!currentUser)return;root.replaceChildren();root.dataset.squadId=team?.id||"";
   const user=currentUser,meta=user.user_metadata||{};
   const card=make("section","",root,"glass squad-card");
   const status=make("p","",card,"squad-feedback");status.setAttribute("role","status");
@@ -1761,7 +1812,7 @@ function renderSquad(team){
   let busy=false;
   const action=async (name,args={})=>{
     if(busy)return;busy=true;root.querySelectorAll("button").forEach(b=>b.disabled=true);
-    try{const next=await squadCall(name,args);if(currentUser?.id===user.id)renderSquad(next);}
+    try{const next=await squadCall(name,args);if(currentUser?.id===user.id){renderSquad(next);npSyncSquad(next);const msg=root.querySelector(".squad-feedback");if(msg)msg.textContent=name==="join"?"Squad joined successfully.":name==="create"?"Squad created.":"Squad updated.";}}
     catch(e){status.textContent=e.message||"Squad action failed.";root.querySelectorAll("button").forEach(b=>b.disabled=false);}
     finally{busy=false;}
   };
@@ -1771,10 +1822,10 @@ function renderSquad(team){
     const gn=formField(card,"Free Fire game name",meta.display_name||meta.full_name||"");
     const uid=formField(card,"Free Fire UID",meta.free_fire_uid||"",24);uid.inputMode="numeric";
     const name=formField(card,"Squad name");
-    make("button","Create squad",card,"primary").onclick=()=>action("create",{p_name:name.value.trim(),p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});
+    make("button","Create squad",card,"primary").onclick=()=>{if(name.value.trim().length<2||!gn.value.trim()||!/^\d{1,24}$/.test(uid.value.trim())){status.textContent="Enter squad name, game name and numeric Free Fire UID.";return;}action("create",{p_name:name.value.trim(),p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});};
     make("hr","",card);
-    const code=formField(card,"Private invite code","",36);
-    make("button","Join squad",card).onclick=()=>action("join",{p_code:code.value.trim(),p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});
+    const code=formField(card,"Private invite code","",300);code.autocapitalize="none";code.spellcheck=false;
+    make("button","Join squad",card,"primary").onclick=()=>{const invite=npInviteCode(code.value);if(!invite){status.textContent="Paste a valid squad invite code (UUID).";code.focus();return;}if(!gn.value.trim()||!/^\d{1,24}$/.test(uid.value.trim())){status.textContent="Enter your game name and numeric Free Fire UID first.";return;}action("join",{p_code:invite,p_game_name:gn.value.trim(),p_game_uid:uid.value.trim()});};
     return;
   }
   const cap=team.captain===user.id;
