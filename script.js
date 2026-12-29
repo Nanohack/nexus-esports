@@ -1115,7 +1115,6 @@ function npRenderOverview(p,entries){
 }
 function npRenderSettings(p){
   const root=npEl("pButtons"),meta=currentUser.user_metadata||{};root.replaceChildren();
-  renderPhoneAlertControls(root);
   const name=arenaInput(root,"Display name",p?.alias||meta.display_name||meta.full_name||"","text",30);
   const username=arenaInput(root,"Unique username (@handle)",p?.username||"","text",30);username.autocapitalize="none";username.spellcheck=false;username.autocomplete="username";username.oninput=()=>{username.value=username.value.replace(/^@/,"").toLowerCase();};
   make("small","3–30 letters, numbers or underscores. Other players cannot use the same username.",root,"social-muted");
@@ -1371,7 +1370,7 @@ async function checkNotifications(open) {
     if(newSocial.length&&document.visibilityState==="visible"&&!open&&!document.getElementById("consent"))showNexusSocialToast(newSocial[0],newSocial.length,userId);
     updateNoticeSound(notices,userId);
     const unread = notices.filter(n => !seen.includes(n.key));
-    bell.textContent = unread.length ? "🔔" + (unread.length > 9 ? "9+" : unread.length) : "🔔";
+    bell.textContent = "🔔  Notifications" + (unread.length ? " (" + (unread.length > 9 ? "9+" : unread.length) + ")" : "");
     bell.classList.toggle("has-unread", unread.length > 0);
     bell.setAttribute("aria-label", "Notifications" + (unread.length ? ": " + unread.length + " unread" : ""));
     // Use the existing header bell for announcements; never open a second panel.
@@ -1390,12 +1389,13 @@ async function checkNotifications(open) {
     make("h2","Notifications",heading);if(unread.length)make("span",unread.length+" new",heading,"social-notice-count");
     const closeNotices=()=>{
       try {const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]),...seen,...notices.map(n=>n.key)])]));}catch{}
-      bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
+      bell.textContent="🔔  Notifications";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
     overlay.closeNexusNotifications=closeNotices;
     overlay.addEventListener("pointerdown",event=>{if(event.target===overlay)closeNotices();});
     overlay.addEventListener("click",event=>{if(event.target===overlay)closeNotices();});
     renderNoticeSound(box);
+    renderPhoneAlertControls(box);
       if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
     const tabs=make("div","",box,"nexus-notice-filters");
