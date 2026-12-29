@@ -1383,6 +1383,7 @@ async function checkNotifications(open) {
       bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
     overlay.closeNexusNotifications=closeNotices;
+    overlay.addEventListener("pointerdown",event=>{if(event.target===overlay)closeNotices();});
     overlay.addEventListener("click",event=>{if(event.target===overlay)closeNotices();});
     renderNoticeSound(box);
       if (roomError) make("small", "Room details unavailable. Please try again later.", box);
