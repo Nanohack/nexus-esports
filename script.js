@@ -34,15 +34,42 @@ const NEXUS_AI_GREETING = "Welcome! I’m Nexus AI. Ask me about tournaments, XP
 
 const nexusAccountKey="nexus-saved-accounts-v1";
 function nexusSavedAccounts(){try{const a=JSON.parse(localStorage.getItem(nexusAccountKey)||"[]");return Array.isArray(a)?a.filter(x=>x&&typeof x.id==="string").slice(0,8):[];}catch{return [];}}
-function nexusSaveAccount(user){if(!user?.id)return;const m=user.user_metadata||{};const list=nexusSavedAccounts().filter(x=>x.id!==user.id);list.unshift({id:user.id,name:String(m.full_name||m.name||user.email?.split("@")[0]||"Player").slice(0,80),avatar:String(m.avatar_url||"").slice(0,500),provider:user.app_metadata?.provider||"email"});try{localStorage.setItem(nexusAccountKey,JSON.stringify(list.slice(0,8)));}catch{}}
+function nexusAccountSummary(user){
+  const m=user.user_metadata||{}, parts=String(user.email||"").split("@");
+  const hint=parts.length===2?parts[0].slice(0,2)+"•••@"+parts[1]:"";
+  return {id:user.id,name:String(m.display_name||m.full_name||m.name||parts[0]||"Player").slice(0,80),avatar:String(m.photo||m.avatar_url||m.picture||"").slice(0,500),emailHint:hint.slice(0,120),provider:user.app_metadata?.provider||"email"};
+}
+function nexusSaveAccount(user){if(!user?.id)return;const list=nexusSavedAccounts().filter(x=>x.id!==user.id);list.unshift(nexusAccountSummary(user));try{localStorage.setItem(nexusAccountKey,JSON.stringify(list.slice(0,8)));}catch{}}
 function nexusRemoveAccount(id){try{localStorage.setItem(nexusAccountKey,JSON.stringify(nexusSavedAccounts().filter(x=>x.id!==id)));}catch{}}
-function nexusAccountAvatar(parent,account){const img=document.createElement("img");img.className="nexus-account-avatar";img.alt="";if(/^https:\/\//.test(account.avatar||""))img.src=account.avatar;img.onerror=()=>{img.removeAttribute("src");img.hidden=true;};parent.append(img);}
-async function nexusAddAccount(){const overlay=document.querySelector(".nexus-account-overlay");if(overlay)overlay.remove();try{const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin,queryParams:{prompt:"select_account"}}});if(error)alert(error.message);}catch{alert("Could not open sign in. Please try again.");}}
-function nexusAccountSwitcher(){document.querySelector(".nexus-account-overlay")?.remove();const overlay=document.createElement("div");overlay.className="nexus-account-overlay";overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};const panel=document.createElement("section");panel.className="nexus-account-panel";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","Switch account");overlay.append(panel);const heading=document.createElement("h2");heading.textContent="Switch account";panel.append(heading);const caption=document.createElement("p");caption.textContent="Saved on this device • Choose an account";panel.append(caption);
-const draw=()=>{panel.querySelectorAll(".nexus-account-row").forEach(e=>e.remove());const accounts=nexusSavedAccounts();for(const account of accounts){const row=document.createElement("div");row.className="nexus-account-row";const btn=document.createElement("button");btn.type="button";nexusAccountAvatar(btn,account);const label=document.createElement("span");label.textContent=account.name;btn.append(label);const active=currentUser?.id===account.id;const state=document.createElement("small");state.textContent=active?"Current":"Sign in";btn.append(state);btn.disabled=active;btn.onclick=()=>{if(account.provider==="google")nexusAddAccount();else{overlay.remove();logout();}};row.append(btn);const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.disabled=active;remove.setAttribute("aria-label","Remove "+account.name);remove.onclick=()=>{nexusRemoveAccount(account.id);draw();};row.append(remove);panel.append(row);}panel.append(add);};
-const add=document.createElement("button");add.type="button";add.className="nexus-account-add";add.textContent="+ Add another account";add.onclick=nexusAddAccount;draw();const close=document.createElement("button");close.textContent="Close";close.onclick=()=>overlay.remove();panel.append(close);document.body.append(overlay);close.focus();}
+function nexusAccountAvatar(parent,account){
+  const avatar=document.createElement("span");avatar.className="nexus-menu-avatar";avatar.textContent=String(account.name||"N").charAt(0).toUpperCase();avatar.setAttribute("aria-hidden","true");
+  if(/^https:\/\//i.test(account.avatar||"")){const img=document.createElement("img");img.alt="";img.src=account.avatar;img.onerror=()=>img.remove();avatar.append(img);}parent.append(avatar);
+}
+function nexusCloseAccountMenu(){const panel=document.getElementById("nexusAccountDropdown");if(panel)panel.hidden=true;document.getElementById("nexusAccountTrigger")?.setAttribute("aria-expanded","false");}
+async function nexusAddAccount(){nexusCloseAccountMenu();try{const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin,queryParams:{prompt:"select_account"}}});if(error)alert(error.message);}catch{alert("Could not open sign in. Please try again.");}}
+function nexusDrawAccountMenu(){
+  const panel=document.getElementById("nexusAccountDropdown");if(!panel||!currentUser)return;panel.replaceChildren();
+  const account=nexusAccountSummary(currentUser), active=make("div","",panel,"nexus-menu-active");nexusAccountAvatar(active,account);
+  const identity=make("div","",active,"nexus-menu-identity");make("strong",account.name,identity);make("small",currentUser.email||"Signed in",identity).title=currentUser.email||"Signed in";make("span","Active",active,"nexus-menu-active-badge");
+  const links=make("div","",panel,"nexus-menu-profile-links");
+  const action=(parent,label,fn,cls)=>{const b=make("button",label,parent,cls);b.type="button";b.onclick=fn;return b;};
+  action(links,"My Profile",()=>{nexusCloseAccountMenu();closeMenu();openProfile();});action(links,"Settings",()=>{nexusCloseAccountMenu();closeMenu();openProfile("Settings");});
+  const group=make("div","",panel,"nexus-menu-accounts");make("h3","Switch Account",group);
+  const others=nexusSavedAccounts().filter(a=>a.id!==currentUser.id);
+  if(!others.length)make("p","No other saved accounts yet.",group,"nexus-menu-empty");
+  for(const item of others){
+    const row=make("div","",group,"nexus-menu-account-row");nexusAccountAvatar(row,item);
+    const detail=make("div","",row,"nexus-menu-identity");make("strong",item.name||"Player",detail).title=item.name||"Player";make("small",item.emailHint||"Saved account",detail);
+    const controls=make("div","",row,"nexus-menu-controls");
+    action(controls,"Switch",()=>{if(item.provider==="google")nexusAddAccount();else{nexusCloseAccountMenu();logout();}},"nexus-menu-switch");
+    const remove=action(controls,"×",()=>{nexusRemoveAccount(item.id);nexusDrawAccountMenu();},"nexus-menu-remove");remove.setAttribute("aria-label","Remove "+(item.name||"saved account"));remove.title="Remove saved account";
+  }
+  action(group,"+ Add Another Account",nexusAddAccount,"nexus-menu-add");action(panel,"↪  Log Out",()=>{nexusCloseAccountMenu();logout();},"nexus-menu-logout");
+}
+function nexusAccountSwitcher(){const panel=document.getElementById("nexusAccountDropdown"),trigger=document.getElementById("nexusAccountTrigger");if(!panel||!trigger||!currentUser)return;if(!panel.hidden){nexusCloseAccountMenu();return;}nexusSaveAccount(currentUser);nexusDrawAccountMenu();panel.hidden=false;trigger.setAttribute("aria-expanded","true");}
 db.auth.onAuthStateChange((event,session)=>{if(session?.user)nexusSaveAccount(session.user);});
 function closeMenu() {
+  nexusCloseAccountMenu();
   document.getElementById("sidebar").classList.remove("open");
   document.getElementById("navBackdrop").classList.add("hidden");
   document.getElementById("menuButton").setAttribute("aria-expanded", "false");
@@ -138,6 +165,7 @@ function toggleMenu() {
   const open = document.getElementById("sidebar").classList.toggle("open");
   document.getElementById("menuButton").setAttribute("aria-expanded", String(open));
   document.getElementById("navBackdrop").classList.toggle("hidden", !open);
+  if(!open)nexusCloseAccountMenu();
 }
 // Close temporary panels when the user taps outside them.
 // Notifications are a compact popover, not a full-screen backdrop, so the
@@ -148,6 +176,8 @@ document.addEventListener("pointerdown", event => {
   if (sidebar?.classList.contains("open") &&
       !sidebar.contains(event.target) &&
       !menuButton?.contains(event.target)) closeMenu();
+  const accountGroup=document.getElementById("nexusAccountGroup");
+  if(accountGroup&&!accountGroup.contains(event.target))nexusCloseAccountMenu();
 
   const notificationOverlay = document.querySelector("#consent.notification-overlay");
   if (notificationOverlay) {
@@ -162,7 +192,7 @@ document.addEventListener("pointerdown", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeMenu();
-    document.querySelector(".nexus-account-overlay")?.remove();
+    nexusCloseAccountMenu();
     document.querySelector("#consent.notification-overlay")?.closeNexusNotifications?.();
   }
 });
@@ -934,11 +964,10 @@ function menuItem(page, text, icon) {
 }
 
 document.getElementById("sidebar").innerHTML =
-  `<div class="profile glass"><span id="avatar">N</span><b id="userName">Player</b></div>` +
+  `<div id="nexusAccountGroup"><button type="button" id="nexusAccountTrigger" class="profile glass" aria-label="Open account menu" aria-expanded="false" aria-controls="nexusAccountDropdown" onclick="nexusAccountSwitcher()"><span id="avatar">N</span><span class="nexus-account-trigger-text"><b id="userName">Player</b><small>Account</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><section id="nexusAccountDropdown" class="nexus-account-dropdown" aria-label="Account menu" hidden></section></div>` +
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
-  `<button type="button" class="sidebar-account-switch" aria-haspopup="dialog" onclick="closeMenu(); nexusAccountSwitcher()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4 4-4-4 4-4"/></svg><span>Switch Account</span></button>` +
   menuItem("arenaDirectory", "Find players", "people") +
   menuItem("matchCalendar", "Match calendar", "rules") +
   `<div class="sub">` +
@@ -962,6 +991,8 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    nexusCloseAccountMenu();
+    document.getElementById("nexusAccountDropdown")?.replaceChildren();
     nexusNavigationReady = false;
     nexusRegistrationDraft = null;
     if (history.state?.nexusPlayer) { const {nexusPlayer, ...rest} = history.state; history.replaceState(rest, ""); }
@@ -977,9 +1008,13 @@ db.auth.onAuthStateChange((event, session) => {
   const user = session.user;
   if (nexusAiOwner !== user.id) resetNexusAi(user.id);
   currentUser = user;
-  const name = user.user_metadata.display_name || user.user_metadata.full_name || user.email.split("@")[0];
+  const name = nexusAccountSummary(user).name;
   document.getElementById("userName").textContent = name;
-  document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
+  const sidebarAvatar=document.getElementById("avatar");
+  sidebarAvatar.textContent=name.charAt(0).toUpperCase();
+  const photo=nexusAccountSummary(user).avatar;
+  if(/^https:\/\//i.test(photo)){const image=document.createElement("img");image.alt="";image.src=photo;image.onerror=()=>image.remove();sidebarAvatar.append(image);}
+  const accountMenu=document.getElementById("nexusAccountDropdown");if(accountMenu&&!accountMenu.hidden)nexusDrawAccountMenu();
   if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
     // Run after the auth callback releases Supabase's internal lock.
     setTimeout(() => openDashboard(), 0);
