@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 35
     env:
       EXPO_PUBLIC_LOCAL_PREVIEW: '1'
+      EXPO_PUBLIC_EAS_PROJECT_ID: '7ca7e9fb-f8a6-4a31-bee1-6b662e940be5'
     defaults:
       run:
         working-directory: mobile
