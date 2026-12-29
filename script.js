@@ -128,8 +128,17 @@ function toggleMenu() {
   document.getElementById("menuButton").setAttribute("aria-expanded", String(open));
   document.getElementById("navBackdrop").classList.toggle("hidden", !open);
 }
+// Close temporary navigation panels when the user taps outside them.
+document.addEventListener("pointerdown", event => {
+  const sidebar=document.getElementById("sidebar");
+  const menuButton=document.getElementById("menuButton");
+  if(sidebar?.classList.contains("open")&&!sidebar.contains(event.target)&&!menuButton?.contains(event.target))closeMenu();
+});
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeMenu();
+  if (event.key === "Escape") {
+    closeMenu();
+    document.querySelector("#consent.notification-overlay")?.closeNexusNotifications?.();
+  }
 });
 
 function getLogin() {
@@ -1347,6 +1356,7 @@ async function checkNotifications(open) {
     if (userId !== currentUser?.id || document.getElementById("consent")) return;
     const overlay = make("div", "", document.body);
     overlay.id = "consent";
+    overlay.classList.add("notification-overlay");
     const box = make("div", "", overlay, "glass");
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
@@ -1357,6 +1367,8 @@ async function checkNotifications(open) {
       try {const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]),...seen,...notices.map(n=>n.key)])]));}catch{}
       bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
+    overlay.closeNexusNotifications=closeNotices;
+    overlay.addEventListener("pointerdown",event=>{if(event.target===overlay)closeNotices();});
     renderNoticeSound(box);
     renderPhoneAlertControls(box);
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
