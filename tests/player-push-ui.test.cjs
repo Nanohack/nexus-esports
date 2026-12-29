@@ -116,6 +116,21 @@ vm.runInContext(pushCode,ctx);
   assert.equal(rows.size,1);
   assert.ok(rows.has(key(subscription.endpoint,"test-a")));
 
+  // Turning off while a registration is in flight must preserve the opt-out flag.
+  ctx.currentUser={id:"test-e",email:"e@example.invalid",user_metadata:{}};
+  let releaseDisableRegister;
+  registerGate=new Promise(resolve=>releaseDisableRegister=resolve);
+  const accountE=ctx.syncPlayerPush(false);
+  await Promise.resolve();
+  const disableE=ctx.disablePlayerPush();
+  releaseDisableRegister();
+  const [resultE,resultDisableE]=await Promise.allSettled([accountE,disableE]);
+  assert.equal(resultE.status,"fulfilled");
+  assert.equal(resultDisableE.status,"fulfilled");
+  assert.equal(rows.has(key(subscription.endpoint,"test-e")),false);
+  assert.equal(local.get("nexus-push-off:test-e"),"1");
+  assert.ok(rows.has(key(subscription.endpoint,"test-a")));
+
   // Account B must still be registered if it signs in while account A's
   // service-worker registration is in flight.
   ctx.currentUser={id:"test-c",email:"c@example.invalid",user_metadata:{}};
