@@ -44,9 +44,14 @@ jobs:
       - name: Build Android preview with EAS (Expo manages signing keystore)
         run: |
           npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait
-      - name: Download latest preview APK
+      - name: Download completed preview APK
         run: |
-          npx --yes eas-cli@latest build:download --latest --platform android --path Nexus-Esports-Preview.apk
+          BUILD_ID="$(npx --yes eas-cli@latest build:list --platform android --build-profile preview --status finished --limit 1 --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const b=JSON.parse(s);if(!b[0]?.id)process.exit(1);process.stdout.write(b[0].id)})")"
+          test -n "$BUILD_ID"
+          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
+          APK_FILE="$(find . -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_FILE" || (echo 'EAS download did not produce an APK file' && exit 1)
+          mv "$APK_FILE" Nexus-Esports-Preview.apk
           test -s Nexus-Esports-Preview.apk
       - name: Verify preview APK
         run: |
