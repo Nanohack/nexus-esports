@@ -1430,6 +1430,7 @@ document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manif
 let playerPushTask = null;
 async function syncPlayerPush(requestPermission) {
   if (!currentUser) throw new Error("Sign in first.");
+  const userId=currentUser.id;
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     throw new Error("This browser does not support push. Try Chrome on Android or Add to Home Screen on iPhone.");
   if (!requestPermission && localStorage.getItem("nexus-push-off:"+currentUser.id)==="1") return false;
@@ -1437,9 +1438,16 @@ async function syncPlayerPush(requestPermission) {
   if (requestPermission && await Notification.requestPermission() !== "granted")
     throw new Error("Allow notifications in your browser and phone settings.");
   if (Notification.permission !== "granted") return false;
-  if (playerPushTask) return playerPushTask;
-  const userId=currentUser.id;
-  playerPushTask=(async()=>{
+  if (playerPushTask) {
+    const pending=playerPushTask;
+    if(pending.userId===userId)return pending.promise;
+    // A second account may sign in while the previous account is still registering.
+    // Wait for that task, then register the same device endpoint for the new account too.
+    await pending.promise.catch(()=>{});
+    if(currentUser?.id!==userId)throw new Error("Account changed. Please try again.");
+    return syncPlayerPush(requestPermission);
+  }
+  const task=(async()=>{
     await navigator.serviceWorker.register("/sw.js");
     const worker = await navigator.serviceWorker.ready;
     const encoded=settings.vapid_public.replace(/-/g,"+").replace(/_/g,"/");
@@ -1477,20 +1485,24 @@ async function syncPlayerPush(requestPermission) {
       if(currentUser?.id!==userId)throw error;
       console.warn("Could not refresh notification account label:",error.message);
     }
+    if(currentUser?.id!==userId)throw new Error("Account changed. Please try again.");
     const {error}=await db.from("push_subscriptions").upsert(
       {endpoint:subscription.endpoint,user_id:userId,subscription:subscription.toJSON(),account_label:accountLabel},
       {onConflict:"endpoint,user_id"}
     );
     if(error)throw error;
-    const button=document.getElementById("playerPushButton");
-    if(button)button.textContent="Phone notifications enabled ✓";
+    if(currentUser?.id===userId){
+      const button=document.getElementById("playerPushButton");
+      if(button)button.textContent="Phone notifications enabled ✓";
+    }
     localStorage.removeItem("nexus-push-off:"+userId);
     return true;
   })();
-  try{return await playerPushTask;}finally{playerPushTask=null;}
+  playerPushTask={userId,promise:task};
+  try{return await task;}finally{if(playerPushTask?.promise===task)playerPushTask=null;}
 }
 async function enablePush() {
-  try { if(await syncPlayerPush(true)){alert("Phone alerts enabled for this account. Use Send test alert to confirm delivery.");return true;} }
+  try { if(await syncPlayerPush(true)){alert("Phone alerts enabled for this account. Other accounts on this phone keep their own alerts. Use Send test alert to confirm delivery.");return true;} }
   catch(error){alert(error.message||"Could not enable notifications. Try again.");}
   return false;
 }
@@ -1498,7 +1510,7 @@ async function disablePlayerPush(remember=true){
   const owner=currentUser?.id;
   if(!owner)return;
   if(remember)localStorage.setItem("nexus-push-off:"+owner,"1");
-  if(playerPushTask)await playerPushTask.catch(()=>{});
+  if(playerPushTask)await playerPushTask.promise.catch(()=>{});
   if(!("serviceWorker" in navigator))return;
   const worker=await navigator.serviceWorker.getRegistration();
   const subscription=await worker?.pushManager?.getSubscription();
@@ -1510,6 +1522,7 @@ async function disablePlayerPush(remember=true){
 function renderPhoneAlertControls(parent){
   const card=make("section","",parent,"nexus-phone-controls");
   make("strong","Mobile notifications",card);
+  make("small","Alerts are saved separately for each Nexus account on this phone. Logging out does not remove another account's alerts.",card,"nexus-phone-note");
   const status=make("p","",card);status.setAttribute("role","status");
   const supported="Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
   if(!supported){status.textContent="Open Nexus in Chrome on Android to enable background alerts. Website alerts still work.";return;}
@@ -1518,7 +1531,7 @@ function renderPhoneAlertControls(parent){
   const enable=make("button","Enable / repair",actions,"secondary");enable.id="playerPushButton";
   const test=make("button","Send test alert",actions,"secondary");
   const disable=make("button","Turn off",actions,"secondary");
-  const update=()=>{status.textContent=Notification.permission==="denied"?"Blocked — allow notifications in browser and Android settings.":localStorage.getItem("nexus-push-off:"+currentUser?.id)==="1"?"Off for this account on this device":Notification.permission==="granted"?"Permission allowed — test to check phone delivery.":"Enable alerts for followers, squad, matches and announcements.";};
+  const update=()=>{status.textContent=Notification.permission==="denied"?"Blocked — allow notifications in browser and Android settings.":localStorage.getItem("nexus-push-off:"+currentUser?.id)==="1"?"Off for this account on this device. Other accounts are unaffected.":Notification.permission==="granted"?"Permission allowed — this account has separate phone alerts. Send a test to check delivery.":"Enable alerts for this account. Each Nexus account keeps its own phone alerts.";};
   update();
   enable.onclick=async()=>{enable.disabled=true;try{await enablePush();update();}finally{enable.disabled=false;}};
   disable.onclick=async()=>{try{await disablePlayerPush();update();}catch(e){status.textContent=e.message;}};
