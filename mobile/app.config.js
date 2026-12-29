@@ -2,7 +2,8 @@ const localPreview = process.env.EXPO_PUBLIC_LOCAL_PREVIEW === '1';
 module.exports = ({ config }) => ({
   ...config,
   name: localPreview ? 'Nexus Esports Preview' : 'Nexus Esports',
-  slug: localPreview ? 'nexus-esports-preview' : 'nexus-esports',
+  // Keep one EAS project slug for preview and production builds.
+  slug: 'nexus-esports',
   scheme: localPreview ? 'nexusesports-preview' : 'nexusesports',
   version: localPreview ? '0.1.1' : '0.1.0',
   orientation: 'portrait',
