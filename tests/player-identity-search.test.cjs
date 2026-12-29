@@ -11,7 +11,7 @@ const nodes={socialSearchInput:input,socialQuickResults:quick,arenaDirectoryCont
 const player={player_id:"p1",player_code:"NEXUS-0001",username:"nano_afridi",free_fire_uid:"123456789",alias:"Nano Afridi",frame:"cyan",stats:{xp:100},followers:12,following_count:3,is_following:false,is_self:false};
 const team={team_id:"t1",name:"Nexus Team",members:3,is_squad:true,captain_player_id:"p1",captain_alias:"Nano Afridi"};
 let pending,results={rows:[player],teams:[team],has_more:false};
-const ctx=vm.createContext({console,document:{getElementById:id=>nodes[id],createElementNS:(ns,t)=>new El(t)},currentUser:{id:"me"},arenaDirectorySearch:"",arenaDirectoryMode:"all",setTimeout:fn=>(pending=fn,1),clearTimeout:()=>{},make,npInitials:n=>n.slice(0,2),npImage:(parent,url,name)=>make("span",name,parent),npMetric:(parent,label,value)=>make("div",label+":"+value,parent),arenaLevel:()=>({level:1,progress:100}),arenaCall:async()=>results,showPage:()=>{},nexusRememberPage:()=>{}});
+const ctx=vm.createContext({console,document:{getElementById:id=>nodes[id],createElementNS:(ns,t)=>new El(t),addEventListener:()=>{}},currentUser:{id:"me"},arenaDirectorySearch:"",arenaDirectoryMode:"all",setTimeout:fn=>(pending=fn,1),clearTimeout:()=>{},setInterval:()=>0,make,npInitials:n=>n.slice(0,2),npImage:(parent,url,name)=>make("span",name,parent),npMetric:(parent,label,value)=>make("div",label+":"+value,parent),arenaLevel:()=>({level:1,progress:100}),arenaCall:async()=>results,showPage:()=>{},nexusRememberPage:()=>{}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../social.js"),"utf8"),ctx);
 (async()=>{
  ctx.socialQuickSearch();await pending();
