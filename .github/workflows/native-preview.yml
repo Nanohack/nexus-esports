@@ -48,10 +48,12 @@ jobs:
         run: |
           BUILD_ID="$(npx --yes eas-cli@latest build:list --platform android --build-profile preview --status finished --limit 1 --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const b=JSON.parse(s);if(!b[0]?.id)process.exit(1);process.stdout.write(b[0].id)})")"
           test -n "$BUILD_ID"
-          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
-          APK_FILE="$(find . -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          test -n "$APK_FILE" || (echo 'EAS download did not produce an APK file' && exit 1)
-          mv "$APK_FILE" Nexus-Esports-Preview.apk
+          DOWNLOAD_LOG="$(npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive 2>&1)" || { printf '%s\n' "$DOWNLOAD_LOG"; exit 1; }
+          printf '%s\n' "$DOWNLOAD_LOG"
+          APK_PATH="$(printf '%s\n' "$DOWNLOAD_LOG" | sed -n 's/^Build downloaded to //p' | tail -n 1 | tr -d '\r')"
+          test -n "$APK_PATH" || (echo 'Could not read APK download path from EAS output' && exit 1)
+          test -s "$APK_PATH" || (echo 'Downloaded APK path does not exist or is empty' && exit 1)
+          cp "$APK_PATH" Nexus-Esports-Preview.apk
           test -s Nexus-Esports-Preview.apk
       - name: Verify preview APK
         run: |
