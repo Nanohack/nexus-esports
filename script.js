@@ -6,6 +6,10 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 let selectedTournament = null;
 let allTournaments = [];
+let tournamentLoadVersion = 0, playerDashboardVersion = 0, profileLoadVersion = 0;
+let profileHistoryTab = "All";
+function activeTournament(t) { return t?.deleted === false; }
+function upcomingEntry(e) { return activeTournament(e.tournaments) && timeStatus(e.tournaments.match_date) === "upcoming"; }
 
 // Initialize realtime state before any authentication callbacks or dashboard startup.
 let nexusPlayerRealtimeChannel = null;
@@ -195,39 +199,47 @@ async function openDashboard() {
 }
 
 async function loadTournaments() {
+  if (!currentUser) return;
+  const version = ++tournamentLoadVersion, userId = currentUser.id;
   const { data, error } = await db
     .from("tournaments")
     .select("*")
     .eq("deleted", false)
     .order("match_date", { ascending: true });
 
+  if (version !== tournamentLoadVersion || currentUser?.id !== userId) return;
   if (error) {
-    alert(error.message);
+    console.warn("Tournament list unavailable:", error.message);
     return;
   }
 
-  const { data: releases, error: releaseError } = await db.rpc("cms_room_release_times");
+  const [{ data: releases, error: releaseError }, entries] = await Promise.all([
+    db.rpc("cms_room_release_times"), myEntries()
+  ]);
+  if (version !== tournamentLoadVersion || currentUser?.id !== userId) return;
   if (releaseError) console.warn("Room release status unavailable", releaseError);
   const releaseMap = new Map((releases || []).map(r => [r.tournament_id, r.published_at]));
-  data.forEach(t => {
+  const active = (data || []).filter(activeTournament);
+  active.forEach(t => {
     t.roomReleasedAt = releaseMap.get(t.id);
     t.phase = matchPhase(t.match_date, t.roomReleasedAt);
     t.status = timeStatus(t.match_date);
   });
-  allTournaments = data;
-  joined = new Set((await myEntries()).map(e => e.tournament_id));
   await arenaRefreshAvailability();
-  const upcoming = data.filter(t => t.status === "upcoming");
+  if (version !== tournamentLoadVersion || currentUser?.id !== userId) return;
+  allTournaments = active;
+  joined = new Set(entries.filter(e => activeTournament(e.tournaments)).map(e => e.tournament_id));
+  const upcoming = active.filter(t => t.status === "upcoming");
 
   showMode();
   showHome(upcoming);
-  updateHomeStats(upcoming);
+  updateHomeStats(upcoming, entries);
   renderTournamentSpotlights(upcoming);
   renderHomeModes(upcoming);
   renderLiveSpotlight();
   fillList("upcomingList", upcoming, true);
-  fillList("liveList", data.filter(t => t.status === "live"), false);
-  fillList("endedList", data.filter(t => t.status === "ended"), false);
+  fillList("liveList", active.filter(t => t.status === "live"), false);
+  fillList("endedList", active.filter(t => t.status === "ended"), false);
   if (!document.getElementById("matchCalendar")?.classList.contains("hidden")) renderMatchCalendar();
 }
 
@@ -297,7 +309,11 @@ function showMode() {
     t.status === "upcoming" && (selectedMode === "All" || t.mode === selectedMode)), true);
 }
 
-setInterval(() => { if (currentUser) loadTournaments(); }, 60000);
+setInterval(async () => {
+  if (!currentUser || document.visibilityState === "hidden") return;
+  try { await loadTournaments(); await loadPlayerDashboard(); }
+  catch (e) { console.warn("Tournament refresh failed:", e); }
+}, 60000);
 
 let joined = new Set();
 
@@ -305,16 +321,16 @@ function money(value) {
   const amount = Number(value);
   return Number.isFinite(amount) ? "Rs. " + amount.toLocaleString("en-PK") : "—";
 }
-async function updateHomeStats(upcoming) {
+function updateHomeStats(upcoming, entries) {
   const stats = document.getElementById("homeStats")?.querySelectorAll("strong");
   if (!stats?.length) return;
-  let entries = []; try { entries = await myEntries(); } catch (error) { console.warn("Dashboard stats unavailable:", error); }
   const played = entries.filter(e => e.status === "approved" && (e.position != null || e.kills != null || e.points != null || (e.checked_in_at && e.tournaments && timeStatus(e.tournaments.match_date) === "ended")));
   const wins = played.filter(e => Number(e.position) === 1).length;
   [upcoming.length, entries.length, played.length, wins].forEach((value,i) => { if(stats[i]) stats[i].textContent=Number(value).toLocaleString("en-PK"); });
 }
 async function loadPlayerDashboard() {
   if (!currentUser) return;
+  const version = ++playerDashboardVersion, userId = currentUser.id;
   const meta = currentUser.user_metadata || {}, name = meta.display_name || meta.full_name || currentUser.email?.split("@")[0] || "Player";
   const homeAvatar = document.getElementById("dashboardAvatar");
   if (homeAvatar) {
@@ -326,7 +342,8 @@ async function loadPlayerDashboard() {
   const profile = document.getElementById("dashboardProfile");
   if (profile) { profile.replaceChildren(); const avatar=document.createElement("div"); avatar.className="nexus-mini-avatar"; if(meta.photo){const img=document.createElement("img");img.src=meta.photo;img.alt="";avatar.appendChild(img)}else avatar.textContent=name.charAt(0).toUpperCase(); const details=document.createElement("div"), strong=document.createElement("b"), small=document.createElement("small");strong.textContent=name;small.textContent=meta.team_name?"Team: "+meta.team_name:"Nexus Player";details.append(strong,small);profile.append(avatar,details); }
   const entries = await myEntries();
-  const candidates = entries.filter(e=>e.tournaments && Date.parse(e.tournaments.match_date)>Date.now()).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
+  if (version !== playerDashboardVersion || currentUser?.id !== userId) return;
+  const candidates = entries.filter(upcomingEntry).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
   const next = candidates.find(e=>e.status==="approved") || candidates[0];
   const title=document.getElementById("nextMatchName"), date=document.getElementById("nextMatchDate"), timer=document.getElementById("nextMatchTimer"), action=document.getElementById("nextMatchAction"), art=document.getElementById("nextMatchArtwork");
   if (!next) { const matchPanel=document.getElementById("nextMatchPanel"); if(matchPanel)delete matchPanel.dataset.matchTimestamp; if(title)title.textContent="No registered match yet"; if(date)date.textContent="Explore tournaments and join your next competition."; if(timer)timer.innerHTML="<div class=countdown-part><strong>—</strong><small>Awaiting match</small></div>"; if(action)action.innerHTML="<button class=primary onclick=openProfile()>View My Matches →</button>"; if(art)art.innerHTML="<span>⚡ NEXUS ARENA</span>"; }
@@ -818,6 +835,8 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    ++tournamentLoadVersion; ++playerDashboardVersion; ++profileLoadVersion;
+    allTournaments = []; joined.clear();
     resetNexusAi(null);
     dashboardReadyForUserId = null;
     dashboardOpeningForUserId = null;
@@ -880,7 +899,7 @@ function uploadPicture(key) {
 
 async function myEntries() {
   const { data, error } = await db.from("registrations")
-    .select("*, tournaments(id, name, match_date, image_url)")
+    .select("*, tournaments(id, name, match_date, image_url, deleted)")
     .eq("user_id", currentUser.id)
     .order("created_at", { ascending: false });
   if (error) alert(error.message);
@@ -888,6 +907,9 @@ async function myEntries() {
 }
 
 async function openProfile(tab = "All") {
+  if (!currentUser) return;
+  const version = ++profileLoadVersion, userId = currentUser.id;
+  profileHistoryTab = tab;
   showPage("profile");
   const meta = currentUser.user_metadata || {};
   const handle = currentUser.email?.split("@")[0] || "player";
@@ -940,6 +962,7 @@ async function openProfile(tab = "All") {
 
   const entries = await myEntries();
   const { rooms } = await myMatchRooms();
+  if (version !== profileLoadVersion || currentUser?.id !== userId || document.getElementById("profile")?.classList.contains("hidden")) return;
   const ended = e => e.tournaments && timeStatus(e.tournaments.match_date) === "ended";
   const played = entries.filter(e => e.status === "approved" && (e.position != null || e.kills != null || e.points != null || (ended(e) && e.checked_in_at)));
   const wins = played.filter(e => Number(e.position) === 1).length;
@@ -974,7 +997,7 @@ async function openProfile(tab = "All") {
     All: () => true,
     Played: e => e.status === "approved" && ended(e),
     Ended: ended,
-    Upcoming: e => e.tournaments && timeStatus(e.tournaments.match_date) === "upcoming"
+    Upcoming: upcomingEntry
   };
   const tabs = document.getElementById("pTabs");
   tabs.innerHTML = "";
@@ -996,8 +1019,8 @@ async function openProfile(tab = "All") {
     make("span", labels[e.status], text, "status " + e.status);
     if (e.tournaments) {
       const t = allTournaments.find(t => t.id === e.tournament_id);
-      make("p", "Match: " + (t?.phase || matchPhase(e.tournaments.match_date)), text);
-      if (e.status === "approved") {
+      make("p", "Match: " + (e.tournaments.deleted ? "Archived — history only" : (t?.phase || matchPhase(e.tournaments.match_date))), text);
+      if (e.status === "approved" && activeTournament(e.tournaments)) {
         const ready = make("p", e.checked_in_at ? "Ready ✓" : "Not checked in", text);
         if (!e.checked_in_at && Date.now() >= Date.parse(e.tournaments.match_date) - 1800000 && Date.now() < Date.parse(e.tournaments.match_date)) {
           const check = make("button", "Check in — Ready", text, "primary");
@@ -1012,11 +1035,11 @@ async function openProfile(tab = "All") {
         }
       }
     }
-    const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
+    const room = activeTournament(e.tournaments) && e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
     const roomSlot = make("div", "", text);
     roomSlot.dataset.matchRoomEntry = e.id;
     if (room) roomDetails(roomSlot, room);
-    else if (e.status === "approved") make("small", "Room details will appear here when released.", roomSlot);
+    else if (activeTournament(e.tournaments) && e.status === "approved") make("small", "Room details will appear here when released.", roomSlot);
     if (e.position) make("p", "🏅 Position: " + e.position, text);
     if (e.position) make("p", `Kills: ${e.kills ?? 0} | Pts: ${e.points ?? 0}`, text);
   });
@@ -1110,7 +1133,7 @@ async function checkNotifications(open) {
   const userId = currentUser.id;
   try {
     const { data, error } = await db.from("registrations")
-      .select("id, status, tournament_id, created_at, tournaments(name)")
+      .select("id, status, tournament_id, created_at, tournaments(name,deleted)")
       .eq("user_id", userId).order("created_at", { ascending: false });
     const { rooms, error: roomError } = await myMatchRooms();
     if (userId !== currentUser?.id) return;
@@ -1119,13 +1142,13 @@ async function checkNotifications(open) {
       // Refresh only the room slot, leaving open profile edits and other UI intact.
       document.querySelectorAll("#pHistory [data-match-room-entry]").forEach(slot => {
         const entry = (data || []).find(e => e.id === slot.dataset.matchRoomEntry);
-        const room = entry?.status === "approved" && rooms.find(r => r.tournament_id === entry.tournament_id);
+        const room = activeTournament(entry?.tournaments) && entry?.status === "approved" && rooms.find(r => r.tournament_id === entry.tournament_id);
         slot.textContent = "";
         if (room) roomDetails(slot, room);
-        else if (entry?.status === "approved") make("small", "Room details will appear here when released.", slot);
+        else if (activeTournament(entry?.tournaments) && entry?.status === "approved") make("small", "Room details will appear here when released.", slot);
       });
     }
-    const entries = (data || []).filter(e => e.status === "approved" || e.status === "rejected");
+    const entries = (data || []).filter(e => activeTournament(e.tournaments) && (e.status === "approved" || e.status === "rejected"));
     const key = "seen-" + userId;
     let seen = [];
     try { const value = JSON.parse(localStorage.getItem(key)); if (Array.isArray(value)) seen = value; } catch {}
@@ -1590,8 +1613,8 @@ function startPlayerRealtime() {
             if (table === "nexus_notices") await checkNotifications(false);
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (table === "cms_match_rooms") await checkNotifications(false);
-            if (["registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
-              if (visiblePage === "profile") await openProfile();
+            if (["tournaments","registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
+              if (visiblePage === "profile" && document.querySelector(".page:not(.hidden)")?.id === "profile") await openProfile(profileHistoryTab);
               if (table === "registrations") {
                 await loadTournaments();
                 arenaLoadHome();

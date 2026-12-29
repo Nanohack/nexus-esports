@@ -108,8 +108,10 @@ async function arenaLoadDirectory(){
   };
   arenaButton(toolbar,"Search",render,"primary");filter.onchange=render;search.onkeydown=e=>{if(e.key==="Enter")render();};await render();
 }
+let arenaAvailabilityVersion=0;
 async function arenaRefreshAvailability(){
-  try{const rows=await arenaCall("tournaments");arenaAvailability=new Map((rows||[]).map(x=>[x.id,x]));}catch(e){console.warn("Tournament capacity unavailable:",e.message);}
+  const version=++arenaAvailabilityVersion,userId=currentUser?.id;
+  try{const rows=await arenaCall("tournaments");if(version===arenaAvailabilityVersion&&currentUser?.id===userId)arenaAvailability=new Map((rows||[]).map(x=>[x.id,x]));}catch(e){console.warn("Tournament capacity unavailable:",e.message);}
 }
 function arenaFull(t){const c=arenaAvailability.get(t.id);return c?.capacity!=null&&c.used>=c.capacity;}
 function arenaDecorateCard(t,content){
@@ -140,6 +142,7 @@ async function arenaRenderTournament(){
   const root=document.getElementById("arenaTournamentContent"), t=allTournaments.find(t=>t.id===arenaSelected);if(!root)return;if(!t){root.textContent="This tournament is no longer listed.";return;}
   const id=t.id;root.textContent="Loading tournament…";
   await arenaRefreshAvailability();if(arenaSelected!==id)return;
+  if(!allTournaments.some(x=>x.id===id)){root.textContent="This tournament is no longer listed.";return;}
   root.replaceChildren();const card=arenaElement("section","",root,"glass arena-card");
   arenaElement("h2",t.name,card);arenaElement("p",t.mode+" · "+matchCalendarDate(t.match_date),card);
   const c=arenaAvailability.get(id);if(c?.capacity!=null){arenaElement("h3",c.used+" / "+c.capacity+" slots",card);const p=arenaElement("progress","",card);p.max=c.capacity;p.value=Math.min(c.used,c.capacity);}
@@ -212,8 +215,9 @@ async function arenaPollAvailability(){
     const old=JSON.stringify([...arenaAvailability.entries()].sort());
     await arenaRefreshAvailability();
     if(old===JSON.stringify([...arenaAvailability.entries()].sort()))return;
-    if(page==="arenaTournament"){if(!document.querySelector("#arenaTournament textarea:focus")&&!document.querySelector("#arenaTournament textarea")?.value)await arenaRenderTournament();}
-    else await loadTournaments();
+    await loadTournaments();
+    if(page==="arenaTournament"){if(!allTournaments.some(t=>t.id===arenaSelected)||(!document.querySelector("#arenaTournament textarea:focus")&&!document.querySelector("#arenaTournament textarea")?.value))await arenaRenderTournament();}
+    await loadPlayerDashboard();
   }catch(e){console.warn("Arena live refresh unavailable",e.message);}
   finally{arenaAvailabilityPollBusy=false;}
 }
