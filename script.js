@@ -1070,6 +1070,7 @@ function npRenderIdentity(p){
   npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
   if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
   if(actions){
+    npButton(actions,"Switch account",nexusAccountSwitcher,"np-outline");
     npButton(actions,"Edit profile",()=>openProfile("Settings"),"np-primary");
     npButton(actions,"Share profile",async()=>{
       const shareText=[name,p?.username?"@"+p.username:"",p?.player_code?"Nexus ID: "+p.player_code:""].filter(Boolean).join(" • ");
