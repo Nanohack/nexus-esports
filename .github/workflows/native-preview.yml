@@ -1,0 +1,62 @@
+name: Nexus Android preview APK
+on:
+  push:
+    branches: [native-mobile-app]
+    paths: ['mobile/**', '.github/workflows/native-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nexus-native-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPO_PUBLIC_LOCAL_PREVIEW: '1'
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install pinned dependencies and run tests
+        run: |
+          npm ci
+          env -u EXPO_PUBLIC_LOCAL_PREVIEW npm test
+          cp .env.example .env
+      - name: Set up Java and Android SDK
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null
+          set -o pipefail
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'platform-tools' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Generate isolated Android preview
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Assemble self-contained test APK
+        run: |
+          cd android
+          ./gradlew --no-daemon --max-workers=4 :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pandroid.enableMinifyInReleaseBuilds=false
+          cp app/build/outputs/apk/release/app-release.apk ../Nexus-Esports-Preview.apk
+      - name: Verify preview application ID and test signature
+        run: |
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose Nexus-Esports-Preview.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging Nexus-Esports-Preview.apk | grep "package: name='site.masoomakhan.nexusesports.preview'"
+          sha256sum Nexus-Esports-Preview.apk > Nexus-Esports-Preview.apk.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Nexus-Esports-Preview
+          path: |
+            mobile/Nexus-Esports-Preview.apk
+            mobile/Nexus-Esports-Preview.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
