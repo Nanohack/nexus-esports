@@ -5,3 +5,18 @@
 .nexus-apk-download strong{font-size:14px;line-height:1.4;display:block;color:#f4f8ff}
 .nexus-apk-download small{display:block;margin-top:2px;color:#b0bbd0;font-size:11px}
 .nexus-apk-arrow{font-size:23px;line-height:1;color:#00d2ff;margin-left:auto}
+
+/* Compact, non-blocking APK promotion above the login and player content. */
+.nexus-apk-banner{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:56px;padding:8px 12px;box-sizing:border-box;border:1px solid #524375;border-radius:12px;background:linear-gradient(110deg,#191529,#21183a);color:#f5f3ff;text-decoration:none;box-shadow:0 5px 16px #0002}
+.nexus-apk-banner:hover{border-color:#65dce9;background:linear-gradient(110deg,#1d1b32,#292044)}
+.nexus-apk-banner:focus-visible{outline:2px solid #65dce9;outline-offset:3px}
+.nexus-apk-banner-icon{width:36px;height:36px;flex:0 0 36px;border-radius:8px;object-fit:contain}
+.nexus-apk-banner-copy{flex:1;min-width:0;text-align:left;line-height:1.25}
+.nexus-apk-banner-copy strong{display:block;font-size:13px;font-weight:800;color:#f7f5ff}
+.nexus-apk-banner-copy small{display:block;font-size:11px;color:#bfb4d6;margin-top:3px}
+.nexus-apk-banner-action{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:8px 12px;white-space:nowrap;border-radius:8px;background:#66e4ed;color:#10202a;font-size:12px;font-weight:800;line-height:1.1}
+.nexus-apk-banner-action>span{font-size:17px;line-height:1}
+#loginPage.nexus-auth-with-banner{grid-template-rows:auto 1fr;row-gap:12px}
+#loginPage>.nexus-apk-banner{max-width:480px;align-self:start}
+#dashboard main>.nexus-apk-banner{margin:0 0 16px}
+@media(max-width:420px){.nexus-apk-banner{gap:8px;padding:7px 9px}.nexus-apk-banner-icon{width:32px;height:32px;flex-basis:32px}.nexus-apk-banner-action{font-size:11px;padding:7px 9px}.nexus-apk-banner-copy strong{font-size:12px}.nexus-apk-banner-copy small{font-size:10px}}
