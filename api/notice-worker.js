@@ -69,14 +69,16 @@ async function processJob(db, job, pushReady) {
   for(let i=0;i<notices.length;i+=100)await get(db.from("nexus_notices").upsert(notices.slice(i,i+100),{onConflict:"job_id,user_id",ignoreDuplicates:true}));
   if(!pushReady)return {state:"sent",sent:0,failed:0,last_error:"Phone push not configured; website notice available"};
   let devices=[];
-  if(users){for(let i=0;i<users.length;i+=100)devices.push(...await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").in("user_id",users.slice(i,i+100)).order("endpoint")));}
-  else devices=await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").order("endpoint"));
-  const unique=[...new Map(devices.map(d=>[d.endpoint,d])).values()];
-  const payload=JSON.stringify({title,body,url:social?"/?page=notifications":["room","result","registration","reminder"].includes(kind)?"/?page=profile":kind==="tournament"?"/?page=registration":"/?page=notifications",tag:"nexus-"+job.id});
+  if(users){for(let i=0;i<users.length;i+=100)devices.push(...await pages(()=>db.from("push_subscriptions").select("endpoint,user_id,account_label,subscription").in("user_id",users.slice(i,i+100)).order("endpoint").order("user_id")));}
+  else devices=await pages(()=>db.from("push_subscriptions").select("endpoint,user_id,account_label,subscription").order("endpoint").order("user_id"));
+  const unique=[...new Map(devices.map(d=>[d.user_id+":"+d.endpoint,d])).values()];
+  const notificationUrl=social?"/?page=notifications":["room","result","registration","reminder"].includes(kind)?"/?page=profile":kind==="tournament"?"/?page=registration":"/?page=notifications";
   let sent=0,failed=0,expired=0,credential=0,temporary=0;
   for(let i=0;i<unique.length;i+=20){
     const results=await Promise.allSettled(unique.slice(i,i+20).map(async d=>{
       if(!validSubscription(d))throw Error("Invalid push subscription");
+      const accountLabel=String(d.account_label||"Nexus Player").replace(/^@/,"").slice(0,40);
+      const payload=JSON.stringify({title:title+" · @"+accountLabel,body,url:notificationUrl,tag:"nexus-"+job.id+"-"+d.user_id,user_id:d.user_id,account_label:accountLabel});
       try{return await webpush.sendNotification(d.subscription,payload,{timeout:5000,TTL:kind==="reminder"?600:86400});}
       catch(error){
         if([401,403].includes(error?.statusCode))credential++;

@@ -58,16 +58,17 @@ module.exports = async (req, res) => {
   const adminIds = (admins || []).map(a => a.user_id);
   if (!adminIds.length) return res.status(200).json({ sent: 0, warning: "No admin account configured" });
   const { data: devices, error: devicesError } = await adminDb.from("push_subscriptions")
-    .select("endpoint,user_id,subscription").in("user_id", adminIds);
+    .select("endpoint,user_id,account_label,subscription").in("user_id", adminIds);
   if (devicesError) return res.status(503).json({ error: "Admin subscriptions unavailable" });
 
-  const payload = JSON.stringify({ title: notificationTitle, body: notificationBody, url: "/admin.html" });
   let sent = 0, failed = 0;
   const expired = [];
   for (let i = 0; i < (devices || []).length; i += 20) {
     const batch = await Promise.allSettled(devices.slice(i, i + 20).map(async device => {
       if (!validSubscription(device.subscription) || device.endpoint !== device.subscription.endpoint)
         throw new Error("Invalid push subscription");
+      const accountLabel=String(device.account_label||"Nexus Admin").replace(/^@/,"").slice(0,40);
+      const payload=JSON.stringify({title:notificationTitle+" · @"+accountLabel,body:notificationBody,url:"/admin.html",tag:"nexus-admin-"+kind+"-"+id+"-"+device.user_id,user_id:device.user_id,account_label:accountLabel});
       try {
         await webpush.sendNotification(device.subscription, payload, { timeout: 5000, TTL: 300 });
         sent++;

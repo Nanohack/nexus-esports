@@ -97,7 +97,7 @@ function socialQuickSearch(){
         arenaDirectorySearch=query;arenaDirectoryMode="all";nexusRememberPage("arenaDirectory");socialOpenProfile(player.player_id);
       }});
     }catch(e){if(version===socialQuickVersion&&!panel.hidden){panel.replaceChildren();socialFeedback(panel,"Search unavailable. Please try again.");}}
-  },260);
+  },80);
 }
 function socialInit(){
   const root=socialEl("socialSearch"),input=socialEl("socialSearchInput"),form=socialEl("socialSearchForm"),clear=socialEl("socialSearchClear");

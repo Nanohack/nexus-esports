@@ -215,7 +215,7 @@ async function resetPassword() {
 // Password recovery is handled by the refined auth form below.
 
 async function logout() {
-  try { await disablePlayerPush(false); } catch (e) { console.warn("Could not detach phone alerts:",e.message); }
+  // Keep this browser's push endpoint registered for every Nexus account used on this phone.
   await db.auth.signOut();
   location.reload();
 }
@@ -252,7 +252,17 @@ async function openDashboard() {
     const pageParams = new URLSearchParams(location.search);
     const joinId = pageParams.get("join");
     const requestedPage = pageParams.get("page");
-    if (savedRoute?.owner === openingUserId) nexusRestorePage(history.state?.nexusPlayer);
+    const notificationFor=pageParams.get("nexus_for");
+    if(notificationFor){
+      if(notificationFor.toLowerCase()===openingUserId.toLowerCase())openNexusHelpPage("notifications");
+      else{
+        showPage("home");
+        const label=pageParams.get("nexus_account");
+        const destination=label?"@"+label:"another Nexus account";
+        setTimeout(()=>alert("This notification belongs to "+destination+". Sign in to that account to view its notifications."),250);
+      }
+    }
+    else if (savedRoute?.owner === openingUserId) nexusRestorePage(history.state?.nexusPlayer);
     else if (joinId) {
       const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
       if (target) startRegistration(joinId);
@@ -1418,11 +1428,11 @@ window.addEventListener("focus", () => { checkNotifications(false); });
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
 
 let playerPushTask = null;
-async function syncPlayerPush(requestPermission, renew=false) {
+async function syncPlayerPush(requestPermission) {
   if (!currentUser) throw new Error("Sign in first.");
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     throw new Error("This browser does not support push. Try Chrome on Android or Add to Home Screen on iPhone.");
-  if (!requestPermission && localStorage.getItem("nexus-push-off:"+currentUser.id)==="1")return false;
+  if (!requestPermission && localStorage.getItem("nexus-push-off:"+currentUser.id)==="1") return false;
   if (!settings.vapid_public) throw new Error("Phone notifications are not configured.");
   if (requestPermission && await Notification.requestPermission() !== "granted")
     throw new Error("Allow notifications in your browser and phone settings.");
@@ -1440,19 +1450,34 @@ async function syncPlayerPush(requestPermission, renew=false) {
       const key=subscription.options?.applicationServerKey;
       const bytes=key&&new Uint8Array(key);
       const same=bytes&&bytes.length===expected.length&&bytes.every((b,i)=>b===expected[i]);
-      const {data:owned,error}=await db.from("push_subscriptions").select("endpoint").eq("endpoint",subscription.endpoint).eq("user_id",userId).maybeSingle();
-      if(error)throw error;
-      // Recreate unowned or stale subscriptions, avoiding an endpoint shared with a different account.
-      if(renew||!same||!owned){
+      // A browser push endpoint belongs to the device, not just the currently logged-in account.
+      // Keep a valid endpoint when another Nexus account signs in and add a second account mapping.
+      if(!same){
         const endpoint=subscription.endpoint;
         if(!await subscription.unsubscribe())throw new Error("Could not renew device subscription. Try again.");
-        if(owned)await db.from("push_subscriptions").delete().eq("endpoint",endpoint).eq("user_id",userId);
+        const {error:removeError}=await db.from("push_subscriptions").delete().eq("endpoint",endpoint).eq("user_id",userId);
+        if(removeError)throw removeError;
         subscription=null;
       }
     }
     if(!subscription) subscription=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expected});
     if(currentUser?.id!==userId) throw new Error("Account changed. Please try again.");
-    const {error}=await db.from("push_subscriptions").upsert({endpoint:subscription.endpoint,user_id:userId,subscription:subscription.toJSON()});
+    let accountLabelSource=currentUser.user_metadata?.username||currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||(currentUser.email||"").split("@")[0]||"Nexus Player";
+    let accountLabel=String(accountLabelSource).replace(/^@/,"").trim().slice(0,40)||"Nexus Player";
+    try{
+      if(typeof arenaCall==="function"){
+        const profile=await arenaCall("profile");
+        if(currentUser?.id!==userId)throw new Error("Account changed. Please try again.");
+        accountLabel=String(profile?.username||profile?.alias||accountLabel).replace(/^@/,"").trim().slice(0,40)||"Nexus Player";
+      }
+    }catch(error){
+      if(currentUser?.id!==userId)throw error;
+      console.warn("Could not refresh notification account label:",error.message);
+    }
+    const {error}=await db.from("push_subscriptions").upsert(
+      {endpoint:subscription.endpoint,user_id:userId,subscription:subscription.toJSON(),account_label:accountLabel},
+      {onConflict:"endpoint,user_id"}
+    );
     if(error)throw error;
     const button=document.getElementById("playerPushButton");
     if(button)button.textContent="Phone notifications enabled ✓";
@@ -1461,8 +1486,8 @@ async function syncPlayerPush(requestPermission, renew=false) {
   })();
   try{return await playerPushTask;}finally{playerPushTask=null;}
 }
-async function enablePush(renew=false) {
-  try { if(await syncPlayerPush(true,renew===true)){alert("Phone alerts enabled. Use Send test alert to confirm delivery.");return true;} }
+async function enablePush() {
+  try { if(await syncPlayerPush(true)){alert("Phone alerts enabled for this account. Use Send test alert to confirm delivery.");return true;} }
   catch(error){alert(error.message||"Could not enable notifications. Try again.");}
   return false;
 }
@@ -1477,7 +1502,7 @@ async function disablePlayerPush(remember=true){
   if(!subscription)return;
   const {error}=await db.from("push_subscriptions").delete().eq("endpoint",subscription.endpoint).eq("user_id",owner);
   if(error)throw error;
-  await subscription.unsubscribe();
+  // Do not unsubscribe the device endpoint: another account on this phone may still use it.
 }
 function renderPhoneAlertControls(parent){
   const card=make("section","",parent,"nexus-phone-controls");
@@ -1490,9 +1515,9 @@ function renderPhoneAlertControls(parent){
   const enable=make("button","Enable / repair",actions,"secondary");enable.id="playerPushButton";
   const test=make("button","Send test alert",actions,"secondary");
   const disable=make("button","Turn off",actions,"secondary");
-  const update=()=>{status.textContent=Notification.permission==="denied"?"Blocked — allow notifications in browser and Android settings.":localStorage.getItem("nexus-push-off:"+currentUser?.id)==="1"?"Off on this device":Notification.permission==="granted"?"Permission allowed — test to check phone delivery.":"Enable alerts for followers, squad, matches and announcements.";};
+  const update=()=>{status.textContent=Notification.permission==="denied"?"Blocked — allow notifications in browser and Android settings.":localStorage.getItem("nexus-push-off:"+currentUser?.id)==="1"?"Off for this account on this device":Notification.permission==="granted"?"Permission allowed — test to check phone delivery.":"Enable alerts for followers, squad, matches and announcements.";};
   update();
-  enable.onclick=async()=>{enable.disabled=true;try{await enablePush(true);update();}finally{enable.disabled=false;}};
+  enable.onclick=async()=>{enable.disabled=true;try{await enablePush();update();}finally{enable.disabled=false;}};
   disable.onclick=async()=>{try{await disablePlayerPush();update();}catch(e){status.textContent=e.message;}};
   test.onclick=async()=>{test.disabled=true;try{
     if(!await syncPlayerPush(false))throw Error("Enable phone notifications first.");

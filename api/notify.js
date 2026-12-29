@@ -37,16 +37,17 @@ module.exports = async (req, res) => {
     if(!key?.value||!process.env.VAPID_PRIVATE_KEY)return res.status(200).json({sent:0,failed:0,warning:"Phone push is not configured."});
     try { webpush.setVapidDetails("https://www.masoomakhan.site",key.value,process.env.VAPID_PRIVATE_KEY); }
     catch { return res.status(200).json({sent:0,failed:0,warning:"Invalid phone push configuration."}); }
-    const payload=JSON.stringify({title:announcement.title,body:announcement.body,url:"/",tag:"announcement-"+id});
     let sent=0,failed=0;
     try {
       for(let page=0;;page++){
-        const {data:devices,error:deviceError}=await serverDb.from("push_subscriptions").select("endpoint,subscription").order("endpoint").range(page*100,page*100+99);
+        const {data:devices,error:deviceError}=await serverDb.from("push_subscriptions").select("endpoint,user_id,account_label,subscription").order("endpoint").order("user_id").range(page*100,page*100+99);
         if(deviceError)throw deviceError;
         if(!devices?.length)break;
         for(let i=0;i<devices.length;i+=20){
           const results=await Promise.allSettled(devices.slice(i,i+20).map(d=>{
             if(!validSubscription(d.subscription)||d.endpoint!==d.subscription.endpoint)return Promise.reject(new Error("Invalid push endpoint"));
+            const accountLabel=String(d.account_label||"Nexus Player").replace(/^@/,"").slice(0,40);
+            const payload=JSON.stringify({title:announcement.title+" · @"+accountLabel,body:announcement.body,url:"/",tag:"announcement-"+id+"-"+d.user_id,user_id:d.user_id,account_label:accountLabel});
             return webpush.sendNotification(d.subscription,payload,{timeout:5000,TTL:86400});
           }));
           sent+=results.filter(r=>r.status==="fulfilled").length;
@@ -90,13 +91,12 @@ module.exports = async (req, res) => {
   catch { return res.status(200).json({ sent: 0, warning: "Invalid phone push configuration." }); }
 
   let sent = 0, failed = 0;
-  const payload = JSON.stringify(message); // Never include private credentials in lock-screen payloads.
   async function sendToUsers(users) {
     users = users.filter(Boolean); // Archived entries have no active account.
     if (!users.length) return;
     for (let page = 0;; page++) {
       const { data: devices, error } = await db.from("push_subscriptions")
-        .select("endpoint,subscription").in("user_id", users).order("endpoint")
+        .select("endpoint,user_id,account_label,subscription").in("user_id", users).order("endpoint").order("user_id")
         .range(page * 100, page * 100 + 99);
       if (error) throw error;
       if (!devices?.length) break;
@@ -104,6 +104,8 @@ module.exports = async (req, res) => {
         const outcomes = await Promise.allSettled(devices.slice(i,i+20).map(d => {
           if (!validSubscription(d.subscription) || d.endpoint !== d.subscription.endpoint)
             return Promise.reject(new Error("Invalid push endpoint"));
+          const accountLabel=String(d.account_label||"Nexus Player").replace(/^@/,"").slice(0,40);
+          const payload=JSON.stringify({...message,title:message.title+" · @"+accountLabel,tag:"nexus-"+kind+"-"+id+"-"+d.user_id,user_id:d.user_id,account_label:accountLabel});
           return webpush.sendNotification(d.subscription, payload, { timeout: 5000, TTL: 300 });
         }));
         sent += outcomes.filter(r => r.status === "fulfilled").length;

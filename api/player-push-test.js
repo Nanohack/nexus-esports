@@ -18,7 +18,7 @@ module.exports=async(req,res)=>{
   try{
     const {data:{user},error:a}=await db.auth.getUser(token);
     if(a||!user)return res.status(401).json({error:"Sign in again."});
-    const {data:row,error}=await db.from("push_subscriptions").select("endpoint,subscription").eq("user_id",user.id).eq("endpoint",endpoint).maybeSingle();
+    const {data:row,error}=await db.from("push_subscriptions").select("endpoint,subscription,account_label").eq("user_id",user.id).eq("endpoint",endpoint).maybeSingle();
     if(error||!row||!valid(row))return res.status(404).json({error:"Device not registered. Tap Enable / repair."});
     // Atomic per-user throttle to avoid repeated test pushes.
     const {data:allowed,error:rateError}=await db.rpc("nexus_claim_push_test",{p_user:user.id});
@@ -26,7 +26,8 @@ module.exports=async(req,res)=>{
     const {data:key}=await db.from("settings").select("value").eq("key","vapid_public").single();
     if(!key?.value)return res.status(503).json({error:"Phone push not configured."});
     webpush.setVapidDetails("https://www.masoomakhan.site",key.value,process.env.VAPID_PRIVATE_KEY);
-    await webpush.sendNotification(row.subscription,JSON.stringify({title:"Nexus Esports",body:"Test notification — your phone alerts are working!",url:"/?page=notifications",tag:"nexus-push-test"}),{TTL:300,timeout:5000});
+    const accountLabel=String(row.account_label||"Nexus Player").replace(/^@/,"").slice(0,40);
+    await webpush.sendNotification(row.subscription,JSON.stringify({title:"Nexus Esports · @"+accountLabel,body:"Test notification — your phone alerts are working!",url:"/?page=notifications",tag:"nexus-push-test-"+user.id,user_id:user.id,account_label:accountLabel}),{TTL:300,timeout:5000});
     return res.status(200).json({accepted:true});
   }catch(e){
     const code=e?.statusCode;
