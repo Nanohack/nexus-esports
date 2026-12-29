@@ -11,12 +11,13 @@ import { registerNativeAlerts, disableNativeAlerts } from './src/push';
 import { isFree, level, accountSummary, remember, publicPlayers, allowedNotice, validUid } from './src/logic.cjs';
 const logo=require('./assets/icon.png');
 const C={bg:'#0a0d19',card:'#16182c',line:'#2c2c45',ink:'#f7f5ff',muted:'#a4a3bd',purple:'#ad8cff',cyan:'#58ddf5',green:'#67e8ab',red:'#fda4af'};
-const redirect='nexusesports://auth';
+const localPreview=process.env.EXPO_PUBLIC_LOCAL_PREVIEW==='1';
+const redirect=localPreview?'nexusesports-preview://auth':'nexusesports://auth';
 WebBrowser.maybeCompleteAuthSession();
 const received=new Set();
 async function completeAuth(url){
   const parsed=new URL(url);
-  if(parsed.protocol!=='nexusesports:'||parsed.hostname!=='auth')return;
+  if(parsed.protocol!==new URL(redirect).protocol||parsed.hostname!=='auth')return;
   const error=parsed.searchParams.get('error_description');
   if(error)throw Error(error);
   const code=parsed.searchParams.get('code');
@@ -25,6 +26,7 @@ async function completeAuth(url){
   try{unwrap(await db.auth.exchangeCodeForSession(code));}catch(e){received.delete(code);throw e;}
 }
 async function googleLogin(){
+  if(localPreview)throw Error('Google sign-in is available in the official build after the OAuth redirect is configured. Use your Nexus email and password for this preview.');
   const {data,error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});
   if(error)throw error;
   const result=await WebBrowser.openAuthSessionAsync(data.url,redirect);
@@ -54,11 +56,11 @@ function Login({accounts,removeAccount}){
   useEffect(()=>{if(Platform.OS==='ios')AppleAuthentication.isAvailableAsync().then(setApple).catch(()=>{});},[]);
   return <SafeAreaView style={s.safe}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><Screen><View style={s.loginHero}><Image source={logo} style={s.logoBig}/><T style={s.brand}>NEXUS <T style={{color:C.cyan,fontSize:28,fontWeight:'900'}}>ESPORTS</T></T><Muted>Your squad. Your arena.</Muted></View>
   <Card><Heading>{signup?'Create a player account':'Welcome back'}</Heading>
-  <Button label="Continue with Google" secondary disabled={a.busy} onPress={()=>a.run(googleLogin)}/>
+  {localPreview?<Muted>Preview build: email and password sign-in. Google and phone push require official app credentials.</Muted>:<Button label="Continue with Google" secondary disabled={a.busy} onPress={()=>a.run(googleLogin)}/>}
   {apple&&<AppleAuthentication.AppleAuthenticationButton buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN} buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE} cornerRadius={12} style={{height:48,width:'100%'}} onPress={()=>a.run(appleLogin)}/>}
   <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com"/>
   <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password"/>
-  <Button label={signup?'Sign up':'Sign in'} disabled={a.busy} onPress={()=>a.run(async()=>{if(!email.trim()||!password)throw Error('Enter your email and password.');if(signup){const d=unwrap(await db.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:redirect}}));if(!d.session)Alert.alert('Check your email','Confirm your email on this phone before signing in.');}else unwrap(await db.auth.signInWithPassword({email:email.trim(),password}));})}/>
+  <Button label={signup?'Sign up':'Sign in'} disabled={a.busy} onPress={()=>a.run(async()=>{if(!email.trim()||!password)throw Error('Enter your email and password.');if(signup){const d=unwrap(await db.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:localPreview?'https://www.masoomakhan.site/':redirect}}));if(!d.session)Alert.alert('Check your email','Confirm your email on this phone before signing in.');}else unwrap(await db.auth.signInWithPassword({email:email.trim(),password}));})}/>
   <Button label={signup?'Already registered? Sign in':'New player? Create account'} secondary onPress={()=>setSignup(!signup)}/>
   <ErrorText error={a.error}/></Card>
   {!!accounts.length&&<Card><Heading>Saved accounts</Heading>{accounts.map(x=><View key={x.id} style={s.row}><Avatar name={x.name} uri={x.avatar}/><View style={s.fill}><T>{x.name}</T><Muted>{x.hint}</Muted></View><Button label="Sign in" secondary disabled={a.busy} onPress={()=>{if(x.provider==='google')a.run(googleLogin);else if(x.provider==='apple'&&apple)a.run(appleLogin);else {setSignup(false);Alert.alert('Sign in','Enter the saved account email and password.');}}}/><Pressable accessibilityLabel={'Remove '+x.name} onPress={()=>removeAccount(x.id)}><T style={{color:C.red,fontSize:22}}>×</T></Pressable></View>)}</Card>}

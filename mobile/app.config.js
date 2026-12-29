@@ -1,20 +1,21 @@
+const localPreview = process.env.EXPO_PUBLIC_LOCAL_PREVIEW === '1';
 module.exports = ({ config }) => ({
   ...config,
-  name: 'Nexus Esports',
-  slug: 'nexus-esports',
-  scheme: 'nexusesports',
+  name: localPreview ? 'Nexus Esports Preview' : 'Nexus Esports',
+  slug: localPreview ? 'nexus-esports-preview' : 'nexus-esports',
+  scheme: localPreview ? 'nexusesports-preview' : 'nexusesports',
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
   icon: './assets/icon.png',
   ios: {
-    bundleIdentifier: 'site.masoomakhan.nexusesports',
+    bundleIdentifier: localPreview ? 'site.masoomakhan.nexusesports.preview' : 'site.masoomakhan.nexusesports',
     supportsTablet: true,
     usesAppleSignIn: true,
     buildNumber: '1'
   },
   android: {
-    package: 'site.masoomakhan.nexusesports',
+    package: localPreview ? 'site.masoomakhan.nexusesports.preview' : 'site.masoomakhan.nexusesports',
     versionCode: 1,
     adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: '#0a0f1d' },
     ...(process.env.GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.GOOGLE_SERVICES_FILE } : {})
