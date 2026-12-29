@@ -128,12 +128,26 @@ function toggleMenu() {
   document.getElementById("menuButton").setAttribute("aria-expanded", String(open));
   document.getElementById("navBackdrop").classList.toggle("hidden", !open);
 }
-// Close temporary navigation panels when the user taps outside them.
+// Close temporary panels when the user taps outside them.
+// Notifications are a compact popover, not a full-screen backdrop, so the
+// document-level capture listener must check the actual notification panel.
 document.addEventListener("pointerdown", event => {
-  const sidebar=document.getElementById("sidebar");
-  const menuButton=document.getElementById("menuButton");
-  if(sidebar?.classList.contains("open")&&!sidebar.contains(event.target)&&!menuButton?.contains(event.target))closeMenu();
-});
+  const sidebar = document.getElementById("sidebar");
+  const menuButton = document.getElementById("menuButton");
+  if (sidebar?.classList.contains("open") &&
+      !sidebar.contains(event.target) &&
+      !menuButton?.contains(event.target)) closeMenu();
+
+  const notificationOverlay = document.querySelector("#consent.notification-overlay");
+  if (notificationOverlay) {
+    const notificationPanel = notificationOverlay.querySelector('.glass[aria-label="Notifications"]');
+    const notificationBell = document.querySelector('header button[aria-label^="Notifications"]');
+    if (!notificationPanel?.contains(event.target) &&
+        !notificationBell?.contains(event.target)) {
+      notificationOverlay.closeNexusNotifications?.();
+    }
+  }
+}, true);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeMenu();
@@ -1368,7 +1382,6 @@ async function checkNotifications(open) {
       bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
     overlay.closeNexusNotifications=closeNotices;
-    overlay.addEventListener("pointerdown",event=>{if(event.target===overlay)closeNotices();});
     renderNoticeSound(box);
     renderPhoneAlertControls(box);
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
@@ -1429,7 +1442,11 @@ async function checkNotifications(open) {
   } finally { notificationBusy=false;if(notificationPendingOpen){notificationPendingOpen=false;setTimeout(()=>checkNotifications(true),0);} }
 }
 
-bell.onclick = () => checkNotifications(true);
+bell.onclick = () => {
+  const notificationOverlay = document.querySelector("#consent.notification-overlay");
+  if (notificationOverlay) { notificationOverlay.closeNexusNotifications?.(); return; }
+  checkNotifications(true);
+};
 db.auth.onAuthStateChange((event, session) => {
   if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(() => checkNotifications(false), 1500);
 });
