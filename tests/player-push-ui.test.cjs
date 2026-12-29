@@ -11,6 +11,7 @@ class Node{
 const root=new Node("root",""),walk=n=>[n,...n.children.flatMap(walk)];
 let subscription=null,counter=0,unsubscribeCount=0;
 const rows=new Map(),local=new Map(),alerts=[],requests=[];
+let pushTestStatus=200;
 const key=(endpoint,user)=>endpoint+"|"+user;
 const manager={
   getSubscription:async()=>subscription,
@@ -48,7 +49,12 @@ ctx=vm.createContext({
   alert:t=>alerts.push(t),
   arenaCall:async()=>({username:ctx.currentUser.id==="test-a"?"nano_afridi":"pro_gamer"}),
   db:{from:query,auth:{getSession:async()=>({data:{session:{access_token:"mock-token"}}})}},
-  fetch:async(url,opts)=>{requests.push({url,opts});return{ok:true,json:async()=>({accepted:true})}}
+  fetch:async(url,opts)=>{
+    requests.push({url,opts});
+    const endpoint=JSON.parse(opts.body).endpoint;
+    if(pushTestStatus===409){for(const [k,v] of rows)if(v.endpoint===endpoint)rows.delete(k);return{ok:false,status:409,json:async()=>({error:"Device subscription expired. Tap Enable / repair."})};}
+    return{ok:true,status:200,json:async()=>({accepted:true})};
+  }
 });
 vm.runInContext(pushCode,ctx);
 (async()=>{
@@ -95,6 +101,18 @@ vm.runInContext(pushCode,ctx);
   ctx.currentUser={id:"test-b",email:"b@example.invalid",user_metadata:{}};
   assert.equal(await ctx.syncPlayerPush(false),false);
   assert.equal(rows.size,1);
+
+  ctx.currentUser={id:"test-a",email:"a@example.invalid",user_metadata:{}};
+  pushTestStatus=409;
+  await test.onclick();
+  const expiredEndpoint=subscription.endpoint;
+  assert.equal(local.get("nexus-push-expired:"+expiredEndpoint),"1");
+  assert.equal(rows.size,0);
+  await enable.onclick();
+  assert.notEqual(subscription.endpoint,expiredEndpoint);
+  assert.equal(unsubscribeCount,1);
+  assert.equal(rows.size,1);
+  assert.ok(rows.has(key(subscription.endpoint,"test-a")));
 
   const logout=script.match(/async function logout\(\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(logout);

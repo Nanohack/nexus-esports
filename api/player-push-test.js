@@ -31,7 +31,11 @@ module.exports=async(req,res)=>{
     return res.status(200).json({accepted:true});
   }catch(e){
     const code=e?.statusCode;
-    if([404,410].includes(code))return res.status(409).json({error:"Device subscription expired. Tap Enable / repair, then try again."});
+    if([404,410].includes(code)){
+      // A 404/410 means the browser endpoint is dead for every account sharing this device.
+      await db.from("push_subscriptions").delete().eq("endpoint",endpoint);
+      return res.status(409).json({error:"Device subscription expired. Tap Enable / repair, then try again."});
+    }
     if([401,403].includes(code))return res.status(503).json({error:"Push provider rejected the credential. Repair your device subscription or contact admin."});
     return res.status(503).json({error:"Push provider did not accept this test. Try again later."});
   }

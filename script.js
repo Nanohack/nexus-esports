@@ -1452,11 +1452,14 @@ async function syncPlayerPush(requestPermission) {
       const same=bytes&&bytes.length===expected.length&&bytes.every((b,i)=>b===expected[i]);
       // A browser push endpoint belongs to the device, not just the currently logged-in account.
       // Keep a valid endpoint when another Nexus account signs in and add a second account mapping.
-      if(!same){
+      const expiredKey="nexus-push-expired:"+subscription.endpoint;
+      const expired=localStorage.getItem(expiredKey)==="1";
+      if(!same||expired){
         const endpoint=subscription.endpoint;
         if(!await subscription.unsubscribe())throw new Error("Could not renew device subscription. Try again.");
         const {error:removeError}=await db.from("push_subscriptions").delete().eq("endpoint",endpoint).eq("user_id",userId);
         if(removeError)throw removeError;
+        localStorage.removeItem(expiredKey);
         subscription=null;
       }
     }
@@ -1524,7 +1527,11 @@ function renderPhoneAlertControls(parent){
     const worker=await navigator.serviceWorker.ready, sub=await worker.pushManager.getSubscription();
     const {data}=await db.auth.getSession();
     const response=await fetch("/api/player-push-test",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});
-    const result=await response.json();if(!response.ok)throw Error(result.error||"Test could not be sent.");
+    const result=await response.json();
+    if(!response.ok){
+      if(response.status===409)localStorage.setItem("nexus-push-expired:"+sub.endpoint,"1");
+      throw Error(result.error||"Test could not be sent.");
+    }
     status.textContent="Test accepted by push service. Check your Android notification panel.";
   }catch(e){status.textContent=e.message||"Test failed.";}finally{test.disabled=false;}};
 }
