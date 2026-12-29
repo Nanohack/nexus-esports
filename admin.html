@@ -452,12 +452,16 @@ function renderPayments(rows) {
     }
     if (r.status !== "pending" && !archived) return;
 
-    el("button", "View Screenshot", controls).onclick = async () => {
-      const { data, error } = await db.storage.from("payment-proofs")
-        .createSignedUrl(r.payment_path, 300);
-      if (error) return alert(error.message);
-      el("img", "", card).src = data.signedUrl;
-    };
+    if (r.payment_path) {
+      el("button", "View Screenshot", controls).onclick = async () => {
+        const { data, error } = await db.storage.from("payment-proofs")
+          .createSignedUrl(r.payment_path, 300);
+        if (error) return alert(error.message);
+        el("img", "", card).src = data.signedUrl;
+      };
+    } else {
+      el("p", r.payment_method === "Free" ? "Free entry — no payment proof required." : "No payment proof available.", card);
+    }
 
     if (r.status !== "pending") return;
     (archived ? ["rejected"] : ["approved", "rejected"]).forEach(status => {
