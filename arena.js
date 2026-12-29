@@ -73,9 +73,10 @@ async function arenaLoadPlayer(){
     for(const m of rows){const row=arenaElement("div","",history,"arena-chart-row");arenaElement("strong",m.name,row);arenaElement("small",(m.kills||0)+" kills · "+(m.points||0)+" points"+(m.position?" · #"+m.position:""),row);const bar=arenaElement("progress","",row);bar.max=max;bar.value=Math.max(0,Number(m.points)||0);bar.setAttribute("aria-label",m.name+" points");}
     const identity=arenaElement("section","",root,"glass arena-card");
     arenaElement("h2","Digital player ID",identity);
-    const digital=arenaElement("div","",identity,"arena-id "+p.frame);arenaElement("small","NEXUS ESPORTS",digital);arenaElement("strong",p.alias,digital);arenaElement("span","Level "+arenaLevel(p.stats).level+" · "+p.followers+" followers",digital);arenaElement("code",p.player_code||p.player_id,digital);
+    const digital=arenaElement("div","",identity,"arena-id "+p.frame);arenaElement("small","NEXUS ESPORTS",digital);arenaElement("strong",p.alias,digital);arenaElement("span","@"+p.username,digital);arenaElement("span","Level "+arenaLevel(p.stats).level+" · "+p.followers+" followers",digital);arenaElement("code",p.player_code||p.player_id,digital);
     arenaButton(identity,"Copy player ID",async()=>{await navigator.clipboard.writeText(p.player_code||p.player_id);});
     const alias=arenaInput(identity,"Display name",p.alias,"text",30);
+    const username=arenaInput(identity,"Unique username (@handle)",p.username||"","text",30);username.autocapitalize="none";username.spellcheck=false;username.oninput=()=>{username.value=username.value.replace(/^@/,"").toLowerCase();};
     const bio=arenaInput(identity,"Short bio",p.bio,"textarea",180);
     const label=arenaElement("label","Profile frame",identity,"arena-field");const frame=arenaElement("select","",label);
     ["cyan","gold","violet"].forEach(v=>{const opt=arenaElement("option",v[0].toUpperCase()+v.slice(1),frame);opt.value=v});frame.value=p.frame;
@@ -83,7 +84,7 @@ async function arenaLoadPlayer(){
     const visible=flag("Show my profile to signed-in players (name, bio, stats and follower count)",p.visible);
     const looking=flag("Looking for teammates",p.looking);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;};
     const msg=arenaElement("p","",identity,"arena-status");msg.setAttribute("role","status");
-    arenaButton(identity,"Save player profile",async()=>{await arenaCall("save_profile",{alias:alias.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});msg.textContent="Profile saved.";await arenaLoadHome();await arenaLoadPlayer();},"primary");
+    arenaButton(identity,"Save player profile",async()=>{if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username.value.trim())){msg.textContent="Use 3–30 letters, numbers or underscores for your username.";return;}try{await arenaCall("save_profile",{alias:alias.value.trim(),username:username.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});msg.textContent="Profile saved.";await arenaLoadHome();await arenaLoadPlayer();}catch(e){msg.textContent=e.message||"Could not save profile.";}},"primary");
     arenaButton(identity,"Find teammates",()=>showPage("arenaDirectory"));
   }catch(e){root.textContent=e.message||"Player hub unavailable.";}
 }

@@ -41,7 +41,7 @@ function socialCard(parent,p,{onOpen,onChanged}={}){
     socialAvatar(card,player);
     const detail=make("div","",card,"social-result-detail");
     const name=make("div","",detail,"social-result-name");make("strong",player.alias,name);if(!player.private)make("span","Lv. "+arenaLevel(player.stats).level,name,"social-level");
-    if(player.private)make("small","Private profile",detail,"social-result-count");else {make("small",player.followers+" Followers • "+player.following_count+" Following",detail,"social-result-count");if(player.player_code)make("small",player.player_code,detail,"social-result-squad");}
+    if(player.private)make("small","Private profile",detail,"social-result-count");else {if(player.username)make("small","@"+player.username,detail,"np-handle");make("small",player.followers+" Followers • "+player.following_count+" Following",detail,"social-result-count");if(player.player_code)make("small",player.player_code+(player.free_fire_uid?" • UID "+player.free_fire_uid:""),detail,"social-result-squad");}
     if(player.squad?.name)make("small",player.squad.name,detail,"social-result-squad");
     const actions=make("div","",card,"social-result-actions");
     const info=socialFeedback(card,"");
@@ -51,6 +51,16 @@ function socialCard(parent,p,{onOpen,onChanged}={}){
     if(!player.private)socialButton(actions,"View",()=>onOpen?onOpen(player):socialOpenProfile(player.player_id),"social-outline","view");
   };
   render(p);return card;
+}
+function socialTeamCard(parent,team,{onOpen}={}){
+  const card=make("article","",parent,"social-result-row social-team-result");
+  const logo=make("div","",card,"social-avatar np-squad-logo");npImage(logo,team.logo,team.name);
+  const detail=make("div","",card,"social-result-detail");make("strong",team.name,detail);
+  make("small",team.is_squad?(team.members+"/5 squad members"):"Tournament team",detail,"social-result-count");
+  if(team.captain_alias)make("small",(team.is_squad?"Captain: ":"Owner: ")+team.captain_alias,detail,"social-result-squad");
+  const actions=make("div","",card,"social-result-actions");
+  if(team.captain_player_id)socialButton(actions,team.is_squad?"Captain":"Owner",()=>onOpen?onOpen(team):socialOpenProfile(team.captain_player_id),"social-outline","view");
+  return card;
 }
 function socialCloseSearch(clear=false){
   ++socialQuickVersion;clearTimeout(socialQuickTimer);
@@ -71,15 +81,18 @@ function socialQuickSearch(){
   const q=socialEl("socialSearchInput"),panel=socialEl("socialQuickResults"),query=q.value.trim(),owner=currentUser?.id;
   clearTimeout(socialQuickTimer);const version=++socialQuickVersion;
   if(!owner||!query){socialCloseSearch();return;}
-  panel.hidden=false;q.setAttribute("aria-expanded","true");panel.replaceChildren();socialFeedback(panel,"Searching players…");
+  panel.hidden=false;q.setAttribute("aria-expanded","true");panel.replaceChildren();socialFeedback(panel,"Searching players and teams…");
   socialQuickTimer=setTimeout(async()=>{
     try{
       const data=await arenaCall("social_search",{search:query,filter:"all",offset:0});
       if(version!==socialQuickVersion||currentUser?.id!==owner||panel.hidden)return;
       panel.replaceChildren();
       const head=make("div","",panel,"social-results-head");make("h3","Search results",head);socialButton(head,"View all ›",()=>socialOpenDirectory(query),"social-link");
-      if(!data.rows.length){socialFeedback(panel,"No public players found. Try a player name or exact Digital Player ID.");return;}
+      const teams=data.teams||[];
+      if(!data.rows.length&&!teams.length){socialFeedback(panel,"No public players or teams found. Try @username, name, ID, UID or team.");return;}
       const list=make("div","",panel,"social-quick-list");
+      if(teams.length){make("h4","Teams",list);for(const team of teams.slice(0,2))socialTeamCard(list,team,{onOpen:t=>{arenaDirectorySearch=query;arenaDirectoryMode="all";nexusRememberPage("arenaDirectory");socialOpenProfile(t.captain_player_id);}});}
+      if(data.rows.length)make("h4","Players",list);
       for(const p of data.rows.slice(0,4))socialCard(list,p,{onOpen:player=>{
         arenaDirectorySearch=query;arenaDirectoryMode="all";nexusRememberPage("arenaDirectory");socialOpenProfile(player.player_id);
       }});
@@ -104,7 +117,7 @@ async function socialLoadDirectory(){
   const version=++socialDirectoryVersion;root.replaceChildren();
   const tools=make("div","",root,"np-card social-directory-tools");
   const form=make("form","",tools,"social-directory-form");
-  const input=make("input","",form,"social-directory-input");input.type="search";input.placeholder="Player name or Digital Player ID";input.maxLength=80;input.value=arenaDirectorySearch;input.setAttribute("aria-label","Search public players");
+  const input=make("input","",form,"social-directory-input");input.type="search";input.placeholder="@username, name, Digital ID, Free Fire UID or team";input.maxLength=80;input.value=arenaDirectorySearch;input.setAttribute("aria-label","Search public players and teams");
   const search=make("button","Search",form,"social-button social-primary");search.type="submit";
   const filter=make("select","",tools,"social-directory-filter");filter.setAttribute("aria-label","Filter players");for(const [v,l] of [["all","All public profiles"],["looking","Looking for teammates"],["following","Following"]]){const o=make("option",l,filter);o.value=v;}filter.value=arenaDirectoryMode;
   make("small","Only players who enable profile visibility appear here.",tools,"social-muted");
@@ -119,8 +132,11 @@ async function socialLoadDirectory(){
       const data=await arenaCall("social_search",{search:query,filter:mode,offset:start});
       if(request!==seq||!alive())return;
       if(reset)list.replaceChildren();
+      const teams=reset?(data.teams||[]):[];
+      if(teams.length){make("h3","Teams",list);for(const team of teams)socialTeamCard(list,team);}
+      if(reset&&data.rows.length&&teams.length)make("h3","Players",list);
       for(const p of data.rows)socialCard(list,p,{onChanged:async fresh=>{if(alive()&&mode==="following"&&!fresh.is_following)await load(true);}});
-      offset=start+data.rows.length;hasMore=!!data.has_more;more.hidden=!hasMore;status.textContent=offset?"":"No matching public players.";
+      offset=start+data.rows.length;hasMore=!!data.has_more;more.hidden=!hasMore;status.textContent=offset||teams.length?"":"No matching public players or teams.";
     }catch(e){if(request===seq&&alive()){status.textContent=e.message||"Search unavailable. Try again.";more.hidden=!offset;}}
     finally{if(request===seq&&alive())more.disabled=false;}
   };
@@ -135,7 +151,7 @@ function socialRenderProfile(p){
   const root=socialEl("socialProfileContent");root.replaceChildren();root.dataset.fingerprint=JSON.stringify(p);
   const top=make("section","",root,"np-card np-identity");
   const row=make("div","",top,"np-person");socialAvatar(row,p,"np-avatar");
-  const detail=make("div","",row,"np-person-detail");make("h2",p.alias,detail);const lv=arenaLevel(p.stats);
+  const detail=make("div","",row,"np-person-detail");make("h2",p.alias,detail);if(p.username)make("p","@"+p.username,detail,"np-handle");if(p.free_fire_uid)make("small","Free Fire UID: "+p.free_fire_uid,detail,"np-uid");const lv=arenaLevel(p.stats);
   make("span","Lv. "+lv.level,detail,"np-level");
   const xp=make("div","",detail,"np-xp");make("span","XP",xp);const bar=make("progress","",xp);bar.max=250;bar.value=lv.progress;bar.setAttribute("aria-label","XP toward next level");make("small",lv.progress+" / 250",xp);
   if(p.bio)make("p",p.bio,detail,"np-bio");if(p.looking)make("small","Looking for teammates",detail,"social-muted");

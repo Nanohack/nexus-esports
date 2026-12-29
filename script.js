@@ -516,8 +516,10 @@ function startRegistration(id) {
       </div>`;
   }
 
+  const teamField=selectedTournament.mode==="Solo"?"":'<label for="registrationTeamName">Unique team name</label><input id="registrationTeamName" maxlength="40" placeholder="Enter your team name">';
   document.getElementById("players").innerHTML =
-    `<input id="whatsappNumber" type="tel" placeholder="WhatsApp Number (03XXXXXXXXX)">` + html;
+    teamField+'<input id="whatsappNumber" type="tel" placeholder="WhatsApp Number (03XXXXXXXXX)">'+html;
+  const teamInput=document.getElementById("registrationTeamName");if(teamInput)teamInput.value=currentUser?.user_metadata?.team_name||"";
   nexusRegistrationDraft = crypto.randomUUID();
   showPage("playerForm");
   if (selectedTournament.mode !== "Solo") prefillSquadRoster(id);
@@ -535,6 +537,8 @@ function nextPayment() {
   if (!/^03\d{9}$/.test(document.getElementById("whatsappNumber").value.trim())) {
     return alert("Enter a valid WhatsApp number, e.g. 03001234567");
   }
+  const teamInput=document.getElementById("registrationTeamName");
+  if(teamInput&&(teamInput.value.trim().length<2||teamInput.value.trim().length>40)){alert("Enter a unique team name (2–40 characters).");teamInput.focus();return;}
   const players = getPlayers();
   const required = players.length === 1 ? players : players.slice(0, -1);
 
@@ -556,6 +560,9 @@ async function submitRegistration() {
   const permission = await db.rpc("cms_can_register");
   if (permission.error || !permission.data) return alert("Registration unavailable. Contact support.");
 
+  const teamInput=document.getElementById("registrationTeamName");
+  const teamName=teamInput?teamInput.value.trim():null;
+  if(teamInput&&(teamName.length<2||teamName.length>40))return alert("Enter a unique team name (2–40 characters).");
   const file = document.getElementById("paymentProof").files[0];
   if (!file) {
     alert("Upload payment screenshot.");
@@ -586,15 +593,14 @@ async function submitRegistration() {
     players: getPlayers().filter(p => p.name && p.uid),
     payment_method: document.getElementById("paymentMethod").value,
     payment_path: path,
-    team_name: currentUser.user_metadata.team_name || null,
+    team_name: teamName,
     whatsapp: document.getElementById("whatsappNumber").value.trim()
   }).select("id").single();
 
   if (error) {
     await db.storage.from("payment-proofs").remove([path]);
-    alert(error.code === "23505"
-      ? "You are already registered for this tournament."
-      : error.message);
+    const duplicateTeam=error.code==="23505"&&/team name|arena_registration_team_unique/i.test(error.message||"");
+    alert(duplicateTeam?"Team name already taken or already entered in this tournament. Choose another name.":error.code==="23505"?"You are already registered for this tournament.":error.message);
     return;
   }
 
@@ -1002,16 +1008,16 @@ async function npCopy(value,what){try{await navigator.clipboard.writeText(value)
 function npRenderIdentity(p){
   const info=npEl("pInfo"),social=npEl("npSocial"),meta=currentUser.user_metadata||{},handle=currentUser.email?.split("@")[0]||"player";
   info.replaceChildren();social.replaceChildren();
-  const name=meta.display_name||meta.full_name||p?.alias||handle;
+  const name=p?.alias||meta.display_name||meta.full_name||handle;
   const row=make("div","",info,"np-person");
   const avatar=make("div","",row,"np-avatar np-frame-"+(p?.frame||"cyan"));
   npImage(avatar,meta.photo||meta.avatar_url||meta.picture,name);
   const pic=npButton(avatar,"✎",()=>uploadPicture("photo"),"np-avatar-edit");pic.setAttribute("aria-label","Change profile picture");
   const detail=make("div","",row,"np-person-detail");
   make("h2",name,detail);
-  make("p","@"+handle,detail,"np-handle");
+  make("p","@"+(p?.username||handle),detail,"np-handle");
   if(p?.bio)make("p",p.bio,detail,"np-bio");
-  if(meta.free_fire_uid)make("small","Free Fire UID: "+meta.free_fire_uid,detail,"np-uid");
+  if(p?.free_fire_uid||meta.free_fire_uid)make("small","Free Fire UID: "+(p?.free_fire_uid||meta.free_fire_uid),detail,"np-uid");
   if(p){const lv=arenaLevel(p.stats);make("span","Lv. "+lv.level,detail,"np-level");const xp=make("div","",detail,"np-xp");make("span","XP",xp);const bar=make("progress","",xp);bar.max=250;bar.value=lv.progress;bar.setAttribute("aria-label","XP toward next level");make("small",lv.progress+" / 250",xp);make("small",lv.xp+" XP total",detail,"np-xp-total");}
   else make("small","Player progress unavailable",detail);
   npMetric(social,"Followers",p?.followers,"♟","cyan",p?()=>socialOpenConnections(p.player_id,"followers"):null);
@@ -1067,9 +1073,11 @@ function npRenderOverview(p,entries){
 }
 function npRenderSettings(p){
   const root=npEl("pButtons"),meta=currentUser.user_metadata||{};root.replaceChildren();
-  const name=arenaInput(root,"Display name",meta.display_name||meta.full_name||p?.alias||"","text",30);
-  const uid=arenaInput(root,"Free Fire UID",meta.free_fire_uid||"","text",24);uid.inputMode="numeric";
-  const team=arenaInput(root,"Team display name",meta.team_name||"","text",40);
+  const name=arenaInput(root,"Display name",p?.alias||meta.display_name||meta.full_name||"","text",30);
+  const username=arenaInput(root,"Unique username (@handle)",p?.username||"","text",30);username.autocapitalize="none";username.spellcheck=false;username.autocomplete="username";username.oninput=()=>{username.value=username.value.replace(/^@/,"").toLowerCase();};
+  make("small","3–30 letters, numbers or underscores. Other players cannot use the same username.",root,"social-muted");
+  const uid=arenaInput(root,"Free Fire UID",p?.free_fire_uid||meta.free_fire_uid||"","text",24);uid.inputMode="numeric";
+  const team=arenaInput(root,"Preferred tournament team name",meta.team_name||"","text",40);make("small","Team names are checked for uniqueness when you create a squad or enter a tournament.",root,"social-muted");
   npButton(root,"Upload profile picture",()=>uploadPicture("photo"),"np-outline");
   npButton(root,"Upload team logo",()=>uploadPicture("team_logo"),"np-outline");
   renderPhoneAlertControls(root);
@@ -1084,9 +1092,10 @@ function npRenderSettings(p){
   const status=make("p","",root,"np-feedback");status.setAttribute("role","status");
   const save=npButton(root,"Save profile",async()=>{
     if(name.value.trim().length<2||name.value.trim().length>30){status.textContent="Use 2–30 characters for your display name.";return;}
+    if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username.value.trim().toLowerCase())){status.textContent="Use 3–30 letters, numbers or underscores for your unique username.";return;}
     if(uid.value.trim()&&!/^\d{1,24}$/.test(uid.value.trim())){status.textContent="Enter a numeric Free Fire UID.";return;}
     save.disabled=true;
-    try{if(p)await arenaCall("save_profile",{alias:name.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});
+    try{if(p)await arenaCall("save_profile",{alias:name.value.trim(),username:username.value.trim().toLowerCase(),free_fire_uid:uid.value.trim(),bio:bio.value.trim(),frame:frame.value,visible:visible.checked,looking:visible.checked&&looking.checked});
       const {data,error}=await db.auth.updateUser({data:{display_name:name.value.trim(),team_name:team.value.trim(),free_fire_uid:uid.value.trim()}});if(error)throw error;currentUser=data.user;await openProfile("Overview");
     }catch(e){status.textContent=e.message||"Could not save profile.";}finally{save.disabled=false;}
   },"np-primary");
@@ -1991,7 +2000,9 @@ async function prefillSquadRoster(tournamentId){
   try{
     const team=await squadCall("read");
     const branding=team&&team.captain!==currentUser?.id?await arenaCall("squad"):null;
-    if(!team||(team.captain!==currentUser?.id&&branding?.co_captain!==currentUser?.id)||selectedTournament?.id!==tournamentId||document.getElementById("playerForm").classList.contains("hidden"))return;
+    if(!team||selectedTournament?.id!==tournamentId||document.getElementById("playerForm").classList.contains("hidden"))return;
+    const teamInput=document.getElementById("registrationTeamName");if(teamInput){teamInput.value=team.name;teamInput.readOnly=true;}
+    if(team.captain!==currentUser?.id&&branding?.co_captain!==currentUser?.id)return;
     if(document.querySelector("#squadPrefill"))return;
     const players=document.getElementById("players"),button=document.createElement("button");button.textContent="Use saved squad roster";button.className="secondary";button.type="button";button.id="squadPrefill";players.prepend(button);
     button.onclick=()=>{
