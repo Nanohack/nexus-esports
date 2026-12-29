@@ -12,7 +12,7 @@ class Element {
 }
 const list=new Element("div"), stats=new Element("div");
 stats.children=Array.from({length:4},()=>new Element("strong"));
-const nodes={winnerList:list,homeStats:stats,tournaments:new Element("div")};
+const nodes={winnerList:list,homeStats:stats,tournaments:new Element("div"),homeWinnersPanel:new Element("section"),homeWinners:new Element("div")};
 const ctx=vm.createContext({
   setInterval:()=>0, console, myEntries:async()=>[{status:"approved",position:1}],
   document:{getElementById:id=>nodes[id],createElement:tag=>new Element(tag)},
@@ -35,11 +35,14 @@ vm.runInContext(take("function timeStatus(","let selectedMode =")+take("function
   assert.equal(ctx.registered,"open");
   ctx.fillList("tournaments",[],true);
   assert.match(nodes.tournaments.children[0].textContent,/No tournaments/);
-  await ctx.updateHomeStats([t]);
+  ctx.updateHomeStats([t],[{status:"approved",position:1}]);
   assert.deepEqual(stats.children.map(x=>x.textContent),["1","1","1","1"]);
   await ctx.loadWinners();
   assert.equal(list.children.length,2);
   assert.equal(list.children[0].children[1].children[0].textContent,"#1");
   assert.equal(list.children[1].children[0].textContent,"Previous winners");
+  assert.equal(nodes.homeWinners.children.length,1);
+  assert.equal(nodes.homeWinners.children[0].children[1].children[1].textContent,"Champion");
   console.log("PASS: card, fee, registration state/action, empty state, live counts and leaderboard grouping");
 })().catch(error=>{console.error(error);process.exitCode=1});
+
