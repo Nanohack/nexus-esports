@@ -13,7 +13,7 @@ const jobs=[
  {id:"stale",kind:"room",title:"Stale",body:"Cancelled room",event_time:"2020-01-01T00:00:00Z",tournament_id:"t",claimed_at:"now",attempts:1}
 ];
 const sent=[],inbox=[],updates=[];
-function device(user){const endpoint="https://fcm.googleapis.com/fcm/send/"+user;return {endpoint,subscription:{endpoint,keys:{p256dh:"x",auth:"y"}}};}
+function device(user){const endpoint="https://fcm.googleapis.com/fcm/send/"+user;const labels={a:"nano_afridi",b:"pro_gamer",c:"other_player"};return {endpoint,user_id:user,account_label:labels[user]||user,subscription:{endpoint,keys:{p256dh:"x",auth:"y"}}};}
 function query(table){
  let filters={},users,rows,changes;
  const q={
@@ -45,14 +45,18 @@ async function call(auth,body={}){
  assert.equal(inbox.filter(x=>x.job_id==="result").length,1);
  assert.equal(updates.find(x=>x.id==="stale").state,"cancelled");
  assert.equal(sent.length,11);
- assert(sent.filter(x=>x.tag!=="nexus-new").every(x=>!x.endpoint.endsWith("/c")));
- assert.equal(sent.filter(x=>x.tag==="nexus-new").length,3);
+ assert(sent.filter(x=>!x.tag.startsWith("nexus-new-")).every(x=>!x.endpoint.endsWith("/c")));
+ assert.equal(sent.filter(x=>x.tag.startsWith("nexus-new-")).length,3);
+ const followPush=sent.find(x=>x.tag==="nexus-follow-b");
+ assert.equal(followPush.user_id,"b");
+ assert.equal(followPush.account_label,"pro_gamer");
+ assert.equal(followPush.title,"New follower · @pro_gamer");
  assert.equal(inbox.find(x=>x.job_id==="status").user_id,"a");
  assert.equal(inbox.find(x=>x.job_id==="follow").action_ref,"player");
  assert.equal(updates.find(x=>x.id==="stale-status").state,"cancelled");
  assert.equal(updates.find(x=>x.id==="new").state,"sent");
 
- assert(sent.filter(x=>x.tag==="nexus-room").every(x=>x.url==="/?page=profile"&&!x.room_id&&!x.room_password));
+ assert(sent.filter(x=>x.tag.startsWith("nexus-room-")).every(x=>x.url==="/?page=profile"&&!x.room_id&&!x.room_password));
  console.log("PASS: worker authorization, non-mutating health, selected audience, approved-only reminders and scheduled room, private results, deduplication, stale job cancellation");
 })().catch(e=>{console.error(e);process.exitCode=1});
 

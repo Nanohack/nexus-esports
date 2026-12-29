@@ -1,43 +1,123 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const script=fs.readFileSync("script.js","utf8"),workerCode=fs.readFileSync("sw.js","utf8");
+const start=script.indexOf("let playerPushTask = null;"),end=script.indexOf("function maybeShowNotificationPrompt",start);
+const pushCode=script.slice(start,end);
 class Node{
-  constructor(tag,text,parent){this.tag=tag;this.textContent=text;this.parent=parent;this.children=[];if(parent)parent.children.push(this)}
+  constructor(tag,text,parent){this.tag=tag;this.textContent=text;this.parent=parent;this.children=[];this.id="";if(parent)parent.children.push(this)}
   setAttribute(k,v){this[k]=v}
+  replaceChildren(){this.children=[];this.textContent=""}
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.isConnected=false}
 }
 const root=new Node("root",""),walk=n=>[n,...n.children.flatMap(walk)];
-let subscription=null,counter=0;const rows=new Map(),local=new Map(),alerts=[],requests=[];
+let subscription=null,counter=0,unsubscribeCount=0;
+const rows=new Map(),local=new Map(),alerts=[],requests=[];
+const key=(endpoint,user)=>endpoint+"|"+user;
 const manager={
   getSubscription:async()=>subscription,
   subscribe:async opts=>{
-    const endpoint="https://fcm.googleapis.com/fcm/send/mock-"+(++counter);
-    subscription={endpoint,options:{applicationServerKey:opts.applicationServerKey},toJSON:()=>({endpoint,keys:{p256dh:"x",auth:"y"}}),unsubscribe:async()=>{subscription=null;return true}};
+    const endpoint="https://fcm.googleapis.com/fcm/send/shared-device-"+(++counter);
+    subscription={endpoint,options:{applicationServerKey:opts.applicationServerKey},toJSON:()=>({endpoint,keys:{p256dh:"x",auth:"y"}}),unsubscribe:async()=>{unsubscribeCount++;subscription=null;return true}};
     return subscription;
   }
 };
 const swReg={pushManager:manager};
 const navigator={serviceWorker:{register:async()=>swReg,ready:Promise.resolve(swReg),getRegistration:async()=>swReg}};
 const Notification={permission:"default",requestPermission:async()=>{Notification.permission="granted";return "granted"}};
+let ctx;
 const query=()=>{
   let filters={},op="";
-  return {select(){return this},eq(k,v){filters[k]=v;return this},maybeSingle:async()=>({data:rows.get(filters.endpoint)?.user_id===filters.user_id?{endpoint:filters.endpoint}:null,error:null}),upsert:async row=>{rows.set(row.endpoint,row);return{error:null}},delete(){op="delete";return this},then(resolve){if(op==="delete"&&rows.get(filters.endpoint)?.user_id===filters.user_id)rows.delete(filters.endpoint);resolve({error:null})}};
+  return {
+    select(){return this},
+    eq(k,v){filters[k]=v;return this},
+    maybeSingle:async()=>({data:rows.get(key(filters.endpoint,filters.user_id))||null,error:null}),
+    upsert:async row=>{rows.set(key(row.endpoint,row.user_id),row);return{error:null}},
+    delete(){op="delete";return this},
+    then(resolve){
+      if(op==="delete")rows.delete(key(filters.endpoint,filters.user_id));
+      return Promise.resolve({data:null,error:null}).then(resolve);
+    }
+  };
 };
-const ctx=vm.createContext({console,Uint8Array,atob,window:{Notification,PushManager:{}},Notification,navigator,currentUser:{id:"test-a"},settings:{vapid_public:"AQID"},localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},document:{getElementById:id=>walk(root).find(n=>n.id===id)},make:(t,txt,p,c)=>new Node(t,txt,p),alert:t=>alerts.push(t),db:{from:query,auth:{getSession:async()=>({data:{session:{access_token:"mock-token"}}})}},fetch:async(url,opts)=>{requests.push({url,opts});return{ok:true,json:async()=>({accepted:true})}}});
-vm.runInContext(script.slice(script.indexOf("let playerPushTask"),script.indexOf("function maybeShowNotificationPrompt")),ctx);
+ctx=vm.createContext({
+  console,Uint8Array,atob,window:{Notification,PushManager:{}},Notification,navigator,
+  currentUser:{id:"test-a",email:"a@example.invalid",user_metadata:{}},
+  settings:{vapid_public:"AQID"},
+  localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},
+  document:{getElementById:id=>walk(root).find(n=>n.id===id)},
+  make:(t,txt,p)=>new Node(t,txt,p),
+  alert:t=>alerts.push(t),
+  arenaCall:async()=>({username:ctx.currentUser.id==="test-a"?"nano_afridi":"pro_gamer"}),
+  db:{from:query,auth:{getSession:async()=>({data:{session:{access_token:"mock-token"}}})}},
+  fetch:async(url,opts)=>{requests.push({url,opts});return{ok:true,json:async()=>({accepted:true})}}
+});
+vm.runInContext(pushCode,ctx);
 (async()=>{
   ctx.renderPhoneAlertControls(root);
-  const enable=walk(root).find(n=>n.textContent==="Enable / repair"),test=walk(root).find(n=>n.textContent==="Send test alert"),disable=walk(root).find(n=>n.textContent==="Turn off"),status=walk(root).find(n=>n.role==="status");
-  await test.onclick();assert.match(status.textContent,/Enable phone notifications first/);assert.equal(requests.length,0);
-  await enable.onclick();assert.equal(Notification.permission,"granted");assert.equal(rows.size,1);assert.match(alerts.at(-1),/enabled/);
-  const original=subscription.endpoint;await enable.onclick();assert.notEqual(subscription.endpoint,original);assert.equal(rows.size,1);
-  await test.onclick();assert.equal(requests[0].url,"/api/player-push-test");assert.equal(JSON.parse(requests[0].opts.body).endpoint,subscription.endpoint);assert.match(status.textContent,/Test accepted/);
-  await disable.onclick();assert.equal(rows.size,0);assert.equal(subscription,null);assert.match(status.textContent,/Off on this device/);
-  await test.onclick();assert.equal(requests.length,1);
+  const enable=walk(root).find(n=>n.textContent==="Enable / repair");
+  const test=walk(root).find(n=>n.textContent==="Send test alert");
+  const disable=walk(root).find(n=>n.textContent==="Turn off");
+  const status=walk(root).find(n=>n.role==="status");
+  await test.onclick();
+  assert.match(status.textContent,/Enable phone notifications first/);
+  assert.equal(requests.length,0);
+
+  await enable.onclick();
+  assert.equal(Notification.permission,"granted");
+  assert.equal(rows.size,1);
+  assert.match(alerts.at(-1),/enabled/);
+  const sharedEndpoint=subscription.endpoint;
+  assert.equal(rows.get(key(sharedEndpoint,"test-a")).account_label,"nano_afridi");
+
+  ctx.currentUser={id:"test-b",email:"b@example.invalid",user_metadata:{}};
+  await enable.onclick();
+  assert.equal(subscription.endpoint,sharedEndpoint);
+  assert.equal(unsubscribeCount,0);
+  assert.equal(rows.size,2);
+  assert.equal(rows.get(key(sharedEndpoint,"test-a")).account_label,"nano_afridi");
+  assert.equal(rows.get(key(sharedEndpoint,"test-b")).account_label,"pro_gamer");
+
+  await test.onclick();
+  assert.equal(requests[0].url,"/api/player-push-test");
+  assert.equal(JSON.parse(requests[0].opts.body).endpoint,sharedEndpoint);
+  assert.match(status.textContent,/Test accepted/);
+
+  await disable.onclick();
+  assert.equal(rows.size,1);
+  assert.ok(rows.has(key(sharedEndpoint,"test-a")));
+  assert.equal(subscription.endpoint,sharedEndpoint);
+  assert.equal(unsubscribeCount,0);
+  assert.match(status.textContent,/Off for this account/);
+
+  ctx.currentUser={id:"test-a",email:"a@example.invalid",user_metadata:{}};
+  assert.equal(await ctx.syncPlayerPush(false),true);
+  assert.equal(rows.size,1);
+  assert.equal(subscription.endpoint,sharedEndpoint);
+  ctx.currentUser={id:"test-b",email:"b@example.invalid",user_metadata:{}};
+  assert.equal(await ctx.syncPlayerPush(false),false);
+  assert.equal(rows.size,1);
+
+  const logout=script.match(/async function logout\(\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(logout);
+  assert.doesNotMatch(logout[1],/disablePlayerPush|unsubscribe/);
+  assert.match(script,/notificationFor\.toLowerCase\(\)===openingUserId\.toLowerCase\(\)/);
+
   const handlers={},shown=[],opened=[];
-  const sw=vm.createContext({self:{addEventListener:(n,fn)=>handlers[n]=fn,registration:{showNotification:async(title,opts)=>shown.push({title,opts})}},clients:{openWindow:async url=>opened.push(url)}});
+  const sw=vm.createContext({
+    self:{addEventListener:(n,fn)=>handlers[n]=fn,registration:{showNotification:async(title,opts)=>shown.push({title,opts})}},
+    clients:{openWindow:async url=>opened.push(url)}
+  });
   vm.runInContext(workerCode,sw);
+  const accountId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   let pending;
-  handlers.push({data:{json:()=>({title:"Test",body:"Test body",url:"/?page=notifications",tag:"test"})},waitUntil:p=>pending=p});await pending;assert.equal(shown[0].title,"Test");assert.equal(shown[0].opts.data.url,"/?page=notifications");
-  handlers.notificationclick({notification:{close(){},data:{url:"/?page=notifications"}},waitUntil:p=>pending=p});await pending;assert.equal(opened[0],"/?page=notifications");
-  handlers.notificationclick({notification:{close(){},data:{url:"https://example.invalid/"}},waitUntil:p=>pending=p});await pending;assert.equal(opened[1],"/");
-  console.log("PASS: simulated phone permissions, subscription renew/upsert, test request, turn-off, service worker notification and safe click routes");
+  handlers.push({data:{json:()=>({title:"New follower · @pro_gamer",body:"Someone followed you",url:"/?page=notifications",tag:"follow-b",user_id:accountId,account_label:"pro_gamer"})},waitUntil:p=>pending=p});
+  await pending;
+  assert.equal(shown[0].title,"New follower · @pro_gamer");
+  assert.equal(shown[0].opts.data.user_id,accountId);
+  handlers.notificationclick({notification:{close(){},data:shown[0].opts.data},waitUntil:p=>pending=p});
+  await pending;
+  assert.equal(opened[0],"/?page=notifications&nexus_for="+accountId+"&nexus_account=pro_gamer");
+  handlers.notificationclick({notification:{close(){},data:{url:"https://evil.invalid/"}},waitUntil:p=>pending=p});
+  await pending;
+  assert.equal(opened[1],"/");
+  console.log("PASS: two accounts share one phone subscription, keep separate mappings, account-specific turn-off, labeled push and account-aware notification click");
 })().catch(e=>{console.error(e);process.exitCode=1});

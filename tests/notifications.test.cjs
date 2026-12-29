@@ -16,7 +16,7 @@ assert.equal(clock.roomTimeInput("2026-12-27T22:55:00Z"),"2026-12-28T03:55");
 assert.equal(clock.parseRoomTime("2026-12-28T03:55"),Date.parse("2026-12-27T22:55:00Z"));
 assert(Number.isNaN(clock.parseRoomTime("")));
 const id = "01234567-89ab-cdef-0123-456789abcdef";
-const device = user => ({ endpoint: "https://fcm.googleapis.com/fcm/send/"+user, subscription:{endpoint:"https://fcm.googleapis.com/fcm/send/"+user,keys:{p256dh:"test",auth:"test"}}});
+const device = user => ({ endpoint: "https://fcm.googleapis.com/fcm/send/"+user, user_id:user, account_label:user, subscription:{endpoint:"https://fcm.googleapis.com/fcm/send/"+user,keys:{p256dh:"test",auth:"test"}}});
 function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status="approved", entryUser="a", releaseAt=new Date(Date.now()-1000).toISOString()}={}) {
   const sent=[];
   const db={rpc:async()=>({data:isAdmin}),from(table){
@@ -47,16 +47,16 @@ function makeApi({isAdmin=true, configured=true, approvedUsers=["a","b"], status
   const room=makeApi({approvedUsers:Array.from({length:55},(_,i)=>"u"+i)});
   assert.equal((await room.call("room")).body.sent,55);
   assert.equal(room.sent.length,55);
-  assert(room.sent.every(([,msg])=>msg.title==="Room details shared"&&!msg.room_id&&!msg.room_password));
+  assert(room.sent.every(([,msg])=>msg.title.startsWith("Room details shared · @")&&msg.user_id&&!msg.room_id&&!msg.room_password));
   const future=makeApi({releaseAt:new Date(Date.now()+60000).toISOString()});
   assert.equal((await future.call("room")).code,400);
   assert.equal(future.sent.length,0);
   const rejected=makeApi({status:"rejected"});
   assert.equal((await rejected.call("status")).body.sent,1);
-  assert.equal(rejected.sent[0][1].title,"Registration rejected");
+  assert(rejected.sent[0][1].title.startsWith("Registration rejected · @"));
   const approved=makeApi();
   assert.equal((await approved.call("status")).body.sent,1);
-  assert.equal(approved.sent[0][1].title,"Registration approved");
+  assert(approved.sent[0][1].title.startsWith("Registration approved · @"));
   const archived=makeApi({entryUser:null,status:"rejected"});
   assert.equal((await archived.call("status")).body.sent,0);
   assert.equal(archived.sent.length,0);
