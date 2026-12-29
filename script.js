@@ -1106,6 +1106,7 @@ function npRenderOverview(p,entries){
 }
 function npRenderSettings(p){
   const root=npEl("pButtons"),meta=currentUser.user_metadata||{};root.replaceChildren();
+  renderPhoneAlertControls(root);
   const name=arenaInput(root,"Display name",p?.alias||meta.display_name||meta.full_name||"","text",30);
   const username=arenaInput(root,"Unique username (@handle)",p?.username||"","text",30);username.autocapitalize="none";username.spellcheck=false;username.autocomplete="username";username.oninput=()=>{username.value=username.value.replace(/^@/,"").toLowerCase();};
   make("small","3–30 letters, numbers or underscores. Other players cannot use the same username.",root,"social-muted");
@@ -1382,9 +1383,9 @@ async function checkNotifications(open) {
       bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
     overlay.closeNexusNotifications=closeNotices;
+    overlay.addEventListener("click",event=>{if(event.target===overlay)closeNotices();});
     renderNoticeSound(box);
-    renderPhoneAlertControls(box);
-    if (roomError) make("small", "Room details unavailable. Please try again later.", box);
+      if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
     const tabs=make("div","",box,"nexus-notice-filters");
     const list=make("div","",box,"nexus-notice-list");
@@ -1950,15 +1951,19 @@ function startPlayerRealtime() {
           const visiblePage = document.querySelector(".page:not(.hidden)")?.id;
           try {
             if (table === "tournaments" || table === "settings") {
-              if (table === "settings") { await loadSettings(); await checkNotifications(false); }
+              if (table === "settings") { await loadSettings(); await checkNotifications(false); if(visiblePage==="home")arenaLoadHome(); }
               if (table === "tournaments") {await loadTournaments(); if(visiblePage==="arenaTournament"&&!document.querySelector("#arenaTournament textarea:focus")&&!document.querySelector("#arenaTournament textarea")?.value)arenaRenderTournament();}
             }
             if (table === "winners") await loadWinners();
-            if (table === "nexus_notices") await checkNotifications(false);
+            if (table === "nexus_notices") {
+              const panel=document.querySelector("#consent.notification-overlay");
+              if(panel){panel.closeNexusNotifications?.();await checkNotifications(true);}
+              else await checkNotifications(false);
+            }
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (table === "cms_match_rooms") await checkNotifications(false);
             if (["tournaments","registrations","cms_match_rooms","group_links","cms_player_blocks"].includes(table)) {
-              if (visiblePage === "profile" && document.querySelector(".page:not(.hidden)")?.id === "profile" && !["Squad","Settings"].includes(profileView)) await openProfile(profileView);
+              if (visiblePage === "profile" && document.querySelector(".page:not(.hidden)")?.id === "profile" && profileView !== "Settings") await openProfile(profileView);
               if (table === "registrations") {
                 await loadTournaments();
                 arenaLoadHome();
