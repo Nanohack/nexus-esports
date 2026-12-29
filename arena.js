@@ -73,7 +73,7 @@ async function arenaLoadPlayer(){
     for(const m of rows){const row=arenaElement("div","",history,"arena-chart-row");arenaElement("strong",m.name,row);arenaElement("small",(m.kills||0)+" kills · "+(m.points||0)+" points"+(m.position?" · #"+m.position:""),row);const bar=arenaElement("progress","",row);bar.max=max;bar.value=Math.max(0,Number(m.points)||0);bar.setAttribute("aria-label",m.name+" points");}
     const identity=arenaElement("section","",root,"glass arena-card");
     arenaElement("h2","Digital player ID",identity);
-    const digital=arenaElement("div","",identity,"arena-id "+p.frame);arenaElement("small","NEXUS ESPORTS",digital);arenaElement("strong",p.alias,digital);arenaElement("span","@"+p.username,digital);arenaElement("span","Level "+arenaLevel(p.stats).level+" · "+p.followers+" followers",digital);arenaElement("code",p.player_code||p.player_id,digital);
+    const digital=arenaElement("div","",identity,"arena-id "+p.frame);arenaElement("small","NEXUS ESPORTS",digital);arenaElement("strong",p.alias,digital);if(p.username)arenaElement("span","@"+p.username,digital);arenaElement("span","Level "+arenaLevel(p.stats).level+" · "+p.followers+" followers",digital);arenaElement("code",p.player_code||p.player_id,digital);
     arenaButton(identity,"Copy player ID",async()=>{await navigator.clipboard.writeText(p.player_code||p.player_id);});
     const alias=arenaInput(identity,"Display name",p.alias,"text",30);
     const username=arenaInput(identity,"Unique username (@handle)",p.username||"","text",30);username.autocapitalize="none";username.spellcheck=false;username.oninput=()=>{username.value=username.value.replace(/^@/,"").toLowerCase();};
