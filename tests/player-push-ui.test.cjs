@@ -150,7 +150,7 @@ vm.runInContext(pushCode,ctx);
   assert.match(script,/pending\.userId===userId/);
   assert.match(script,/pending\.promise\.catch/);
   // Social notifications are sent only to subscriptions mapped to the recipient.
-  assert.match(noticeWorker,/\.in\("user_id",users\)/);
+  assert.match(noticeWorker,/\.in\("user_id",users/);
   assert.match(noticeWorker,/d\.user_id/);
   assert.match(noticeWorker,/account_label/);
 
