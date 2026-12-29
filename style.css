@@ -443,7 +443,32 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
 #sidebar .sidebar-notifications{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin:2px 0 7px;padding:11px 12px;border:1px solid #7650a2;border-radius:10px;background:linear-gradient(110deg,#302044,#1c172b);color:#f3e8ff;text-align:left;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
 #sidebar .sidebar-notifications:hover,#sidebar .sidebar-notifications:focus-visible{background:#3a2853;border-color:#bd8bff;color:#fff;outline:2px solid #9d6be0;outline-offset:2px}
 
-/* Account switching is a sidebar action, not a profile action. */
-#sidebar .sidebar-account-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:11px 13px;margin:2px 0;border:1px solid transparent;border-radius:12px;background:transparent;color:#c5b9d8;text-align:left;font:inherit;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0}
-#sidebar .sidebar-account-switch svg{width:20px;height:20px;flex:none;color:#9487b4}
-#sidebar .sidebar-account-switch:hover,#sidebar .sidebar-account-switch:focus-visible{background:linear-gradient(100deg,#7135a633,#1c1730);border-color:#68439a;color:#fff;outline:2px solid #9d6be0;outline-offset:2px}
+
+/* Compact account dropdown anchored to the sidebar identity. */
+#nexusAccountGroup{flex-shrink:0;margin-bottom:12px}
+#sidebar #nexusAccountTrigger{width:100%;margin:0;padding:11px 10px;text-align:left;cursor:pointer;min-height:64px;color:#f6efff}
+#nexusAccountTrigger:focus-visible{outline:2px solid #b58aff;outline-offset:2px}
+#nexusAccountTrigger #avatar,.nexus-menu-avatar{position:relative;overflow:hidden;display:grid;place-items:center;flex:none}
+#nexusAccountTrigger #avatar img,.nexus-menu-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nexus-account-trigger-text{display:grid;gap:3px;min-width:0;flex:1}
+.nexus-account-trigger-text small{font-size:11px;color:#a99bbf}
+#nexusAccountTrigger svg{width:17px;height:17px;flex:none;color:#bca3fa;transition:transform .18s}
+#nexusAccountTrigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.nexus-account-dropdown[hidden]{display:none!important}
+.nexus-account-dropdown{margin-top:7px;padding:10px;border:1px solid #594376;border-radius:14px;background:#21192e;box-shadow:0 10px 25px #08051075;display:grid;gap:10px;color:#f3edff;min-width:0}
+.nexus-menu-active,.nexus-menu-account-row{display:flex;align-items:center;gap:7px;min-width:0}
+.nexus-menu-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(145deg,#855fcd,#3b255e);color:white;font-size:13px;font-weight:800}
+.nexus-menu-identity{display:grid;gap:4px;min-width:0;flex:1}
+.nexus-menu-identity strong,.nexus-menu-identity small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nexus-menu-identity strong{font-size:12px;color:#fff}.nexus-menu-identity small{font-size:10px;color:#b6a7ce}
+.nexus-menu-active-badge{font-size:9px;color:#81e9ad;background:#164637;border:1px solid #327054;padding:4px 6px;border-radius:20px;flex:none}
+.nexus-menu-profile-links{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#sidebar .nexus-account-dropdown button{min-width:0;min-height:36px;padding:6px 7px;font-size:11px;font-weight:650;border:1px solid #594276;border-radius:8px;background:#2c2140;color:#e5d6ff;cursor:pointer}
+#sidebar .nexus-account-dropdown button:focus-visible{outline:2px solid #ba96ff;outline-offset:1px}
+.nexus-menu-accounts{border-top:1px solid #49385e;padding-top:10px;display:grid;gap:9px}
+.nexus-menu-accounts h3{font-size:11px!important;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#c5b3dc;margin:0!important}
+.nexus-menu-empty{font-size:11px;color:#b6a7ce;margin:0}
+.nexus-menu-controls{display:flex;align-items:center;gap:3px;flex:none}
+#sidebar .nexus-account-dropdown .nexus-menu-remove{padding:4px 5px;border-color:transparent;background:transparent;color:#baaccb;width:25px}
+#sidebar .nexus-account-dropdown .nexus-menu-add{width:100%;text-align:left;border-style:dashed;background:transparent;color:#d3b7ff}
+#sidebar .nexus-account-dropdown .nexus-menu-logout{width:100%;text-align:left;color:#ff9aab;border-color:#5c344d;background:#321e30}
