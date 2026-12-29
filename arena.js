@@ -87,27 +87,8 @@ async function arenaLoadPlayer(){
     arenaButton(identity,"Find teammates",()=>showPage("arenaDirectory"));
   }catch(e){root.textContent=e.message||"Player hub unavailable.";}
 }
-async function arenaLoadDirectory(){
-  const root=document.getElementById("arenaDirectoryContent");if(!root||!currentUser)return;
-  root.replaceChildren();
-  const toolbar=arenaElement("div","",root,"glass arena-card");
-  const search=arenaInput(toolbar,"Search player name",arenaDirectorySearch,"search",60);
-  const filter=arenaElement("select","",toolbar);filter.setAttribute("aria-label","Filter players");
-  for(const [v,l] of [["all","All public profiles"],["looking","Looking for teammates"],["following","Following"]]){const o=arenaElement("option",l,filter);o.value=v;}filter.value=arenaDirectoryMode;
-  const list=arenaElement("div","",root,"arena-directory-list");let seq=0;
-  const render=async()=>{const request=++seq;arenaDirectoryMode=filter.value;arenaDirectorySearch=search.value.trim();list.textContent="Loading community…";
-    try{const rows=await arenaCall("directory",{search:arenaDirectorySearch,looking:filter.value==="looking",following:filter.value==="following"});if(request!==seq||!list.isConnected)return;list.replaceChildren();
-      if(!rows.length)arenaElement("p","No matching public profiles yet.",list,"glass arena-card");
-      for(const p of rows){const card=arenaElement("article","",list,"glass arena-card");const top=arenaElement("div","",card,"arena-progress-top");
-        arenaElement("div",p.alias.slice(0,2).toUpperCase(),top,"arena-level "+p.frame);const info=arenaElement("div","",top);arenaElement("h3",p.alias,info);arenaElement("small","Level "+arenaLevel(p.stats).level+" · "+p.followers+" followers",info);
-        if(p.looking)arenaElement("span","Looking for squad",card,"arena-badge earned");if(p.bio)arenaElement("p",p.bio,card);
-        arenaElement("p",(p.stats?.wins||0)+" wins · "+(p.stats?.kills||0)+" kills · "+(p.stats?.points||0)+" points",card);
-        arenaButton(card,p.following?"Unfollow":"Follow",async()=>{await arenaCall("follow",{id:p.player_id,on:!p.following});await render();});
-      }
-    }catch(e){if(request===seq)list.textContent=e.message||"Directory unavailable.";}
-  };
-  arenaButton(toolbar,"Search",render,"primary");filter.onchange=render;search.onkeydown=e=>{if(e.key==="Enter")render();};await render();
-}
+async function arenaLoadDirectory(){return socialLoadDirectory();}
+
 let arenaAvailabilityVersion=0;
 async function arenaRefreshAvailability(){
   const version=++arenaAvailabilityVersion,userId=currentUser?.id;

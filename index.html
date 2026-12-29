@@ -32,10 +32,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="arena.css?v=1">
     <link rel="stylesheet" href="profile.css?v=20261229-neon">
+    <link rel="stylesheet" href="social.css?v=20261229-search">
   <link rel="stylesheet" href="/android-download.css?v=2">
-  <script defer src="arena.js?v=20261229-unified-profile"></script>
+  <script defer src="arena.js?v=20261229-search"></script>
+  <script defer src="social.js?v=20261229-search"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <script defer src="script.js?v=20261229-unified-profile"></script>
+  <script defer src="script.js?v=20261229-search"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
@@ -84,6 +86,14 @@
     <h2>NEXUS ESPORTS</h2>
     <button class="icon-button" aria-label="Sign out" onclick="logout()">Logout</button>
   </header>
+  <div id="socialSearch" class="social-search-strip">
+    <form id="socialSearchForm" class="social-search-form" role="search">
+      <button type="submit" class="social-search-submit" aria-label="Search players"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+      <input id="socialSearchInput" type="search" placeholder="Search players by name or ID…" maxlength="80" autocomplete="off" aria-label="Search players by name or Digital Player ID" aria-controls="socialQuickResults" aria-expanded="false">
+      <button type="button" id="socialSearchClear" aria-label="Clear player search">×</button>
+    </form>
+    <section id="socialQuickResults" class="social-quick-results" aria-label="Player search results" hidden></section>
+  </div>
 
   <aside id="sidebar" aria-label="Main navigation">
     <a onclick="showPage('home')">🏠 Home</a>
@@ -205,7 +215,9 @@
       <div id="squadContent"></div>
     </div>
     <div id="arenaPlayer" class="page hidden"><div class="page-heading"><div><h2>Player hub</h2><p>Level, achievements and your digital player ID</p></div></div><div id="arenaPlayerContent"></div></div>
-    <div id="arenaDirectory" class="page hidden"><div class="page-heading"><div><h2>Player community</h2><p>Find teammates and follow public profiles.</p></div></div><div id="arenaDirectoryContent"></div></div>
+    <div id="arenaDirectory" class="page hidden social-directory-page"><div class="page-heading"><div><h2>Player search</h2><p>Find teammates and follow public profiles.</p></div></div><div id="arenaDirectoryContent"></div></div>
+    <div id="arenaSocialProfile" class="page hidden np-profile social-public-profile"><div class="np-heading"><button type="button" aria-label="Back" onclick="socialBack()">‹</button><h2>PLAYER PROFILE</h2><span></span></div><div id="socialProfileContent"></div></div>
+    <div id="arenaSocialConnections" class="page hidden np-profile social-connections-page"><div class="np-heading"><button type="button" aria-label="Back" onclick="socialBack()">‹</button><h2>CONNECTIONS</h2><span></span></div><div id="socialConnectionsContent"></div></div>
     <div id="arenaTournament" class="page hidden"><button class="secondary" onclick="showPage('registration')">← Tournaments</button><div id="arenaTournamentContent"></div></div>
     <div id="leaderboard" class="page hidden">
       <div class="page-heading">

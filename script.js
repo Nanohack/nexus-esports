@@ -43,6 +43,9 @@ let nexusRegistrationDraft = null;
 function nexusRoute(page) {
   const route = { owner: currentUser.id, page };
   if (page === "profile") route.view = profileView;
+  if (page === "arenaDirectory") {route.search=arenaDirectorySearch;route.filter=arenaDirectoryMode;}
+  if (page === "arenaSocialProfile") route.socialId=socialPlayerId;
+  if (page === "arenaSocialConnections") {route.socialId=socialListId;route.kind=socialListKind;}
   if (page === "arenaTournament") route.tournament = arenaSelected;
   if (page === "registration") route.mode = selectedMode;
   if (page === "playerForm" || page === "payment") route.draft = nexusRegistrationDraft;
@@ -53,7 +56,7 @@ function nexusRememberPage(page) {
   const next = nexusRoute(page);
   const previous = history.state?.nexusPlayer;
   if (previous?.owner === next.owner && previous.page === next.page &&
-      previous.tournament === next.tournament && previous.draft === next.draft && previous.view === next.view) {
+      previous.tournament === next.tournament && previous.draft === next.draft && previous.view === next.view && previous.socialId === next.socialId && previous.kind === next.kind && previous.search === next.search && previous.filter === next.filter) {
     history.replaceState({...history.state, nexusPlayer: next}, "");
     return;
   }
@@ -74,6 +77,9 @@ function nexusRestorePage(route) {
   try {
     if (page === "arenaTournament") arenaShowTournament(route.tournament).catch(console.warn);
     else if (page === "profile") openProfile(route.view || "Overview").catch(console.warn);
+    else if (page === "arenaDirectory") socialOpenDirectory(route.search||"",route.filter||"all");
+    else if (page === "arenaSocialProfile" && route.socialId) socialOpenProfile(route.socialId);
+    else if (page === "arenaSocialConnections" && route.socialId) socialOpenConnections(route.socialId,route.kind);
     else if (page === "nexusAiPage") openNexusAI();
     else if (page === "leaderboard") { showPage(page); if(typeof loadSeasonLeaderboard === "function") loadSeasonLeaderboard(); }
     else if (page === "registration") browseMode(["All","Solo","Duo","Squad","Clash Squad"].includes(route.mode) ? route.mode : "All");
@@ -97,6 +103,7 @@ function showPage(id) {
   if(id === "profile" && !currentUser) return;
   const target = document.getElementById(id);
   if (!target) return;
+  socialCloseSearch();
   nexusRememberPage(id);
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
   target.classList.remove("hidden");
@@ -112,6 +119,8 @@ function showPage(id) {
   if ((id === "support" || id === "nexusAiPage") && currentUser) loadSupportTickets();
   if (id === "matchCalendar") renderMatchCalendar();
   if (id === "arenaDirectory") arenaLoadDirectory();
+  if (id === "arenaSocialProfile") socialLoadProfile();
+  if (id === "arenaSocialConnections") socialLoadConnections();
   if (id === "nexusAiPage") setTimeout(() => document.getElementById("nexusAiInput")?.focus(), 100);
 }
 function toggleMenu() {
@@ -877,7 +886,7 @@ document.getElementById("sidebar").innerHTML =
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
-  menuItem("arenaDirectory", "Find teammates", "people") +
+  menuItem("arenaDirectory", "Find players", "people") +
   menuItem("matchCalendar", "Match calendar", "rules") +
   `<div class="sub">` +
     menuItem("upcoming", "Upcoming") +
@@ -984,7 +993,7 @@ async function myEntries() {
 let npSquadSequence=0;
 function npEl(id){return document.getElementById(id);}
 function npButton(parent,label,action,cls=""){const b=make("button",label,parent,cls);b.type="button";b.onclick=action;return b;}
-function npMetric(parent,label,value,icon,color){const c=make("div","",parent,"np-metric "+color);make("span",icon,c,"np-symbol");make("strong",value==null?"—":String(value),c);make("small",label,c);}
+function npMetric(parent,label,value,icon,color,action){const c=make(action?"button":"div","",parent,"np-metric "+color+(action?" social-metric-button":""));if(action){c.type="button";c.onclick=action;c.setAttribute("aria-label","View "+label.toLowerCase());}make("span",icon,c,"np-symbol");make("strong",value==null?"—":String(value),c);make("small",label,c);return c;}
 function npInitials(name){return String(name||"Player").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();}
 function npImage(parent,url,name){if(url){const img=make("img","",parent);img.src=url;img.alt=name;img.onerror=()=>{img.remove();if(!parent.textContent)parent.textContent=npInitials(name);};}else make("span",npInitials(name),parent);}
 function npInviteCode(raw){const m=String(raw||"").trim().match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/ig);return m?.length===1?m[0].toLowerCase():null;}
@@ -1004,9 +1013,10 @@ function npRenderIdentity(p){
   if(meta.free_fire_uid)make("small","Free Fire UID: "+meta.free_fire_uid,detail,"np-uid");
   if(p){const lv=arenaLevel(p.stats);make("span","Lv. "+lv.level,detail,"np-level");const xp=make("div","",detail,"np-xp");make("span","XP",xp);const bar=make("progress","",xp);bar.max=250;bar.value=lv.progress;bar.setAttribute("aria-label","XP toward next level");make("small",lv.progress+" / 250",xp);make("small",lv.xp+" XP total",detail,"np-xp-total");}
   else make("small","Player progress unavailable",detail);
-  npMetric(social,"Followers",p?.followers,"♟","cyan");
-  npMetric(social,"Following",p?.following,"♧","violet");
+  npMetric(social,"Followers",p?.followers,"♟","cyan",p?()=>socialOpenConnections(p.player_id,"followers"):null);
+  npMetric(social,"Following",p?.following,"♧","violet",p?()=>socialOpenConnections(p.player_id,"following"):null);
   npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
+  if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private in player search.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
 }
 function npRenderSquadSummary(team,brand,unavailable=false){
   if(!currentUser)return;
@@ -1067,7 +1077,7 @@ function npRenderSettings(p){
     const label=make("label","Profile frame",root,"arena-field");frame=make("select","",label);
     ["cyan","violet","gold"].forEach(v=>{const o=make("option",v,frame);o.value=v;});frame.value=p.frame||"cyan";
     const flag=(label,checked)=>{const l=make("label","",root,"arena-check"),cb=make("input","",l);cb.type="checkbox";cb.checked=!!checked;make("span",label,l);return cb;};
-    visible=flag("Show my profile to signed-in players",p.visible);looking=flag("Looking for teammates",p.looking);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;};
+    visible=flag("Show my profile in player search and let signed-in players view my profile, squad and connections",p.visible);looking=flag("Looking for teammates",p.looking);looking.disabled=!visible.checked;visible.onchange=()=>{looking.disabled=!visible.checked;if(!visible.checked)looking.checked=false;};
   }
   const status=make("p","",root,"np-feedback");status.setAttribute("role","status");
   const save=npButton(root,"Save profile",async()=>{
