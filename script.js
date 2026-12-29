@@ -1510,7 +1510,9 @@ async function disablePlayerPush(remember=true){
   const owner=currentUser?.id;
   if(!owner)return;
   if(remember)localStorage.setItem("nexus-push-off:"+owner,"1");
-  if(playerPushTask)await playerPushTask.promise.catch(()=>{});
+  if(playerPushTask?.userId===owner)await playerPushTask.promise.catch(()=>{});
+  // The in-flight registration may have cleared the opt-out flag just before finishing.
+  if(remember)localStorage.setItem("nexus-push-off:"+owner,"1");
   if(!("serviceWorker" in navigator))return;
   const worker=await navigator.serviceWorker.getRegistration();
   const subscription=await worker?.pushManager?.getSubscription();
