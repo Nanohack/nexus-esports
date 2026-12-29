@@ -16,6 +16,8 @@ jobs:
     env:
       EXPO_PUBLIC_LOCAL_PREVIEW: '1'
       EXPO_PUBLIC_EAS_PROJECT_ID: '7ca7e9fb-f8a6-4a31-bee1-6b662e940be5'
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      GOOGLE_SERVICES_FILE: ./google-services.json
     defaults:
       run:
         working-directory: mobile
@@ -53,6 +55,11 @@ jobs:
           yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" --licenses > /dev/null
           set -o pipefail
           "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' 'platform-tools' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Prepare Firebase Android configuration
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON" || (echo 'Missing GOOGLE_SERVICES_JSON repository secret' && exit 1)
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          test -s google-services.json
       - name: Generate isolated Android preview
         run: npx expo prebuild --platform android --clean --no-install
       - name: Assemble self-contained test APK
