@@ -38,7 +38,7 @@ function nexusSaveAccount(user){if(!user?.id)return;const m=user.user_metadata||
 function nexusRemoveAccount(id){try{localStorage.setItem(nexusAccountKey,JSON.stringify(nexusSavedAccounts().filter(x=>x.id!==id)));}catch{}}
 function nexusAccountAvatar(parent,account){const img=document.createElement("img");img.className="nexus-account-avatar";img.alt="";if(/^https:\/\//.test(account.avatar||""))img.src=account.avatar;img.onerror=()=>{img.removeAttribute("src");img.hidden=true;};parent.append(img);}
 async function nexusAddAccount(){const overlay=document.querySelector(".nexus-account-overlay");if(overlay)overlay.remove();try{const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin,queryParams:{prompt:"select_account"}}});if(error)alert(error.message);}catch{alert("Could not open sign in. Please try again.");}}
-function nexusAccountSwitcher(){document.querySelector(".nexus-account-overlay")?.remove();const overlay=document.createElement("div");overlay.className="nexus-account-overlay";overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};const panel=document.createElement("section");panel.className="nexus-account-panel";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Switch account");overlay.append(panel);const heading=document.createElement("h2");heading.textContent="Switch account";panel.append(heading);const caption=document.createElement("p");caption.textContent="Saved on this device • Choose an account";panel.append(caption);
+function nexusAccountSwitcher(){document.querySelector(".nexus-account-overlay")?.remove();const overlay=document.createElement("div");overlay.className="nexus-account-overlay";overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};const panel=document.createElement("section");panel.className="nexus-account-panel";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label","Switch account");overlay.append(panel);const heading=document.createElement("h2");heading.textContent="Switch account";panel.append(heading);const caption=document.createElement("p");caption.textContent="Saved on this device • Choose an account";panel.append(caption);
 const draw=()=>{panel.querySelectorAll(".nexus-account-row").forEach(e=>e.remove());const accounts=nexusSavedAccounts();for(const account of accounts){const row=document.createElement("div");row.className="nexus-account-row";const btn=document.createElement("button");btn.type="button";nexusAccountAvatar(btn,account);const label=document.createElement("span");label.textContent=account.name;btn.append(label);const active=currentUser?.id===account.id;const state=document.createElement("small");state.textContent=active?"Current":"Sign in";btn.append(state);btn.disabled=active;btn.onclick=()=>{if(account.provider==="google")nexusAddAccount();else{overlay.remove();logout();}};row.append(btn);const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.disabled=active;remove.setAttribute("aria-label","Remove "+account.name);remove.onclick=()=>{nexusRemoveAccount(account.id);draw();};row.append(remove);panel.append(row);}panel.append(add);};
 const add=document.createElement("button");add.type="button";add.className="nexus-account-add";add.textContent="+ Add another account";add.onclick=nexusAddAccount;draw();const close=document.createElement("button");close.textContent="Close";close.onclick=()=>overlay.remove();panel.append(close);document.body.append(overlay);close.focus();}
 db.auth.onAuthStateChange((event,session)=>{if(session?.user)nexusSaveAccount(session.user);});
@@ -162,6 +162,7 @@ document.addEventListener("pointerdown", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeMenu();
+    document.querySelector(".nexus-account-overlay")?.remove();
     document.querySelector("#consent.notification-overlay")?.closeNexusNotifications?.();
   }
 });
@@ -937,6 +938,7 @@ document.getElementById("sidebar").innerHTML =
   menuItem("home", "Home", "home") +
   menuItem("registration", "Tournaments", "game") +
   menuItem("profile", "My profile", "user") +
+  `<button type="button" class="sidebar-account-switch" aria-haspopup="dialog" onclick="closeMenu(); nexusAccountSwitcher()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4 4-4-4 4-4"/></svg><span>Switch Account</span></button>` +
   menuItem("arenaDirectory", "Find players", "people") +
   menuItem("matchCalendar", "Match calendar", "rules") +
   `<div class="sub">` +
@@ -1070,7 +1072,6 @@ function npRenderIdentity(p){
   npMetric(social,"Wins",p?.stats?.wins,"♛","gold");
   if(p&&!p.visible){const note=make("div","",info,"social-private-note");make("span","Your profile is private.",note);socialButton(note,"Enable visibility",()=>openProfile("Settings"),"social-link");}
   if(actions){
-    npButton(actions,"Switch account",nexusAccountSwitcher,"np-outline");
     npButton(actions,"Edit profile",()=>openProfile("Settings"),"np-primary");
     npButton(actions,"Share profile",async()=>{
       const shareText=[name,p?.username?"@"+p.username:"",p?.player_code?"Nexus ID: "+p.player_code:""].filter(Boolean).join(" • ");
