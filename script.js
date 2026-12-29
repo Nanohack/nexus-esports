@@ -29,7 +29,7 @@ let nexusAdminChatMode = false;
 let nexusAiOwner = null;
 let nexusAiBusy = false;
 let nexusAiGeneration = 0;
-const NEXUS_AI_GREETING = "Assalam-o-alaikum! Main Nexus AI 2.0 hoon. My Player Brief dabayein aur apne live followers, squad aur match status dekhein. Ya tournaments, XP, notifications aur registration ka sawal poochhein.";
+const NEXUS_AI_GREETING = "Welcome! I’m Nexus AI. Ask me about tournaments, XP, notifications, registration or your player profile. You can chat in English, Urdu or Roman Urdu.";
 
 function closeMenu() {
   document.getElementById("sidebar").classList.remove("open");
@@ -1784,7 +1784,7 @@ function updateNexusAiMode(){
  const set=(id,hide)=>{const e=document.getElementById(id);if(e)e.hidden=hide};
  set("nexusAiSuggestions",human);set("nexusAiAdmin",human);set("nexusAiBack",!human);set("nexusAiResume",human||!nexusSupportTicketId);
  const mode=document.getElementById("nexusAiMode");if(mode)mode.textContent=human?"Admin chat":"✦ AI assistant";
- const input=document.getElementById("nexusAiInput");if(input)input.placeholder=human?"Message Nexus Admin…":"Apna sawal likhein… / Ask Nexus AI";
+ const input=document.getElementById("nexusAiInput");if(input)input.placeholder=human?"Message Nexus Admin…":"Ask Nexus AI…";
  const attachment=document.querySelector(".ai-attach-button");if(attachment)attachment.hidden=human;
 }
 function resetNexusAi(owner){
