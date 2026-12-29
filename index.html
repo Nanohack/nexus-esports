@@ -32,12 +32,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="arena.css?v=1">
     <link rel="stylesheet" href="profile.css?v=20261229-neon">
-    <link rel="stylesheet" href="social.css?v=20261229-social-notices">
+    <link rel="stylesheet" href="social.css?v=20261229-mobile-alerts">
   <link rel="stylesheet" href="/android-download.css?v=2">
   <script defer src="arena.js?v=20261229-social-notices"></script>
   <script defer src="social.js?v=20261229-social-notices"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <script defer src="script.js?v=20261229-social-notices"></script>
+  <script defer src="script.js?v=20261229-mobile-alerts"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
 </head>
 <body>
@@ -282,11 +282,11 @@
     </div>
 
     <div id="nexusAiPage" class="page hidden nexus-ai-page">
-      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI Support</strong><small>AI assistant • Admin handoff available</small></div><span class="ai-online" id="nexusAiMode">✦ AI assistant</span></div>
+      <div class="nexus-ai-topbar"><button class="secondary" type="button" onclick="showPage('support')">← Back to Support</button><div><strong>Nexus AI 2.0</strong><small>Live player brief • Admin support</small></div><span class="ai-online" id="nexusAiMode">✦ AI assistant</span></div>
       <section class="nexus-ai-workspace glass">
-        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Ask about matches, player levels, squads, brackets, alerts or account help in English, Urdu or Roman Urdu.</p></div></div>
-        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! Main Nexus AI hoon. Player Hub, XP, squad invites, waitlist, brackets, phone notifications aur tournament registration mein help kar sakta hoon. Neeche topic select karein ya apna sawal likhein.</div></div>
-        <div id="nexusAiSuggestions" class="nexus-ai-suggestions"><button type="button" onclick="askNexusSuggestion('Tournament join kaise karun?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('XP aur level kaise barhta hai?')">XP &amp; levels</button><button type="button" onclick="askNexusSuggestion('Squad invite kaise use karun?')">Squad invites</button><button type="button" onclick="askNexusSuggestion('Waitlist kaise kaam karti hai?')">Waitlist</button><button type="button" onclick="askNexusSuggestion('Clash Squad bracket kahan hai?')">Match brackets</button><button type="button" onclick="askNexusSuggestion('Phone notifications kaise on karun?')">Phone alerts</button><button type="button" onclick="askNexusSuggestion('Match calendar kahan hai?')">Match calendar</button><button type="button" onclick="askNexusSuggestion('Room ID aur check-in kahan hai?')">Room &amp; check-in</button><button type="button" onclick="askNexusSuggestion('Public player profile aur digital ID kaise use karun?')">Player ID</button></div>
+        <div class="nexus-ai-welcome"><div class="nexus-ai-avatar">✦</div><div><h2>How can we help?</h2><p>Check your personal player brief or ask about matches, squads, alerts and account help.</p></div></div>
+        <div id="nexusAiMessages" class="nexus-ai-messages" aria-live="polite"><div class="ai-bubble assistant">Assalam-o-alaikum! Main Nexus AI 2.0 hoon. My Player Brief dabayein aur apne live followers, squad aur match status dekhein.</div></div>
+        <div id="nexusAiSuggestions" class="nexus-ai-suggestions"><button type="button" class="nexus-brief-action" onclick="askNexusSuggestion('My player brief')">My Player Brief</button><button type="button" onclick="askNexusSuggestion('Tournament join kaise karun?')">Join tournament</button><button type="button" onclick="askNexusSuggestion('XP aur level kaise barhta hai?')">XP &amp; levels</button><button type="button" onclick="askNexusSuggestion('Squad invite kaise use karun?')">Squad invites</button><button type="button" onclick="askNexusSuggestion('Waitlist kaise kaam karti hai?')">Waitlist</button><button type="button" onclick="askNexusSuggestion('Clash Squad bracket kahan hai?')">Match brackets</button><button type="button" onclick="askNexusSuggestion('Phone notifications kaise on karun?')">Phone alerts</button><button type="button" onclick="askNexusSuggestion('Match calendar kahan hai?')">Match calendar</button><button type="button" onclick="askNexusSuggestion('Room ID aur check-in kahan hai?')">Room &amp; check-in</button><button type="button" onclick="askNexusSuggestion('Public player profile aur digital ID kaise use karun?')">Player ID</button></div>
         <div id="nexusAiAttachmentPreview" class="nexus-ai-attachment-preview hidden"></div>
         <form id="nexusAiForm" class="nexus-ai-compose" onsubmit="sendNexusAiQuestion(event)">
           <label class="ai-attach-button" for="nexusAiImage" title="Attach screenshot">＋<input id="nexusAiImage" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="previewNexusAiImage(event)"></label>
@@ -392,3 +392,4 @@
 </script>
 </body>
 </html>
+

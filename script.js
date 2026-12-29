@@ -29,7 +29,7 @@ let nexusAdminChatMode = false;
 let nexusAiOwner = null;
 let nexusAiBusy = false;
 let nexusAiGeneration = 0;
-const NEXUS_AI_GREETING = "Assalam-o-alaikum! Main Nexus AI hoon. Player Hub, XP, squad invites, waitlist, brackets, phone notifications aur tournament registration mein help kar sakta hoon. Neeche topic select karein ya apna sawal likhein.";
+const NEXUS_AI_GREETING = "Assalam-o-alaikum! Main Nexus AI 2.0 hoon. My Player Brief dabayein aur apne live followers, squad aur match status dekhein. Ya tournaments, XP, notifications aur registration ka sawal poochhein.";
 
 function closeMenu() {
   document.getElementById("sidebar").classList.remove("open");
@@ -215,6 +215,7 @@ async function resetPassword() {
 // Password recovery is handled by the refined auth form below.
 
 async function logout() {
+  try { await disablePlayerPush(false); } catch (e) { console.warn("Could not detach phone alerts:",e.message); }
   await db.auth.signOut();
   location.reload();
 }
@@ -1071,6 +1072,7 @@ function npRenderSettings(p){
   const team=arenaInput(root,"Team display name",meta.team_name||"","text",40);
   npButton(root,"Upload profile picture",()=>uploadPicture("photo"),"np-outline");
   npButton(root,"Upload team logo",()=>uploadPicture("team_logo"),"np-outline");
+  renderPhoneAlertControls(root);
   let bio,frame,visible,looking;
   if(p){
     bio=arenaInput(root,"Short bio",p.bio||"","textarea",180);
@@ -1289,7 +1291,7 @@ async function checkNotifications(open) {
     const key = "seen-" + userId;
     let seen = [];
     try { const value = JSON.parse(localStorage.getItem(key)); if (Array.isArray(value)) seen = value; } catch {}
-    const notices = entries.flatMap(e => {
+    let notices = entries.flatMap(e => {
       const room = e.status === "approved" && rooms.find(r => r.tournament_id === e.tournament_id);
       const status = { key: e.id + e.status, entry: e };
       return room ? [{ key: e.id + ":room:" + room.published_at, entry: e, room }, status] : [status];
@@ -1303,7 +1305,15 @@ async function checkNotifications(open) {
     if(queuedResult.error?.code==="42703"||queuedResult.error?.code==="PGRST204")queuedResult=await db.from("nexus_notices").select("id,kind,title,body,created_at").or("user_id.is.null,user_id.eq."+userId).order("created_at",{ascending:false}).limit(100);
     const {data:queuedNotices,error:queuedError}=queuedResult;
     if (userId !== currentUser?.id) return;
-    if (!queuedError) notices.unshift(...(queuedNotices||[]).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true,social:["follow","squad_join","squad_leave"].includes(n.kind)?{kind:n.kind,ref:n.action_ref}:null})));
+    if (!queuedError) notices.unshift(...(queuedNotices||[]).filter(n=>{
+      // Existing room/status cards contain private details; do not repeat their queued alerts.
+      if(n.kind==="registration"&&entries.some(e=>e.id===n.action_ref&&n.title.toLowerCase().endsWith(e.status)))return false;
+      if(n.kind==="site_announcement")return false; // settings history is displayed above
+      if(n.kind==="room"&&rooms.some(r=>r.tournament_id===n.action_ref))return false;
+      return true;
+    }).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true,kind:n.kind,social:["follow","squad_join","squad_leave"].includes(n.kind)?{kind:n.kind,ref:n.action_ref}:null})));
+    notices.sort((a,b)=>Date.parse(b.support?.when||b.room?.published_at||b.entry?.created_at||0)-Date.parse(a.support?.when||a.room?.published_at||a.entry?.created_at||0));
+
     const newSocial=nexusNoticeSnapshotUser===userId&&nexusNoticeSnapshot?notices.filter(n=>n.social&&!seen.includes(n.key)&&!nexusNoticeSnapshot.has(n.key)):[];
     if(newSocial.length&&document.visibilityState==="visible"&&!open&&!document.getElementById("consent"))showNexusSocialToast(newSocial[0],newSocial.length,userId);
     updateNoticeSound(notices,userId);
@@ -1329,15 +1339,18 @@ async function checkNotifications(open) {
       bell.textContent="🔔";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
     };
     renderNoticeSound(box);
-    if (settings.vapid_public && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window) {
-      const pushButton = make("button", Notification.permission === "granted" ? "Refresh phone notifications" : "Enable phone notifications", box, "secondary notification-push-action");
-      pushButton.id = "playerPushButton";
-      pushButton.onclick = enablePush;
-    }
+    renderPhoneAlertControls(box);
     if (roomError) make("small", "Room details unavailable. Please try again later.", box);
     if (!notices.length) make("p", "No notifications yet.", box);
+    const tabs=make("div","",box,"nexus-notice-filters");
+    const list=make("div","",box,"nexus-notice-list");
+    function category(n){return n.social?.kind==="follow"?"followers":n.social?"squad":n.announcement||n.kind==="site_announcement"?"announcements":n.kind==="tournament"||n.kind==="reminder"||n.kind==="result"||n.kind==="room"||n.kind==="registration"||n.entry?"matches":"other";}
+    for(const [value,label] of [["all","All"],["followers","Followers"],["squad","Squad"],["matches","Matches"],["announcements","News"]]){
+      const tab=make("button",label,tabs,"secondary");tab.type="button";tab.dataset.filter=value;tab.setAttribute("aria-pressed",String(value==="all"));tab.onclick=()=>{tabs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===tab)));list.querySelectorAll(".notification-card").forEach(c=>c.hidden=value!=="all"&&c.dataset.category!==value);};
+    }
     notices.forEach(n => {
-      const card = make("div", "", box, "notification-card"+(n.social?" social-notice-card":""));
+      const card = make("div", "", list, "notification-card"+(n.social?" social-notice-card":""));
+      card.dataset.category=category(n);
       if(n.social){
         const icon=make("div","",card,"social-notice-icon "+(n.social.kind==="follow"?"cyan":"violet"));icon.setAttribute("aria-hidden","true");socialIcon(icon,n.social.kind==="follow"?"follow":"people");
         const content=make("div","",card,"social-notice-content");
@@ -1359,6 +1372,8 @@ async function checkNotifications(open) {
         make("b", n.support.title, card);
         make("p", n.support.body, card);
         if(n.support.when) make("small",new Date(n.support.when).toLocaleString(),card);
+        if(n.kind==="tournament")socialButton(card,"View tournaments",()=>{closeNotices();showPage("registration");},"social-outline");
+        if(["registration","reminder","room","result"].includes(n.kind))socialButton(card,"My matches",()=>{closeNotices();openProfile("My Matches");},"social-outline");
         return;
       }
       const e = n.entry;
@@ -1394,10 +1409,11 @@ window.addEventListener("focus", () => { checkNotifications(false); });
 document.head.insertAdjacentHTML("beforeend", '<link rel="manifest" href="/manifest.json">');
 
 let playerPushTask = null;
-async function syncPlayerPush(requestPermission) {
+async function syncPlayerPush(requestPermission, renew=false) {
   if (!currentUser) throw new Error("Sign in first.");
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     throw new Error("This browser does not support push. Try Chrome on Android or Add to Home Screen on iPhone.");
+  if (!requestPermission && localStorage.getItem("nexus-push-off:"+currentUser.id)==="1")return false;
   if (!settings.vapid_public) throw new Error("Phone notifications are not configured.");
   if (requestPermission && await Notification.requestPermission() !== "granted")
     throw new Error("Allow notifications in your browser and phone settings.");
@@ -1418,7 +1434,12 @@ async function syncPlayerPush(requestPermission) {
       const {data:owned,error}=await db.from("push_subscriptions").select("endpoint").eq("endpoint",subscription.endpoint).eq("user_id",userId).maybeSingle();
       if(error)throw error;
       // Recreate unowned or stale subscriptions, avoiding an endpoint shared with a different account.
-      if(!same||!owned){if(!await subscription.unsubscribe())throw new Error("Could not renew device subscription. Try again.");subscription=null;}
+      if(renew||!same||!owned){
+        const endpoint=subscription.endpoint;
+        if(!await subscription.unsubscribe())throw new Error("Could not renew device subscription. Try again.");
+        if(owned)await db.from("push_subscriptions").delete().eq("endpoint",endpoint).eq("user_id",userId);
+        subscription=null;
+      }
     }
     if(!subscription) subscription=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:expected});
     if(currentUser?.id!==userId) throw new Error("Account changed. Please try again.");
@@ -1426,18 +1447,56 @@ async function syncPlayerPush(requestPermission) {
     if(error)throw error;
     const button=document.getElementById("playerPushButton");
     if(button)button.textContent="Phone notifications enabled ✓";
+    localStorage.removeItem("nexus-push-off:"+userId);
     return true;
   })();
   try{return await playerPushTask;}finally{playerPushTask=null;}
 }
-async function enablePush() {
-  try { if(await syncPlayerPush(true)){alert("Notifications ON ho gayi.");return true;} }
+async function enablePush(renew=false) {
+  try { if(await syncPlayerPush(true,renew===true)){alert("Phone alerts enabled. Use Send test alert to confirm delivery.");return true;} }
   catch(error){alert(error.message||"Could not enable notifications. Try again.");}
   return false;
 }
+async function disablePlayerPush(remember=true){
+  const owner=currentUser?.id;
+  if(!owner)return;
+  if(remember)localStorage.setItem("nexus-push-off:"+owner,"1");
+  if(playerPushTask)await playerPushTask.catch(()=>{});
+  if(!("serviceWorker" in navigator))return;
+  const worker=await navigator.serviceWorker.getRegistration();
+  const subscription=await worker?.pushManager?.getSubscription();
+  if(!subscription)return;
+  const {error}=await db.from("push_subscriptions").delete().eq("endpoint",subscription.endpoint).eq("user_id",owner);
+  if(error)throw error;
+  await subscription.unsubscribe();
+}
+function renderPhoneAlertControls(parent){
+  const card=make("section","",parent,"nexus-phone-controls");
+  make("strong","Mobile notifications",card);
+  const status=make("p","",card);status.setAttribute("role","status");
+  const supported="Notification" in window&&"serviceWorker" in navigator&&"PushManager" in window;
+  if(!supported){status.textContent="Open Nexus in Chrome on Android to enable background alerts. Website alerts still work.";return;}
+  if(!settings.vapid_public){status.textContent="Phone push is not configured. Website alerts still work.";return;}
+  const actions=make("div","",card,"nexus-phone-actions");
+  const enable=make("button","Enable / repair",actions,"secondary");enable.id="playerPushButton";
+  const test=make("button","Send test alert",actions,"secondary");
+  const disable=make("button","Turn off",actions,"secondary");
+  const update=()=>{status.textContent=Notification.permission==="denied"?"Blocked — allow notifications in browser and Android settings.":localStorage.getItem("nexus-push-off:"+currentUser?.id)==="1"?"Off on this device":Notification.permission==="granted"?"Permission allowed — test to check phone delivery.":"Enable alerts for followers, squad, matches and announcements.";};
+  update();
+  enable.onclick=async()=>{enable.disabled=true;try{await enablePush(true);update();}finally{enable.disabled=false;}};
+  disable.onclick=async()=>{try{await disablePlayerPush();update();}catch(e){status.textContent=e.message;}};
+  test.onclick=async()=>{test.disabled=true;try{
+    if(!await syncPlayerPush(false))throw Error("Enable phone notifications first.");
+    const worker=await navigator.serviceWorker.ready, sub=await worker.pushManager.getSubscription();
+    const {data}=await db.auth.getSession();
+    const response=await fetch("/api/player-push-test",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({endpoint:sub.endpoint})});
+    const result=await response.json();if(!response.ok)throw Error(result.error||"Test could not be sent.");
+    status.textContent="Test accepted by push service. Check your Android notification panel.";
+  }catch(e){status.textContent=e.message||"Test failed.";}finally{test.disabled=false;}};
+}
 
 function maybeShowNotificationPrompt() {
-  if (!currentUser || !settings.vapid_public ||
+  if (!currentUser || localStorage.getItem("nexus-push-off:"+currentUser.id)==="1" || !settings.vapid_public ||
       !("Notification" in window) || !("serviceWorker" in navigator) ||
       !("PushManager" in window) || Notification.permission !== "default") return;
   const dismissedKey = "nexus-push-prompt-dismissed:" + currentUser.id;
@@ -1457,7 +1516,7 @@ function maybeShowNotificationPrompt() {
   make("div", "🔔", box, "push-prompt-icon");
   const heading = make("h2", "Never miss a tournament update", box);
   heading.id = "pushPromptTitle";
-  make("p", "Allow notifications for registration approvals, match room details, tournament announcements and important updates from Nexus Esports.", box);
+  make("p", "Allow notifications for followers, squad activity, approvals and rejections, match reminders, results, new tournaments and announcements from Nexus Esports.", box);
   const allow = make("button", "Allow Notifications", box, "primary");
   allow.onclick = async () => {
     allow.disabled = true;
@@ -1693,6 +1752,42 @@ async function askNexusAIWithoutHandoff(q){document.getElementById("nexusAiInput
 async function renderNexusSupportMessages(){if(!nexusSupportTicketId||!nexusAdminChatMode)return;const ticket=nexusSupportTicketId,generation=nexusAiGeneration;const {data,error}=await db.rpc("cms_support_ticket_messages",{p_ticket:ticket});if(error)throw error;if(generation!==nexusAiGeneration||!nexusAdminChatMode||ticket!==nexusSupportTicketId)return;const box=document.getElementById("nexusAiMessages");box.replaceChildren();(data||[]).forEach(m=>{const b=document.createElement("div");b.className="ai-bubble "+(m.sender_role==="admin"?"assistant":"user");const l=document.createElement("strong");l.textContent=m.sender_role==="admin"?"Nexus Admin":"You";b.append(l,document.createElement("br"),document.createTextNode(m.message||""));box.appendChild(b)});box.scrollTop=box.scrollHeight}
 async function loadNexusSupportChat(){if(!currentUser)return;const generation=nexusAiGeneration;const {data,error}=await db.from("support_tickets").select("id").eq("user_id",currentUser.id).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(error)throw error;if(generation!==nexusAiGeneration)return;if(data?.length)nexusSupportTicketId=data[0].id;else {nexusSupportTicketId=null;if(nexusAdminChatMode)backToNexusAI();}updateNexusAiMode();if(nexusSupportPoll){clearInterval(nexusSupportPoll);nexusSupportPoll=null}if(nexusAdminChatMode&&nexusSupportTicketId){await renderNexusSupportMessages();nexusSupportPoll=setInterval(()=>{if(nexusAdminChatMode&&!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}}
 async function requestNexusAdmin(contextText=""){if(nexusAiBusy)return;if(!currentUser)return appendNexusAiMessage("assistant","Please sign in first.");const generation=nexusAiGeneration,owner=currentUser.id;nexusAiBusy=true;const button=document.getElementById("nexusAiAdmin");if(button){button.disabled=true;button.textContent="Sending request…"}try{let attachmentPath=nexusAiLastAttachmentPath;if(nexusAiSelectedImage)attachmentPath=(await uploadNexusAiImage()).path;if(generation!==nexusAiGeneration)return;const transcript=nexusAiHistory.slice(-8).map(m=>(m.role==="user"?"Player: ":"Nexus AI: ")+m.content).join("\n");const message=[contextText,transcript].filter(Boolean).join("\n\n").slice(0,1900)||"Player requested admin support.";const {data:existing,error:findError}=await db.from("support_tickets").select("id").eq("user_id",owner).in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(1);if(findError)throw findError;if(generation!==nexusAiGeneration)return;let id=existing?.[0]?.id;if(!id){const {data,error}=await db.from("support_tickets").insert({user_id:owner,category:"Other",subject:"AI Support — Admin requested",message,attachment_path:attachmentPath||null}).select("id").single();if(error)throw error;id=data.id}if(generation!==nexusAiGeneration)return;const {error:msgError}=await db.rpc("cms_send_support_message",{p_ticket:id,p_message:contextText||"Player requested to speak with an admin."});if(msgError)throw msgError;if(generation!==nexusAiGeneration)return;nexusSupportTicketId=id;nexusAdminChatMode=true;updateNexusAiMode();nexusAiLastAttachmentPath=null;const {data:session}=await db.auth.getSession();if(generation!==nexusAiGeneration)return;const response=await fetch("/api/notify-admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.session.access_token},body:JSON.stringify({kind:"support",id})});const result=await response.json();if(generation!==nexusAiGeneration)return;await renderNexusSupportMessages();if(generation!==nexusAiGeneration)return;appendNexusAiMessage("assistant",response.ok?(result.sent>0?"Admin ko phone notification bhej di gayi hai. Isi chat mein reply karein.":"Request save ho gayi. Admin push ke liye admin device par Push enable hona zaroori hai."):"Request save ho gayi, lekin push notification nahi bheji ja saki.");if(nexusSupportPoll)clearInterval(nexusSupportPoll);nexusSupportPoll=setInterval(()=>{if(!document.getElementById("nexusAiPage")?.classList.contains("hidden"))renderNexusSupportMessages().catch(console.warn)},6000)}catch(e){if(generation===nexusAiGeneration)appendNexusAiMessage("assistant","Admin request send nahi ho saki: "+(e.message||"Please try again."))}finally{if(generation===nexusAiGeneration)nexusAiBusy=false;if(button){button.disabled=false;button.textContent="Talk to Admin ↗"}}}
+// A private, deterministic player brief. Only current-account RLS reads; never
+// forward the brief, identifiers, invite codes, payment proof or room password to AI.
+async function nexusPersonalBrief(owner){
+  const outcomes=await Promise.allSettled([
+    arenaCall("profile"),
+    squadCall("read"),
+    db.from("registrations").select("status,tournaments(name,match_date,deleted)").eq("user_id",owner).order("created_at",{ascending:false}).limit(100)
+  ]);
+  if(currentUser?.id!==owner)throw Error("Session changed.");
+  const profile=outcomes[0].status==="fulfilled"?outcomes[0].value:null;
+  const squad=outcomes[1].status==="fulfilled"?outcomes[1].value:null;
+  const entries=outcomes[2].status==="fulfilled"&&!outcomes[2].value.error?outcomes[2].value.data:null;
+  const lines=["Your live Nexus player brief"];
+  if(profile){
+    lines.push("Player ID: "+(profile.player_code||"Unavailable"),"Level "+arenaLevel(profile.stats).level+" • "+(profile.stats?.xp||0)+" XP",
+      (profile.followers??"—")+" followers • "+(profile.following??"—")+" following • "+(profile.stats?.wins??"—")+" wins");
+  }else lines.push("Profile unavailable — refresh and try again.");
+  if(outcomes[1].status!=="fulfilled")lines.push("Squad information could not be checked.");
+  else if(squad)lines.push("Squad: "+String(squad.name||"Nexus squad").slice(0,60)+" • "+(Array.isArray(squad.members)?squad.members.length:"—")+"/5 members");
+  else lines.push("You have not joined a squad.");
+  if(Array.isArray(entries)){
+    const upcoming=entries.filter(e=>activeTournament(e.tournaments)&&Date.parse(e.tournaments.match_date)>Date.now()).sort((a,b)=>Date.parse(a.tournaments.match_date)-Date.parse(b.tournaments.match_date));
+    lines.push(upcoming.length?"Upcoming registered matches:":"No upcoming registrations found.");
+    for(const e of upcoming.slice(0,3)){
+      const time=new Date(e.tournaments.match_date).toLocaleString("en-PK",{timeZone:"Asia/Karachi",dateStyle:"medium",timeStyle:"short"});
+      lines.push(String(e.tournaments.name||"Tournament").slice(0,80)+" — "+time+" PKT — "+e.status);
+    }
+    if(upcoming.some(e=>e.status==="pending"))lines.push("Reminder: pending registrations still require admin approval.");
+    if(upcoming.some(e=>e.status==="approved"))lines.push("Reminder: check in before the match and check My Matches for any released room information.");
+  }else lines.push("Registration information unavailable. Check My Matches.");
+  lines.push("[My profile](https://www.masoomakhan.site/?page=profile)","[My squad](https://www.masoomakhan.site/?page=mySquad)","[Notifications](https://www.masoomakhan.site/?page=notifications)");
+  return lines.join("\n");
+}
+function nexusIsPersonalQuestion(question){
+  return /^my player brief$/i.test(question)||(/\b(my|mera|meri|mere|mujhe)\b/i.test(question)&&/\b(followers?|following|squad|team|matches?|registration|approval|status|level|xp|wins|stats|player id)\b/i.test(question)&&! /\b(how|kaise|kese|kesy|kahan|change|delete|join|leave|create|invite)\b/i.test(question));
+}
 async function sendNexusAiQuestion(event,skipIntent=false){
  if(event)event.preventDefault();
  const input=document.getElementById("nexusAiInput");
@@ -1707,7 +1802,8 @@ async function sendNexusAiQuestion(event,skipIntent=false){
  const intent=!nexusAdminChatMode&&!skipIntent&&/\b(admin|administrator|human|real person|support agent|owner)\b/i.test(question)&&/\b(talk|speak|contact|call|baat|bat|bula|milwa|admin se|admin say|admin ko)\b/i.test(question);
  const userText=question||"Please check this screenshot.";
  appendNexusAiMessage("user",userText);
- if(!nexusAdminChatMode)nexusAiHistory.push({role:"user",content:userText});
+ const personal=!nexusAdminChatMode&&!hadImage&&nexusIsPersonalQuestion(userText);
+ if(!nexusAdminChatMode&&!personal)nexusAiHistory.push({role:"user",content:userText});
  input.value="";
  if(button)button.disabled=true;
  if(intent){addNexusAdminChoices(question);if(button)button.disabled=false;input.focus();return}
@@ -1723,6 +1819,11 @@ async function sendNexusAiQuestion(event,skipIntent=false){
  waiting.textContent="Nexus AI ko message bheja ja raha hai…";
  box.appendChild(waiting);box.scrollTop=box.scrollHeight;
  try{
+  if(personal){
+    const answer=await nexusPersonalBrief(currentUser.id);waiting.remove();
+    if(generation===nexusAiGeneration)appendNexusAiMessage("assistant",answer);
+    return;
+  }
   const uploaded=nexusAiSelectedImage?await uploadNexusAiImage():{signedUrl:null};
   if(generation!==nexusAiGeneration)return;
   const {data,error}=await db.functions.invoke("nexus-ai-support",{body:{question:userText,history:nexusAiHistory.slice(-7,-1),image_url:uploaded.signedUrl}});
@@ -1737,6 +1838,7 @@ async function sendNexusAiQuestion(event,skipIntent=false){
   waiting.remove();
   if(generation!==nexusAiGeneration)return;
   console.warn("Nexus AI request unavailable");
+  if(personal){appendNexusAiMessage("assistant","Could not read your current player data. Please refresh your profile and try again.");return;}
   const answer=globalThis.NexusHelp?.quickAnswer(userText,hadImage)||"Nexus AI abhi available nahi hai. Support Center use karein.";
   appendNexusAiMessage("assistant",answer);
   nexusAiHistory.push({role:"assistant",content:answer});
@@ -1946,3 +2048,4 @@ async function refreshLiveSettings(){
 }
 setInterval(refreshLiveSettings,20000);
 window.addEventListener("focus",refreshLiveSettings);
+

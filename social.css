@@ -75,3 +75,15 @@
 .social-toast-detail{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
 .social-toast-detail strong{font-size:13px}.social-toast-detail small{font-size:11px;color:#d6c4ef}
 .np-player-id code{color:#bdeaff;font-weight:850;font-size:clamp(14px,4vw,19px);letter-spacing:.6px}
+
+
+/* Shared phone alert settings and compact notification center. */
+.nexus-phone-controls{margin:12px 0;padding:13px;border:1px solid #57468d;border-radius:14px;background:linear-gradient(135deg,#17243b,#221b3c);color:#eef2ff}
+.nexus-phone-controls p{font-size:.82rem;margin:7px 0 10px;color:#c0c8e2;line-height:1.45}
+.nexus-phone-actions,.nexus-notice-filters{display:flex;gap:7px;flex-wrap:wrap}
+.nexus-phone-actions button,.nexus-notice-filters button{width:auto;flex:1 0 auto;font-size:.75rem;padding:8px 10px;min-height:36px}
+.nexus-notice-filters{margin:10px 0}
+.nexus-notice-filters button[aria-pressed=true]{border-color:#22d3ee;color:#67e8f9;background:#16364c}
+.nexus-notice-list{display:grid;gap:8px}
+.nexus-notice-list .notification-card[hidden]{display:none!important}
+.nexus-ai-suggestions .nexus-brief-action{border-color:#22d3ee;background:#19384d;color:#67e8f9;font-weight:700}

@@ -472,7 +472,7 @@ function renderPayments(rows) {
             .eq("id", r.id).eq("status", "pending").select("id");
           if (error) return alert(error.message);
           if (!data?.length) { alert("Registration already reviewed. Refreshing."); return await load(); }
-          if (!archived) await notifyPlayer(r.id);
+          if (!archived) feedback("Registration saved. Mobile alert queued; check Notification scheduler.");
           await load();
         } finally { pendingActions.forEach(b => b.disabled = false); }
       };
@@ -599,7 +599,7 @@ async function loadTours() {
         if (error) throw error;
         if (!result?.id || result.deleted !== false) throw new Error("Save was not confirmed. Refresh and try again.");
         saved = true;
-        feedback(t.id ? "Tournament updated." : "Tournament created.");
+        feedback(t.id ? "Tournament updated." : "Tournament created. New tournament alert queued if upcoming.");
       } catch (e) { alert(e.message || "Could not save tournament."); }
       finally {
         tournamentMutationBusy = false;
@@ -671,7 +671,7 @@ async function loadTours() {
           });
           if (error) throw error;
           if (!changed) return alert("Room details are unchanged. No new notification sent.");
-          await notifyPlayer(t.id, "room");
+          feedback("Room published. Mobile alert queued; check Notification scheduler.");
           await loadTours();
         } catch (e) { alert(e.message || "Could not publish room."); }
         finally { setBusy(false); }
@@ -904,13 +904,7 @@ async function loadAnnouncements(){
   const publish=el("button","Publish to all players",card);publish.className="publish-action";
   publish.onclick=async()=>{const t=title.value.trim(),b=body.value.trim();if(!t||!b)return feedback("Enter a title and message.");if(!confirm("Publish this announcement to all signed-in players and send it to subscribed phones?"))return;publish.disabled=true;try{
     const id=crypto.randomUUID();const announcement={id,title:t,body:b,when:new Date().toISOString()};const history=[announcement,...items].slice(0,100);await saveAdminRows([{key:"site_announcement",value:JSON.stringify({active:id,history})}]);
-    await loadAnnouncements();feedback("Announcement published. Sending phone notifications…");
-    try {
-      const {data:sessionData}=await db.auth.getSession();
-      const response=await fetch("/api/notify",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+sessionData.session.access_token},body:JSON.stringify({id,kind:"announcement"})});
-      const result=await response.json();if(!response.ok)throw new Error(result.error||"Phone push failed.");
-      feedback("Announcement published. Phone push accepted: "+(result.sent||0)+" device(s)."+(result.warning?" "+result.warning:""));
-    } catch(e){feedback("Announcement published in the notification bell, but phone push could not be confirmed: "+(e.message||"Unknown error"));}
+    await loadAnnouncements();feedback("Announcement published. Mobile alert queued; check Notification scheduler for delivery.");
   }catch(e){feedback(e.message)}finally{publish.disabled=false}};
   const historyCard=el("article","",root);historyCard.className="card";el("h2","Announcement history",historyCard);
   if(!items.length)el("p","No announcements yet.",historyCard);
@@ -985,7 +979,7 @@ async function loadNotificationScheduler(){
   for(const j of jobs||[]){
     const row=el("div","",history);row.className="notice-job";
     el("strong",j.title,row);el("p",j.body,row);
-    el("small",j.kind+" · "+(j.target_user?"Selected player":j.tournament_id?"Approved players":"All players")+" · "+formatRoomTime(j.due_at),row);
+    el("small",j.kind+" · "+(j.target_user?"Selected player":j.tournament_id&&j.kind!=="tournament"?"Approved players":"All players")+" · "+formatRoomTime(j.due_at),row);
     const status=el("span",j.state,row);status.className="notice-state "+j.state;
     if(j.state==="sent"||j.state==="failed")el("p","Phone push accepted: "+j.sent+" · Failed: "+j.failed+(j.last_error?" · "+j.last_error:""),row);
     if(j.kind==="announcement"&&["pending","sent","failed"].includes(j.state)){
@@ -1095,6 +1089,7 @@ init();
 </script>
 </body>
 </html>
+
 
 
 

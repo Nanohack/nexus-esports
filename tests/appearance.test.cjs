@@ -38,7 +38,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
   nodes.find(n=>n.tag==="input").value="Test title";
   nodes.find(n=>n.tag==="textarea").value="Test message";
   await nodes.find(n=>n.textContent==="Publish to all players").onclick();
-  assert.equal(JSON.parse(rows.site_announcement).history[0].title,"Test title");assert.equal(pushes.length,1);assert.equal(JSON.parse(pushes[0].options.body).kind,"announcement");assert.match(status,/2 device/);
+  assert.equal(JSON.parse(rows.site_announcement).history[0].title,"Test title");assert.equal(pushes.length,0);assert.match(status,/queued/);
   nodes=walk(roots.announceContent);
   await nodes.find(n=>n.textContent==="Remove active announcement").onclick();
   assert.equal(JSON.parse(rows.site_announcement).history.length,0);
@@ -56,3 +56,4 @@ const tick=()=>new Promise(r=>setImmediate(r));
   assert.match(admin,/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>\s*<script>/);
   console.log("PASS: appearance editor loads six image slots, rejects unsafe URL, saves only appearance settings; announcements publish/remove; player theme applies/resets; admin script loads separately.");
 })().catch(e=>{console.error(e);process.exitCode=1});
+

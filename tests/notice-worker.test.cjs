@@ -6,6 +6,10 @@ const jobs=[
  {id:"reminder",kind:"reminder",title:"Reminder",body:"Match soon",event_time:matchDate,tournament_id:"t",claimed_at:"now",attempts:1},
  {id:"room",kind:"room",title:"Room",body:"Private details",event_time:roomDate,tournament_id:"t",claimed_at:"now",attempts:1},
  {id:"result",kind:"result",title:"Result",body:"Results",target_user:"a",tournament_id:"t",ref_id:"entry",claimed_at:"now",attempts:1},
+ {id:"new",kind:"tournament",title:"New tournament",body:"New match",tournament_id:"t",claimed_at:"now",attempts:1},
+ {id:"status",kind:"registration",title:"Registration approved",body:"Approved",target_user:"a",tournament_id:"t",ref_id:"entry",claimed_at:"now",attempts:1},
+ {id:"stale-status",kind:"registration",title:"Registration rejected",body:"Rejected",target_user:"a",tournament_id:"t",ref_id:"entry",claimed_at:"now",attempts:1},
+ {id:"follow",kind:"follow",title:"New follower",body:"Player followed you",target_user:"b",ref_id:"player",claimed_at:"now",attempts:1},
  {id:"stale",kind:"room",title:"Stale",body:"Cancelled room",event_time:"2020-01-01T00:00:00Z",tournament_id:"t",claimed_at:"now",attempts:1}
 ];
 const sent=[],inbox=[],updates=[];
@@ -14,7 +18,7 @@ function query(table){
  let filters={},users,rows,changes;
  const q={
   select(){return q},eq(k,v){filters[k]=v;return q},in(k,v){users=v;return q},order(){return q},
-  maybeSingle:async()=>({data:table==="settings"?{value:"test-vapid"}:table==="tournaments"?{id:"t",name:"Test match",match_date:matchDate,deleted:false}:table==="cms_match_rooms"?{published_at:roomDate}:table==="registrations"?{user_id:"a",status:"approved",position:1,kills:2,points:3}:null}),
+  maybeSingle:async()=>({data:table==="settings"?{value:"test-vapid"}:table==="tournaments"?{id:"t",name:"Test match",match_date:matchDate,deleted:false,status:"upcoming"}:table==="cms_match_rooms"?{published_at:roomDate}:table==="registrations"?{user_id:"a",status:"approved",position:1,kills:2,points:3}:null}),
   range:async(start,end)=>({data:(table==="registrations"?[{user_id:"a"},{user_id:"a"},{user_id:"b"}]:table==="push_subscriptions"?(users||["a","b","c"]).map(device):[]).slice(start,end+1)}),
   upsert(value){rows=value;return q},update(value){changes=value;return q},
   then(resolve){if(table==="nexus_notices")inbox.push(...rows);if(table==="nexus_notice_jobs")updates.push({id:filters.id,...changes});return Promise.resolve({data:null,error:null}).then(resolve);}
@@ -33,15 +37,22 @@ async function call(auth,body={}){
 (async()=>{
  assert.equal((await call("Bearer wrong")).status,401);assert.equal(sent.length,0);
  assert.equal((await call("Bearer secret",{health:true})).body.ok,true);assert.equal(sent.length,0);
- assert.equal((await call("Bearer secret")).body.processed,5);
+ assert.equal((await call("Bearer secret")).body.processed,9);
  assert.equal(inbox.filter(x=>x.job_id==="announcement").length,1);
  assert.equal(inbox.find(x=>x.job_id==="announcement").user_id,"a");
  assert.equal(inbox.filter(x=>x.job_id==="reminder").length,2);
  assert.equal(inbox.filter(x=>x.job_id==="room").length,2);
  assert.equal(inbox.filter(x=>x.job_id==="result").length,1);
  assert.equal(updates.find(x=>x.id==="stale").state,"cancelled");
- assert.equal(sent.length,6);
- assert(sent.every(x=>!x.endpoint.endsWith("/c")));
+ assert.equal(sent.length,11);
+ assert(sent.filter(x=>x.tag!=="nexus-new").every(x=>!x.endpoint.endsWith("/c")));
+ assert.equal(sent.filter(x=>x.tag==="nexus-new").length,3);
+ assert.equal(inbox.find(x=>x.job_id==="status").user_id,"a");
+ assert.equal(inbox.find(x=>x.job_id==="follow").action_ref,"player");
+ assert.equal(updates.find(x=>x.id==="stale-status").state,"cancelled");
+ assert.equal(updates.find(x=>x.id==="new").state,"sent");
+
  assert(sent.filter(x=>x.tag==="nexus-room").every(x=>x.url==="/?page=profile"&&!x.room_id&&!x.room_password));
  console.log("PASS: worker authorization, non-mutating health, selected audience, approved-only reminders and scheduled room, private results, deduplication, stale job cancellation");
 })().catch(e=>{console.error(e);process.exitCode=1});
+

@@ -25,9 +25,23 @@ async function processJob(db, job, pushReady) {
   let title=job.title,body=job.body,users=job.target_user?[job.target_user]:null;
   const social=["follow","squad_join","squad_leave"].includes(kind);
   if(social){if(!job.target_user)return {state:"cancelled",last_error:"Social notice requires a recipient"};}
-  else if(kind!=="announcement"){
-    const t=await get(db.from("tournaments").select("id,name,match_date,deleted").eq("id",job.tournament_id).maybeSingle());
+  else if(kind==="site_announcement"){
+    const setting=await get(db.from("settings").select("value").eq("key","site_announcement").maybeSingle());
+    let doc;try{doc=JSON.parse(setting?.value||"null");}catch{}
+    const item=Array.isArray(doc?.history)?doc.history.find(a=>a.id===job.ref_id):doc;
+    if(item?.id!==job.ref_id)return {state:"cancelled",last_error:"Announcement removed"};
+  }else if(kind!=="announcement"){
+    const t=await get(db.from("tournaments").select("id,name,match_date,deleted,status").eq("id",job.tournament_id).maybeSingle());
     if(!t||t.deleted)return {state:"cancelled",last_error:"Tournament removed"};
+    if(kind==="tournament"){
+      if(t.status!=="upcoming"||Date.parse(t.match_date)<=Date.now())return {state:"cancelled",last_error:"Tournament no longer upcoming"};
+      body=t.name+" — Registration is open. Check the tournament details.";
+    }
+    if(kind==="registration"){
+      const row=await get(db.from("registrations").select("user_id,status").eq("id",job.ref_id).maybeSingle());
+      const expected=title==="Registration approved"?"approved":"rejected";
+      if(!job.target_user||row?.user_id!==job.target_user||row.status!==expected)return {state:"cancelled",last_error:"Registration review changed"};
+    }
     if(kind==="reminder"){
       const start=Date.parse(t.match_date);
       if(start!==Date.parse(job.event_time)||start<=Date.now()||start>Date.now()+30*60000)return {state:"cancelled",last_error:"Match time changed or match started"};
@@ -45,29 +59,41 @@ async function processJob(db, job, pushReady) {
       if(!row||row.status!=="approved"||row.user_id!==job.target_user||[row.position,row.kills,row.points].every(v=>v===null))
         return {state:"cancelled",last_error:"Result no longer available"};
       body=t.name+" — Your results are ready. Open your profile to view position, kills and points.";
-    }else{
+    }else if(kind!=="tournament"&&kind!=="registration"){
       const rows=await pages(()=>db.from("registrations").select("id,user_id").eq("tournament_id",t.id).eq("status","approved").order("id"));
       users=[...new Set(rows.map(r=>r.user_id).filter(Boolean))];
     }
   }
   if(users && !users.length)return {state:"sent",sent:0,failed:0,last_error:"No eligible players"};
-  const notices=(users||[null]).map(user_id=>({job_id:job.id,user_id,kind,title,body}));
+  const notices=(users||[null]).map(user_id=>({job_id:job.id,user_id,kind,title,body,...((job.ref_id||kind==="room"&&job.tournament_id)?{action_ref:job.ref_id||job.tournament_id}:{})}));
   for(let i=0;i<notices.length;i+=100)await get(db.from("nexus_notices").upsert(notices.slice(i,i+100),{onConflict:"job_id,user_id",ignoreDuplicates:true}));
   if(!pushReady)return {state:"sent",sent:0,failed:0,last_error:"Phone push not configured; website notice available"};
   let devices=[];
   if(users){for(let i=0;i<users.length;i+=100)devices.push(...await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").in("user_id",users.slice(i,i+100)).order("endpoint")));}
   else devices=await pages(()=>db.from("push_subscriptions").select("endpoint,subscription").order("endpoint"));
   const unique=[...new Map(devices.map(d=>[d.endpoint,d])).values()];
-  const payload=JSON.stringify({title,body,url:social?"/?page=notifications":kind==="room"||kind==="result"?"/?page=profile":"/",tag:"nexus-"+job.id});
-  let sent=0,failed=0;
+  const payload=JSON.stringify({title,body,url:social?"/?page=notifications":["room","result","registration","reminder"].includes(kind)?"/?page=profile":kind==="tournament"?"/?page=registration":"/?page=notifications",tag:"nexus-"+job.id});
+  let sent=0,failed=0,expired=0,credential=0,temporary=0;
   for(let i=0;i<unique.length;i+=20){
     const results=await Promise.allSettled(unique.slice(i,i+20).map(async d=>{
       if(!validSubscription(d))throw Error("Invalid push subscription");
-      return webpush.sendNotification(d.subscription,payload,{timeout:5000,TTL:kind==="reminder"?600:86400});
+      try{return await webpush.sendNotification(d.subscription,payload,{timeout:5000,TTL:kind==="reminder"?600:86400});}
+      catch(error){
+        if([401,403].includes(error?.statusCode))credential++;
+        if(!error?.statusCode||error.statusCode===429||error.statusCode>=500)temporary++;
+        if([404,410].includes(error?.statusCode)){
+          // Delete only the exact expired subscription; keep newly registered replacements.
+          const {error:removeError}=await db.from("push_subscriptions").delete().eq("endpoint",d.endpoint).eq("subscription",JSON.stringify(d.subscription));
+          if(!removeError)expired++;
+        }
+        throw error;
+      }
     }));
     sent+=results.filter(r=>r.status==="fulfilled").length;failed+=results.filter(r=>r.status==="rejected").length;
   }
-  return {state:"sent",sent,failed,last_error:failed?"Some devices did not accept push":null};
+  const reason=failed?failed+" device(s) rejected push"+(expired?"; "+expired+" expired subscriptions removed.":"")+(credential?"; "+credential+" credential rejection(s); repair alerts on device.":""):unique.length?null:"No subscribed devices";
+  if(sent===0&&failed>0&&temporary===failed&&job.attempts<4)return {state:"pending",due_at:new Date(Date.now()+60000).toISOString(),sent,failed,last_error:reason};
+  return {state:sent===0&&failed>0?"failed":"sent",sent,failed,last_error:reason};
 }
 module.exports=async(req,res)=>{
   if(req.method!=="POST")return res.status(405).json({error:"POST only"});
@@ -90,3 +116,4 @@ module.exports=async(req,res)=>{
     return res.status(200).json({processed:jobs?.length||0});
   }catch(e){console.error("Nexus notice worker failed",e.message);return res.status(503).json({error:"Worker unavailable"});}
 };
+
