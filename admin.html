@@ -1058,7 +1058,7 @@ async function loadAdsManager(){
  const adsEnabled=el("label","",intro);const adsCheck=el("input","",adsEnabled);adsCheck.type="checkbox";adsCheck.checked=saved.adsense_enabled==="true";adsCheck.style.display="inline-block";adsCheck.style.width="auto";adsCheck.style.marginRight="8px";adsEnabled.append( document.createTextNode("Enable Google AdSense") );
  const saveGoogle=el("button","Save Google AdSense settings",intro);saveGoogle.onclick=async()=>{
   const client=publisher.value.trim(),unit=slot.value.trim();
-  if(adsCheck.checked&&(!/^ca-pub-\\d{8,20}$/.test(client)||!/^\\d{5,20}$/.test(unit)))return feedback("Enter a valid ca-pub ID and numeric ad slot before enabling.");
+  if(adsCheck.checked&&(!/^ca-pub-\d{8,20}$/.test(client)||!/^\d{5,20}$/.test(unit)))return feedback("Enter a valid ca-pub ID and numeric ad slot before enabling.");
   saveGoogle.disabled=true;try{await saveAdminRows([{key:"adsense_client",value:client},{key:"adsense_slot",value:unit},{key:"adsense_enabled",value:String(adsCheck.checked)}]);feedback("AdSense settings saved. Google approval and site verification are still required.");}catch(e){feedback(e.message)}finally{saveGoogle.disabled=false}
  };
  const sponsor=el("section","",root);sponsor.className="card";el("h2","Sponsor banners",sponsor);
@@ -1083,7 +1083,7 @@ async function loadAdsManager(){
  const actions=el("div","",sponsor);actions.className="actions";
  const add=el("button","Add sponsor banner",actions);add.disabled=ads.length>=5;add.onclick=()=>{ads.push({title:"",image:"",href:"",label:"",enabled:true});draw()};
  const save=el("button","Save sponsor banners",actions);save.onclick=async()=>{
-  for(const ad of ads){if(!ad.title||!ad.href||!/^https:\\/\\//i.test(ad.href)|| (ad.image&&!/^https:\\/\\//i.test(ad.image)))return feedback("Each sponsor needs a name, HTTPS destination link and an optional HTTPS image URL.");}
+  for(const ad of ads){if(!ad.title||!ad.href||!/^https:\/\//i.test(ad.href)|| (ad.image&&!/^https:\/\//i.test(ad.image)))return feedback("Each sponsor needs a name, HTTPS destination link and an optional HTTPS image URL.");}
   save.disabled=true;try{await saveAdminRows({key:"sponsor_ads",value:JSON.stringify(ads)});feedback("Sponsor banners saved. They will appear on the website.");}catch(e){feedback(e.message)}finally{save.disabled=false}
  };
  const note=el("p","Placement: one sponsor strip near the top of the player dashboard and login screen. AdSense appears in a separate responsive ad area. No pop-ups or forced redirects.",root);
