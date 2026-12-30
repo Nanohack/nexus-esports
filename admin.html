@@ -70,6 +70,7 @@
 </div>
 <script src="arena-admin.js?v=1"></script>
 <script src="admin-shell.js?v=1"></script>
+<script src="account-vault.js?v=20261230-account-switch"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 
@@ -1102,8 +1103,8 @@ function openTab(tab) {
   Promise.resolve(loaders[tab]()).catch(e=>feedback(e.message));
 }
 document.querySelectorAll("[data-tab]").forEach(button=>button.onclick=()=>openTab(button.dataset.tab));
-$("logout").onclick=async()=>{const {error}=await db.auth.signOut(); if(error)return feedback(error.message);location.href="/"};
-db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")location.href="/"});
+$("logout").onclick=async()=>{const {data}=await db.auth.getSession();try{if(data?.session?.user?.id)await window.NexusAccountVault?.remove(data.session.user.id);}catch{alert("Device storage could not be cleared; clear this site’s browser data if you share this device.");}const {error}=await db.auth.signOut({scope:"local"}); if(error)return feedback(error.message);location.href="/"};
+db.auth.onAuthStateChange((event,session)=>{if(session)window.NexusAccountVault?.sync(session).catch(()=>{});if(event==="SIGNED_OUT")location.href="/"});
 async function init() {
   const { data } = await db.auth.getSession();
   if (!data.session) {

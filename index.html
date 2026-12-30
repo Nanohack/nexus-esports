@@ -27,7 +27,7 @@
   <meta name="twitter:title" content="Nexus Esports – Free Fire Tournaments & Gaming Community">
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
-  <link rel="stylesheet" href="style.css?v=20261229-account-dropdown">
+  <link rel="stylesheet" href="style.css?v=20261230-account-switch">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="arena.css?v=1">
@@ -39,7 +39,8 @@
   <script defer src="nexus-help.js?v=1"></script>
   <link rel="stylesheet" href="/public-home.css?v=1">
   <script defer src="/public-home.js?v=1"></script>
-  <script defer src="script.js?v=20261230-registration-confirmation"></script>
+  <script defer src="account-vault.js?v=20261230-account-switch"></script>
+  <script defer src="script.js?v=20261230-account-switch"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
   <script defer src="/ads-manager.js?v=1"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1834546649554325" crossorigin="anonymous"></script>
@@ -402,7 +403,7 @@
 <script id="nexus-auto-update">
 (() => {
   // Check static release assets, without contacting the database or changing auth.
-  const paths = ["/index.html", "/style.css", "/public-home.css", "/public-home.js", "/arena.css", "/arena.js", "/social.js", "/social.css", "/profile.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
+  const paths = ["/index.html", "/style.css", "/public-home.css", "/public-home.js", "/arena.css", "/arena.js", "/social.js", "/social.css", "/profile.css", "/script.js", "/account-vault.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
   const versions = new Map();
   const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "matchCalendar", "help", "community", "privacy"]);
   let checking = false;
