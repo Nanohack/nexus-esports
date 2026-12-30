@@ -72,15 +72,21 @@ vm.runInContext(logic,context);
     {user_id:"pending",is_admin:false,has_approved:false,registrations:1},
     {user_id:"rejected",is_admin:false,has_approved:false,registrations:1},
     {user_id:"approved",is_admin:false,has_approved:true,registrations:1},
+    {user_id:"completed",is_admin:false,has_approved:false,registrations:1},
+    {user_id:"deleted-tournament",is_admin:false,has_approved:false,registrations:1},
+    {user_id:"mixed-active",is_admin:false,has_approved:true,registrations:2},
   ];
   const listContext=vm.createContext({$:id=>pageElements[id],el:makeEl,playerPage:0,PAGE:50,adminUserId:"self",
     db:{rpc:async(name)=>{assert.equal(name,"cms_players_with_protection");return {data:players}}},feedback:()=>{}});
   vm.runInContext(html.slice(html.indexOf("async function loadPlayers()"),html.indexOf("async function loadMedia()")),listContext);
   await listContext.loadPlayers();
   const actionRows=pageElements.playerList.children.map(card=>card.children[1].children);
-  assert.deepEqual(actionRows.map(row=>row[1].disabled),[true,true,false,false,false,true]);
-  assert.deepEqual(actionRows.map(row=>row[0].disabled),[true,true,false,false,false,false]);
-  assert.match(actionRows[5][2].txt,/Approved/);
+  assert.deepEqual(actionRows.map(row=>row[1].disabled),[true,true,false,false,false,true,false,false,true]);
+  assert.deepEqual(actionRows.map(row=>row[0].disabled),[true,true,false,false,false,false,false,false,false]);
+  assert.match(actionRows[5][2].txt,/active tournament/);
+  assert.match(actionRows[8][2].txt,/active tournament/);
+  assert.match(html,/tournaments: \["tour","dash","arena","players"\]/);
+  assert.match(html,/All registration, payment and result history/);
   assert.match(actionRows[1][2].txt,/Administrator/);
   assert.match(html,/archived \? \["rejected"\] : \["approved", "rejected"\]/);
   console.log("PASS: both confirmations, admin error, player deletion refresh, media reference guard, missing migration, empty Storage result, successful media deletion, SQL guard structure.");

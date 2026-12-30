@@ -55,7 +55,7 @@
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search player, email, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="arena" class="tab hidden"><div id="arenaAdminContent"></div></section>
-    <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
+    <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search / Refresh</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
     <section id="win" class="tab hidden"><div id="wins"></div></section>
     <section id="media" class="tab hidden"><div class="card"><h2>Upload website image</h2><p>Public JPG, PNG or WebP, up to 5 MB. Do not upload private payment screenshots here.</p><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="mediaUpload">Upload image</button></div><div id="mediaList" class="media-grid"></div><div class="actions"><button id="mediaPrev">Previous</button><button id="mediaNext">Next</button></div></section>
     <section id="support" class="tab hidden"><div class="toolbar"><select id="supportFilter" aria-label="Filter support tickets"><option value="">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select><button id="supportReload">Refresh</button></div><div id="supportList"></div></section>
@@ -96,7 +96,7 @@ function startAdminRealtime() {
           const targets = new Set();
           for (const changed of nexusAdminChangedTables) {
           const target = ({
-            tournaments: ["tour","dash","arena"], group_links: ["tour"],
+            tournaments: ["tour","dash","arena","players"], group_links: ["tour"],
             cms_match_rooms: ["tour"], registrations: ["pay","players","dash"],
             cms_player_blocks: ["players"], winners: ["win","dash"],
             settings: [], support_tickets: ["support"], // Never replace an unsaved settings draft.
@@ -229,7 +229,7 @@ async function loadDashboard() {
 let adminUserId = null;
 async function deletePlayer(user, button, blockButton) {
   const name = user.email || user.name || user.user_id;
-  if (!confirm("Permanently delete the player account " + name + "? This cannot be undone. Administrators and players with approved entries are protected. Pending/rejected payment history and uploaded proof files will be retained.")) return;
+  if (!confirm("Permanently delete the player account " + name + "? This cannot be undone. Administrators and players approved in active tournaments are protected. All registration, payment and result history and uploaded proof files will be retained.")) return;
   button.disabled = true;
   blockButton.disabled = true;
   try {
@@ -286,7 +286,7 @@ async function loadPlayers() {
     remove.disabled = protectedAdmin || hasApproved;
     button.disabled = protectedAdmin;
     if(protectedAdmin || hasApproved) {
-      const hint=el("small",own?"Your admin account is protected.":protectedAdmin?"Administrator account is protected.":"Approved tournament entry is protected.",actions);
+      const hint=el("small",own?"Your admin account is protected.":protectedAdmin?"Administrator account is protected.":"Approved in an active tournament. Delete is available when all approved tournaments end or are deleted.",actions);
       hint.className="action-hint";
     }
     remove.onclick=()=>deletePlayer(u,remove,button);
