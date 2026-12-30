@@ -567,6 +567,11 @@ function tournamentCard(t, register) {
 }
 
 function startRegistration(id) {
+  if (registrationSubmitting) return;
+  registrationFeedback("", "");
+  const submitButton = document.getElementById("submitRegistrationButton");
+  submitButton.disabled = false;
+  submitButton.textContent = "Submit Registration";
   nexusRegistrationDraft = null;
   selectedTournament = allTournaments.find(t => t.id === id);
   if (!selectedTournament) return;
@@ -634,69 +639,122 @@ function nextPayment() {
   showPage("payment");
 }
 
-async function submitRegistration() {
-  if (!currentUser || !selectedTournament) return;
-  const permission = await db.rpc("cms_can_register");
-  if (permission.error || !permission.data) return alert("Registration unavailable. Contact support.");
-
-  const teamInput=document.getElementById("registrationTeamName");
-  const teamName=teamInput?teamInput.value.trim():null;
-  if(teamInput&&(teamName.length<2||teamName.length>40))return alert("Enter a unique team name (2–40 characters).");
-  const file = document.getElementById("paymentProof").files[0];
-  if (!file) {
-    alert("Upload payment screenshot.");
-    return;
-  }
-
-  const validTypes = ["image/jpeg", "image/png", "image/webp"];
-  if (!validTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
-    alert("Upload JPG, PNG or WebP under 5 MB.");
-    return;
-  }
-
-  const path = `${currentUser.id}/${crypto.randomUUID()}`;
-
-  const { error: uploadError } = await db.storage
-    .from("payment-proofs")
-    .upload(path, file);
-
-  if (uploadError) {
-    alert(uploadError.message);
-    return;
-  }
-
-  const { data: newRegistration, error } = await db.from("registrations").insert({
-    user_id: currentUser.id,
-    status: "pending", admin_hidden: false, position: null, kills: null, points: null, prize_won: null,
-    tournament_id: selectedTournament.id,
-    players: getPlayers().filter(p => p.name && p.uid),
-    payment_method: document.getElementById("paymentMethod").value,
-    payment_path: path,
-    team_name: teamName,
-    whatsapp: document.getElementById("whatsappNumber").value.trim()
-  }).select("id").single();
-
-  if (error) {
-    await db.storage.from("payment-proofs").remove([path]);
-    const duplicateTeam=error.code==="23505"&&/team name|arena_registration_team_unique/i.test(error.message||"");
-    alert(duplicateTeam?"Team name already taken or already entered in this tournament. Choose another name.":error.code==="23505"?"You are already registered for this tournament.":error.message);
-    return;
-  }
-
-  nexusRegistrationDraft = null;
-  // Notify subscribed admin devices in the background; registration success must not depend on push delivery.
+let registrationSubmitting = false;
+function registrationFeedback(kind, message, detail = "", status = "") {
+  const panel = document.getElementById("registrationFeedback");
+  panel.hidden = !kind;
+  panel.style.borderColor = kind === "success" ? "#34d399" : kind === "error" ? "#f87171" : "#818cf8";
+  document.getElementById("registrationFeedbackTitle").textContent = message;
+  document.getElementById("registrationFeedbackTitle").style.color = kind === "success" ? "#34d399" : kind === "error" ? "#f87171" : "";
+  document.getElementById("registrationFeedbackDetail").textContent = detail;
+  document.getElementById("registrationFeedbackStatus").textContent = status;
+  document.getElementById("registrationFeedbackMatches").hidden = kind !== "success";
+  if (kind && !document.getElementById("payment").classList.contains("hidden")) panel.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function registrationApprovalLabel(status) {
+  return status === "approved" ? "Approved by Admin" : status === "rejected" ? "Registration Rejected" : "Waiting for Admin Approval";
+}
+async function notifyRegistrationAdmin(id, userId) {
   try {
-    const { data: sessionData } = await db.auth.getSession();
-    await fetch("/api/notify-admin", {
+    const {data} = await db.auth.getSession();
+    if (data.session?.user?.id !== userId) return;
+    const response = await fetch("/api/notify-admin", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token },
-      body: JSON.stringify({ id: newRegistration.id })
+      headers: {"Content-Type":"application/json", Authorization:"Bearer "+data.session.access_token},
+      body: JSON.stringify({id})
     });
-  } catch (pushError) { console.warn("Admin push notification could not be sent.", pushError); }
-
-  alert("Registration submitted. Waiting for admin approval.");
-  await loadTournaments();
-  showPage("home");
+    if (!response.ok) console.warn("Admin registration push was not delivered", response.status);
+  } catch (error) { console.warn("Admin registration push could not be sent", error); }
+}
+async function submitRegistration() {
+  if (registrationSubmitting || !currentUser || !selectedTournament || !nexusRegistrationDraft) return;
+  const button = document.getElementById("submitRegistrationButton");
+  const userId = currentUser.id, tournamentId = selectedTournament.id, draft = nexusRegistrationDraft;
+  const teamInput = document.getElementById("registrationTeamName");
+  const teamName = teamInput ? teamInput.value.trim() : null;
+  const file = document.getElementById("paymentProof").files[0];
+  const players = getPlayers().filter(p => p.name && p.uid);
+  const whatsapp = document.getElementById("whatsappNumber").value.trim();
+  const paymentMethod = document.getElementById("paymentMethod").value;
+  const stillCurrent = () => currentUser?.id === userId && nexusRegistrationDraft === draft;
+  const fail = (message, detail = "") => { if (stillCurrent()) registrationFeedback("error", message, detail); };
+  if (teamInput && (teamName.length < 2 || teamName.length > 40)) return fail("Enter a unique team name (2–40 characters).");
+  if (!file) return fail("Upload payment screenshot.");
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) return fail("Upload JPG, PNG or WebP under 5 MB.");
+  registrationSubmitting = true;
+  button.disabled = true;
+  button.setAttribute("aria-busy","true");
+  button.textContent = "Submitting…";
+  registrationFeedback("loading","Submitting your registration…","Please wait while we save your entry.");
+  let saved = false, uploadedPath = null, inserting = false;
+  const lookup = async () => {
+    try {
+      const {data,error} = await db.from("registrations").select("id,status,payment_path").eq("user_id",userId).eq("tournament_id",tournamentId).maybeSingle();
+      return {data,error};
+    } catch (error) { return {data:null,error}; }
+  };
+  const cleanup = async () => {
+    if (!uploadedPath || currentUser?.id !== userId) return;
+    try { await db.storage.from("payment-proofs").remove([uploadedPath]); }
+    catch (error) { console.warn("Unused proof cleanup failed",error); }
+  };
+  const success = (entry, existing = false) => {
+    saved = true;
+    if (!stillCurrent()) return;
+    joined.add(tournamentId);
+    nexusRegistrationDraft = null;
+    registrationFeedback("success",existing ? "Registration Already Submitted" : "Registration Submitted Successfully!", "Your entry is saved. You can track it in My Matches.", registrationApprovalLabel(entry.status));
+    button.textContent = "✓ Registration Submitted";
+    // Neither push delivery nor dashboard refresh can delay confirmation.
+    if (!existing) void notifyRegistrationAdmin(entry.id,userId);
+    void Promise.resolve().then(() => { if(currentUser?.id===userId) return loadTournaments(); }).catch(error=>console.warn("Registration refresh failed",error));
+  };
+  try {
+    const existing = await lookup();
+    if (existing.error) return fail("Could not check your registration.","Check your connection and try again.");
+    if (!stillCurrent()) return;
+    if (existing.data) return success(existing.data,true);
+    const permission = await db.rpc("cms_can_register");
+    if (permission.error || !permission.data) return fail("Registration unavailable.","Please try again or contact support.");
+    if (!stillCurrent()) return;
+    const path = userId + "/" + crypto.randomUUID();
+    const {error:uploadError} = await db.storage.from("payment-proofs").upload(path,file);
+    if (uploadError) return fail("Payment screenshot could not be uploaded.","Check your internet connection and try again.");
+    uploadedPath = path;
+    if (!stillCurrent()) { void cleanup(); return; }
+    inserting = true;
+    const {data:entry,error} = await db.from("registrations").insert({
+      user_id:userId, status:"pending", admin_hidden:false, position:null, kills:null, points:null, prize_won:null,
+      tournament_id:tournamentId, players, payment_method:paymentMethod, payment_path:path, team_name:teamName, whatsapp
+    }).select("id,status").single();
+    if (!error && entry?.id) return success(entry);
+    const verification = await lookup();
+    if (verification.data) {
+      if (verification.data.payment_path !== path) void cleanup();
+      return success(verification.data,verification.data.payment_path !== path);
+    }
+    // Only delete a proof when the server definitely rejected the insert.
+    if (!verification.error && /^[0-9A-Z]{5}$/.test(error?.code || "") && !/^PGRST/.test(error.code)) void cleanup();
+    const duplicateTeam = error?.code === "23505" && /team name|arena_registration_team_unique/i.test(error.message || "");
+    fail(duplicateTeam ? "Team name already taken." : "Registration could not be confirmed.", duplicateTeam ? "Go back and choose another team name." : "Check My Matches before retrying. If the problem continues, contact support.");
+  } catch (error) {
+    console.warn("Registration request failed",error);
+    if (inserting) {
+      const verification = await lookup();
+      if (verification.data) {
+        if (verification.data.payment_path !== uploadedPath) void cleanup();
+        return success(verification.data,verification.data.payment_path !== uploadedPath);
+      }
+    } else if (uploadedPath) void cleanup();
+    fail("Registration could not be confirmed.","Check My Matches before retrying. Check your internet connection.");
+  } finally {
+    registrationSubmitting = false;
+    button.removeAttribute("aria-busy");
+    if (!saved || currentUser?.id !== userId) {
+      button.disabled = false;
+      button.textContent = "Submit Registration";
+    }
+  }
 }
 
 async function loadWinners() {
@@ -996,6 +1054,7 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    registrationFeedback("", "");
     nexusCloseAccountMenu();
     document.getElementById("nexusAccountDropdown")?.replaceChildren();
     nexusNavigationReady = false;
@@ -1013,6 +1072,7 @@ db.auth.onAuthStateChange((event, session) => {
   }
   if (!session) return;
   const user = session.user;
+  if (currentUser?.id !== user.id) { registrationFeedback("", ""); nexusRegistrationDraft = null; }
   if (nexusAiOwner !== user.id) resetNexusAi(user.id);
   currentUser = user;
   const name = nexusAccountSummary(user).name;

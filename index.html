@@ -39,7 +39,7 @@
   <script defer src="nexus-help.js?v=1"></script>
   <link rel="stylesheet" href="/public-home.css?v=1">
   <script defer src="/public-home.js?v=1"></script>
-  <script defer src="script.js?v=20261230-public-home"></script>
+  <script defer src="script.js?v=20261230-registration-confirmation"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
   <script defer src="/ads-manager.js?v=1"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1834546649554325" crossorigin="anonymous"></script>
@@ -125,6 +125,14 @@
   </a>
     <div id="arenaMaintenance" class="arena-maintenance hidden" role="status">Registration temporarily paused for maintenance. Your account and existing matches remain available.</div>
 
+    <section id="registrationFeedback" class="glass card" hidden style="margin:12px 0;border:2px solid;padding:16px;overflow-wrap:anywhere">
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <h3 id="registrationFeedbackTitle" style="margin:0 0 8px"></h3>
+        <p id="registrationFeedbackDetail"></p>
+        <strong id="registrationFeedbackStatus"></strong>
+      </div>
+      <button id="registrationFeedbackMatches" type="button" class="primary" hidden onclick="document.getElementById('registrationFeedback').hidden=true;openProfile('My Matches')">View My Matches →</button>
+    </section>
     <div id="home" class="page nexus-dashboard">
       <div class="nexus-dash-topline"><div><h2 id="welcomeName">Welcome, player</h2><p>Ready for your next battle?</p></div><button class="dashboard-profile-button" onclick="openProfile()" aria-label="Open player profile"><span id="dashboardAvatar" class="nexus-mini-avatar">N</span><span>My profile</span><span aria-hidden="true">›</span></button></div>
       <section class="nexus-player-hero"><div class="nexus-hero-copy"><div class="eyebrow">FREE FIRE TOURNAMENTS</div><h1>PLAY. COMPETE.<br><em>WIN.</em></h1><p>Find your next tournament, track your matches and stay ready for battle.</p><div class="nexus-hero-actions"><button class="primary" onclick="showPage(&quot;registration&quot;)">Explore Tournaments →</button><button class="secondary" onclick="openProfile()">My Player Profile</button></div></div><div class="nexus-hero-art"><img src="logo.svg" alt="Nexus Esports"></div></section>
@@ -173,7 +181,7 @@
       <input id="paymentProof" type="file"
         accept="image/png,image/jpeg,image/webp">
 
-      <button class="primary" onclick="submitRegistration()">
+      <button id="submitRegistrationButton" type="button" class="primary" onclick="submitRegistration()">
         Submit Registration
       </button>
     </div>
