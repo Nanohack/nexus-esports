@@ -37,7 +37,9 @@
   <script defer src="arena.js?v=20261229-social-notices"></script>
   <script defer src="social.js?v=20261229-social-notices"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <script defer src="script.js?v=20261229-account-dropdown"></script>
+  <link rel="stylesheet" href="/public-home.css?v=1">
+  <script defer src="/public-home.js?v=1"></script>
+  <script defer src="script.js?v=20261230-public-home"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
   <script defer src="/ads-manager.js?v=1"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1834546649554325" crossorigin="anonymous"></script>
@@ -45,15 +47,16 @@
 <body>
 
 <!-- LOGIN -->
-<section id="loginPage" class="auth nexus-auth-with-banner">
+<section id="loginPage" class="auth nexus-auth-with-banner hidden">
   <a class="nexus-apk-banner" href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk" aria-label="Download Nexus Esports Android APK">
     <img class="nexus-apk-banner-icon" src="/favicon-48.png" alt="" width="36" height="36">
     <span class="nexus-apk-banner-copy"><strong>Nexus Esports</strong><small>Official Android app</small></span>
     <span class="nexus-apk-banner-action"><span aria-hidden="true">↓</span> Download APK</span>
   </a>
  <div class="glass login-box">
-  <img class="logo" src="logo.svg" alt="Nexus Esports logo">
-  <h2 class="login-brand">⚡ NEXUS <span>ESPORTS</span></h2>
+  <a class="np-back-link" href="/">← Back to Nexus</a>
+  <img class="logo" src="/apple-touch-icon.png" alt="Nexus Esports logo">
+  <h2 class="login-brand">NEXUS <span>ESPORTS</span></h2>
   <h2 id="authTitle">Welcome Back</h2>
   <p class="login-intro" id="authIntro">Sign in to your Nexus player account.</p>
   <div id="emailAuthFields">
@@ -308,12 +311,11 @@
 
         <div id="contact" class="page hidden">
       <h2>Contact Us</h2>
-      <input placeholder="Your Name">
-      <input placeholder="Your Email">
-      <textarea placeholder="Your Message"></textarea>
-      <button onclick="alert('Contact backend abhi connect nahi hai')">
-        Send Message
-      </button>
+      <div class="glass">
+        <h3>Nexus Esports support</h3>
+        <p>For tournament registrations, match updates or account assistance, open a support request from your player account.</p>
+        <div class="actions"><button class="primary" type="button" onclick="showPage('support')">Open Support Center</button><a class="text-button" href="mailto:Qasimafridi732@gmail.com">Email Nexus Support</a></div>
+      </div>
     </div>
 
     <div id="community" class="page hidden">
@@ -331,10 +333,68 @@
   </main>
 </section>
 
+
+<!-- Public front door: no account is required to browse published competition information. -->
+<main id="publicLanding" class="nexus-public" aria-labelledby="publicHeadline">
+  <nav class="np-nav" aria-label="Public navigation">
+    <div class="np-shell np-nav-inner">
+      <a class="np-brand" href="/" aria-label="Nexus Esports home"><img class="public-brand-logo" src="/apple-touch-icon.png" width="44" height="44" alt=""><span>NEXUS<span>ESPORTS</span></span></a>
+      <div class="np-nav-links"><a href="#publicTournaments">Tournaments</a><a href="#publicResults">Results</a><a href="#publicHow">How to play</a><a href="/about.html#contactInfo">Contact</a></div>
+      <div class="np-nav-actions"><a class="np-link" href="/?auth=login">Sign in</a><a class="np-button np-primary" href="/?auth=signup">Join Nexus <span aria-hidden="true">↗</span></a></div>
+    </div>
+  </nav>
+  <section class="np-hero">
+    <div class="np-shell np-hero-inner">
+      <div class="np-hero-copy">
+        <span class="np-kicker"><span class="np-live-dot"></span> Community Free Fire competition</span>
+        <h1 id="publicHeadline">Enter the arena.<br><em>Play to win.</em></h1>
+        <p>Find your next Free Fire tournament, compete with your squad and follow published results on Nexus Esports.</p>
+        <div class="np-actions"><a class="np-button np-primary" href="#publicTournaments">Explore tournaments <span aria-hidden="true">→</span></a><a class="np-button np-secondary" href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk">↓ Android app</a></div>
+        <div class="np-modes" aria-label="Tournament modes"><span>Solo</span><span>Duo</span><span>Squad</span><span>Clash Squad</span></div>
+      </div>
+      <aside class="np-feature" aria-labelledby="npNextTitle">
+        <span class="np-feature-label"><span class="np-live-dot"></span> Tournament spotlight</span>
+        <div id="publicNext" aria-live="polite"><h2 id="npNextTitle">Next competition</h2><p>Checking the published schedule…</p></div>
+        <a class="np-feature-link" href="#publicTournaments">View tournament schedule <span aria-hidden="true">→</span></a>
+      </aside>
+    </div>
+  </section>
+  <section class="np-shell np-section" id="publicTournaments">
+    <div class="np-section-head"><div><h2>Upcoming tournaments</h2><p>Browse the next scheduled events. All dates and times are shown in Pakistan Standard Time.</p></div><a class="np-text-link" href="/?page=registration">Player registration →</a></div>
+    <div id="publicModeFilters" class="np-filters" aria-label="Filter tournaments">
+      <button type="button" data-mode="All" aria-pressed="true">All modes</button><button type="button" data-mode="Solo" aria-pressed="false">Solo</button><button type="button" data-mode="Duo" aria-pressed="false">Duo</button><button type="button" data-mode="Squad" aria-pressed="false">Squad</button><button type="button" data-mode="Clash Squad" aria-pressed="false">Clash Squad</button>
+    </div>
+    <div class="np-event-grid" id="publicEvents" aria-live="polite"><p class="np-empty">Loading upcoming events…</p></div>
+  </section>
+  <section class="np-shell np-section np-results-section" id="publicResults">
+    <div class="np-section-head"><div><h2>See who leads the arena</h2><p>Published winners and official season standings.</p></div></div>
+    <div class="np-results-grid">
+      <article class="np-panel"><div class="np-panel-head"><h3>Latest winners</h3><span class="np-panel-mark" aria-hidden="true">🏆</span></div><div id="publicWinners" aria-live="polite"><p class="np-empty">Loading published results…</p></div></article>
+      <article class="np-panel"><div class="np-panel-head"><h3>Season leaderboard</h3><label class="np-season-label" for="publicSeason">Season <select id="publicSeason" aria-label="Leaderboard season"></select></label></div><div id="publicLeaderboard" aria-live="polite"><p class="np-empty">Loading standings…</p></div></article>
+    </div>
+  </section>
+  <section class="np-shell np-section" id="publicHow">
+    <div class="np-section-head"><div><h2>Your next match starts here</h2></div></div>
+    <div class="np-steps">
+      <article><span class="np-step-number">01</span><h3>Create your player account</h3><p>Use your email or Google sign-in to get your Nexus player profile.</p></article>
+      <article><span class="np-step-number">02</span><h3>Choose a tournament</h3><p>Review the match mode, schedule, entry details and fair-play rules before registering.</p></article>
+      <article><span class="np-step-number">03</span><h3>Compete and follow results</h3><p>Check your registration status, follow match updates and see the published standings.</p></article>
+    </div>
+    <div class="np-fair-play"><div><h3>Fair play comes first</h3><p>Keep your game UID accurate, join on time and never share your game password or payment PIN. Cheating, teaming and fake payment proof are prohibited.</p></div><a class="np-text-link" href="/about.html#rulesInfo">Read the rules →</a></div>
+  </section>
+  <section class="np-shell np-download-section">
+    <div class="np-download"><img src="/apple-touch-icon.png" alt="Nexus Android app icon" width="84" height="84"><div><h2>Take Nexus with you</h2><p>Get the Nexus Esports Android app directly from the official Nexus website.</p></div><a class="np-button np-primary" href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk">↓ Download APK</a></div>
+  </section>
+  <footer class="np-footer"><div class="np-shell">
+    <div class="np-footer-main"><a class="np-brand" href="/"><img class="public-brand-logo" src="/apple-touch-icon.png" width="42" height="42" alt=""><span>NEXUS<span>ESPORTS</span></span></a><div class="np-footer-links"><a href="/about.html">About</a><a href="/about.html#rulesInfo">Rules</a><a href="/about.html#refundInfo">Refunds</a><a href="/about.html#privacyInfo">Privacy</a><a href="/about.html#contactInfo">Contact</a></div></div>
+    <div class="np-footer-note">Nexus Esports is an independent community project, not affiliated with Garena. Free Fire is a game by Garena.</div>
+  </div></footer>
+</main>
+
 <script id="nexus-auto-update">
 (() => {
   // Check static release assets, without contacting the database or changing auth.
-  const paths = ["/index.html", "/style.css", "/arena.css", "/arena.js", "/social.js", "/social.css", "/profile.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
+  const paths = ["/index.html", "/style.css", "/public-home.css", "/public-home.js", "/arena.css", "/arena.js", "/social.js", "/social.css", "/profile.css", "/script.js", "/leaderboard.js", "/banner.jpg", "/logo.svg"];
   const versions = new Map();
   const safePages = new Set(["home", "registration", "rules", "upcoming", "live", "ended", "winners", "leaderboard", "matchCalendar", "help", "community", "privacy"]);
   let checking = false;

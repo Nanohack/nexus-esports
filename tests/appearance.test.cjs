@@ -51,7 +51,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
   assert.equal(docRoot.style["--custom-accent-ink"],"#080712");
   assert(docRoot.classList.contains("has-hero-image"));
   playerCtx.applyAppearance({background:"javascript:alert(1)",logo_image:"javascript:alert(1)"});
-  assert.equal(logo.src,"logo.svg");assert(!docRoot.classList.contains("has-site-background"));assert.equal(docRoot.style["--site-background"],undefined);
+  assert.equal(logo.src,"/apple-touch-icon.png");assert(!docRoot.classList.contains("has-site-background"));assert.equal(docRoot.style["--site-background"],undefined);
   assert.match(player,/announcement:\s*"\+a\.id/);
   assert.match(admin,/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2"><\/script>\s*<script>/);
   console.log("PASS: appearance editor loads six image slots, rejects unsafe URL, saves only appearance settings; announcements publish/remove; player theme applies/resets; admin script loads separately.");

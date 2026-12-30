@@ -1,6 +1,7 @@
 const SUPABASE_URL = "https://rkklgzckvnzpzbsijxdi.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJra2xnemNrdm56cHpic2lqeGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNzcwMjksImV4cCI6MjExMzg1MzAyOX0.Rzlcgx4gcRK8I8Y94PJ7gONDjTZwTPwM7BoV5c3J0NM";
 
+let nexusPasswordRecovery = /(?:[?#&])type=recovery(?:&|$)/i.test(location.search + location.hash);
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
@@ -289,12 +290,13 @@ let dashboardReadyForUserId = null;
 let dashboardOpeningForUserId = null;
 
 async function openDashboard() {
-  if (!currentUser) return;
+  if (!currentUser || nexusPasswordRecovery) return;
   const openingUserId = currentUser.id;
   if (nexusAiOwner !== openingUserId) resetNexusAi(openingUserId);
   if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
   dashboardOpeningForUserId = openingUserId;
   try {
+    window.nexusPublicView?.hide();
     document.getElementById("loginPage").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
     const savedRoute = history.state?.nexusPlayer;
@@ -315,8 +317,9 @@ async function openDashboard() {
     try { startPlayerRealtime(); }
     catch (error) { console.warn("Nexus realtime startup failed:", error); }
     const pageParams = new URLSearchParams(location.search);
-    const joinId = pageParams.get("join");
-    const requestedPage = pageParams.get("page");
+    const publicDestination = window.nexusPublicView?.consumeDestination();
+    const joinId = pageParams.get("join") || publicDestination?.join;
+    const requestedPage = pageParams.get("page") || publicDestination?.page;
     const notificationFor=pageParams.get("nexus_for");
     if(notificationFor){
       if(notificationFor.toLowerCase()===openingUserId.toLowerCase())openNexusHelpPage("notifications");
@@ -327,7 +330,7 @@ async function openDashboard() {
         setTimeout(()=>alert("This notification belongs to "+destination+". Sign in to that account to view its notifications."),250);
       }
     }
-    else if (savedRoute?.owner === openingUserId) nexusRestorePage(history.state?.nexusPlayer);
+    else if (savedRoute?.owner === openingUserId && !publicDestination) nexusRestorePage(history.state?.nexusPlayer);
     else if (joinId) {
       const target = allTournaments.find(t => t.id === joinId && t.status === "upcoming");
       if (target) startRegistration(joinId);
@@ -339,6 +342,7 @@ async function openDashboard() {
     authMessage("");
   } catch (error) {
     console.error("Nexus dashboard initialization failed:", error);
+    window.nexusPublicView?.showAuth();
     document.getElementById("dashboard").classList.add("hidden");
     document.getElementById("loginPage").classList.remove("hidden");
     authMessage("Dashboard error: " + (error?.message || String(error)) + " — please share this message with Nexus Support.", true);
@@ -838,11 +842,11 @@ function applyAppearance(values) {
     const [r,g,b]=accent.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
     style.setProperty("--custom-accent",accent);style.setProperty("--custom-accent-ink",(.2126*r+.7152*g+.0722*b)>.179?"#080712":"#ffffff");root.classList.add("has-custom-accent");
   } else {style.removeProperty("--custom-accent");style.removeProperty("--custom-accent-ink");root.classList.remove("has-custom-accent");}
-  const logo=appearanceImage(values.logo_image)?values.logo_image:"logo.svg";
-  document.querySelectorAll(".login-box .logo, #dashboard header .logo, .nexus-hero-art img").forEach(img=>{if(img.getAttribute("src")!==logo)img.src=logo});
+  const logo=appearanceImage(values.logo_image)?values.logo_image:"/apple-touch-icon.png";
+  document.querySelectorAll(".login-box .logo, #dashboard header .logo, .nexus-hero-art img, .public-brand-logo").forEach(img=>{if(img.getAttribute("src")!==logo)img.src=logo});
   let icon=document.querySelector('link[rel="icon"]');
   if(!icon){icon=document.createElement("link");icon.rel="icon";document.head.appendChild(icon);}
-  const favicon=appearanceImage(values.favicon_image)?values.favicon_image:"logo.svg";
+  const favicon=appearanceImage(values.favicon_image)?values.favicon_image:"/favicon-48.png";
   if(icon.getAttribute("href")!==favicon)icon.href=favicon;
 }
 async function refreshPublicAppearance() {
@@ -913,6 +917,7 @@ async function init() {
   // Retry briefly so a valid Google session cannot leave the player on the login screen.
   for (let attempt = 0; attempt < 10; attempt++) {
     try {
+      if (nexusPasswordRecovery) return;
       const { data, error } = await db.auth.getSession();
       if (error) console.warn("Nexus session restore attempt failed:", error);
       if (data?.session?.user) {
@@ -934,7 +939,7 @@ function addLogo(selector) {
   const target = document.querySelector(selector);
   if (!target || target.parentElement.querySelector(".logo")) return;
   const img = document.createElement("img");
-  img.src = "logo.svg";
+  img.src = "/apple-touch-icon.png";
   img.alt = "Nexus Esports";
   img.className = "logo";
   target.before(img);
@@ -1002,6 +1007,8 @@ db.auth.onAuthStateChange((event, session) => {
     dashboardReadyForUserId = null;
     dashboardOpeningForUserId = null;
     arenaVisitUser=null;arenaProfileState=null;arenaAvailability.clear();
+    nexusPasswordRecovery=false;
+    window.nexusPublicView?.showGuest();
     return;
   }
   if (!session) return;
@@ -1699,8 +1706,8 @@ async function login(){const details=getLogin();if(!details)return;const b=docum
 function signup(){signupMode=!signupMode;document.getElementById("emailAuthFields").classList.toggle("hidden",signupMode);document.getElementById("emailSignupFields").classList.toggle("hidden",!signupMode);document.getElementById("authTitle").textContent=signupMode?"Create your account":"Welcome Back";document.getElementById("authIntro").textContent=signupMode?"Create your Nexus account using your email address.":"Sign in to your Nexus player account.";document.getElementById("authSwitchText").textContent=signupMode?"Already have an account?":"New to Nexus?";document.getElementById("authSwitch").textContent=signupMode?"Back to sign in":"Create an account";document.getElementById("authMessage").textContent="";}
 async function googleLogin(){const{error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin}});if(error)authMessage(error.message,true);}
 async function resetPassword(){const email=document.getElementById("email").value.trim();if(!email)return authMessage("Enter your email address first.",true);const{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});authMessage(error?"Could not send reset link: "+error.message:"Password reset link sent. Check your email inbox.",!!error);}
-async function saveNewPassword(){const password=document.getElementById("newPassword").value;if(password.length<8)return authMessage("Use a password with at least 8 characters.",true);const{error}=await db.auth.updateUser({password});if(error)return authMessage(error.message,true);document.getElementById("resetPasswordWrap").classList.add("hidden");document.getElementById("emailAuthFields").classList.remove("hidden");authMessage("Password updated successfully. You can now sign in.");}
-db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){document.getElementById("emailAuthFields").classList.add("hidden");document.getElementById("emailSignupFields").classList.add("hidden");document.getElementById("authTitle").textContent="Reset your password";document.getElementById("authIntro").textContent="Choose a new password for your account.";document.getElementById("resetPasswordWrap").classList.remove("hidden");}});
+async function saveNewPassword(){const password=document.getElementById("newPassword").value;if(password.length<8)return authMessage("Use a password with at least 8 characters.",true);const{error}=await db.auth.updateUser({password});if(error)return authMessage(error.message,true);nexusPasswordRecovery=false;document.getElementById("resetPasswordWrap").classList.add("hidden");document.getElementById("emailAuthFields").classList.remove("hidden");authMessage("Password updated successfully. You can now sign in.");}
+db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){nexusPasswordRecovery=true;window.nexusPublicView?.showAuth();document.getElementById("emailAuthFields").classList.add("hidden");document.getElementById("emailSignupFields").classList.add("hidden");document.getElementById("authTitle").textContent="Reset your password";document.getElementById("authIntro").textContent="Choose a new password for your account.";document.getElementById("resetPasswordWrap").classList.remove("hidden");}});
 
 async function emailSignup(){const email=document.getElementById("signupEmail").value.trim();const password=document.getElementById("signupPassword").value;const confirm=document.getElementById("signupPasswordConfirm").value;if(!email||!password||!confirm)return authMessage("Fill in all email signup fields.",true);if(password.length<8)return authMessage("Password must be at least 8 characters.",true);if(password!==confirm)return authMessage("Passwords do not match.",true);const b=document.getElementById("emailSignupButton");b.disabled=true;b.textContent="Creating account…";const{data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin}});b.disabled=false;b.textContent="Create account with email";if(error)return authMessage(error.message,true);if(data.session){currentUser=data.user;openDashboard();}else{authMessage("Account created. Check your email and click the confirmation link before signing in.");document.getElementById("emailSignupFields").classList.add("hidden");document.getElementById("emailAuthFields").classList.remove("hidden");document.getElementById("authTitle").textContent="Check your email";document.getElementById("authIntro").textContent="Confirm your email address, then sign in.";}}
 
@@ -1825,7 +1832,7 @@ function openNexusHelpPage(page) {
  if(page==="ai"||page==="nexusAiPage") return openNexusAI();
  if(page==="notifications") {showPage("home");return checkNotifications(true);}
  if(page==="leaderboard"){showPage(page);if(typeof loadSeasonLeaderboard==="function")return loadSeasonLeaderboard();return;}
- if(["home","registration","support","matchCalendar","mySquad","arenaPlayer","arenaDirectory","rules","community","privacy"].includes(page))showPage(page);
+ if(["home","registration","support","matchCalendar","mySquad","arenaPlayer","arenaDirectory","rules","community","privacy","winners","upcoming","live","ended"].includes(page))showPage(page);
 }
 function updateNexusAiMode(){
  const human=nexusAdminChatMode;
