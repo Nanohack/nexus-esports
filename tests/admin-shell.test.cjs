@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const html=fs.readFileSync("admin.html","utf8"),css=fs.readFileSync("admin.css","utf8");
 const nav=html.slice(html.indexOf('<aside class="nav"'),html.indexOf('</aside>'));
 const tabs=[...nav.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]);
-assert.equal(tabs.length,14);assert.equal(new Set(tabs).size,14);
+assert.deepEqual(tabs,["dash","reports","activity","tour","arena","win","pay","players","support","announce","scheduler","appearance","ads","media","set"]);assert.equal(new Set(tabs).size,15);
 for(const tab of tabs)assert(html.includes('id="'+tab+'" class="tab'));
 assert.match(css,/max-width:900px\)\s*\{\s*\.layout\{grid-template-columns:minmax\(0,1fr\)/);
 assert.match(css,/\.layout>main\{min-width:0;width:100%/);
@@ -22,4 +22,4 @@ nodes.adminNavSearch.value="missing";nodes.adminNavSearch.events.input();assert(
 window.NexusAdminShell.navigate();assert(nodes.adminBackdrop.hidden);assert.equal(focused,"pageTitle");assert.equal(scroll,1);assert(!buttons[0].hidden);
 nodes.adminMenuButton.events.click();events.keydown({key:"Escape",preventDefault(){}});assert.equal(focused,"adminMenuButton");assert(nodes.adminNav.inert);
 m.matches=false;m.change();assert(!nodes.adminNav.inert);assert(!nodes.adminMain.inert);
-console.log("PASS: all 14 views, protected admin gate, mobile single column, responsive inert drawer, search, navigation and Escape.");
+console.log("PASS: all 15 views, protected admin gate, mobile single column, responsive inert drawer, search, navigation and Escape.");

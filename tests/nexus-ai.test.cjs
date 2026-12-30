@@ -22,7 +22,8 @@ assert.equal((await send({question:"XP",image_url:origin+"/storage/v1/object/sig
 assert.equal((await send({question:"XP",image_url:"https://other.supabase.co/storage/v1/object/sign/support-attachments/"+user+"/file.png?token=fake"})).status,400);
 const answer=await (await send({question:"Help with XP"})).json();assert.equal(answer.mode,"ai");assert(answer.answer.includes(help.routes.arenaPlayer));assert(!answer.answer.includes("bad.example"));
 assert.match(restUrl,/match_date=gte\./);assert.match(providerBody.messages[0].content,/50 XP per match/);assert.match(providerBody.messages[0].content,/waitlist/);assert.match(providerBody.messages[0].content,/join=upcoming/);assert(!providerBody.messages[0].content.includes("join=past"));
-providerStatus=429;let result=await(await send({question:"XP level kaise"})).json();assert.equal(result.mode,"quick-guide");assert.match(result.answer,/250 XP/);
+providerStatus=429;let result=await(await send({question:"XP level kaise"})).json();assert.equal(result.mode,"quick-guide");assert.match(result.answer,/Live AI filhal available nahi hai/);
+result=await(await send({question:"How do XP levels work?"})).json();assert.equal(result.mode,"quick-guide");assert.match(result.answer,/250 XP/);
 providerStatus=200;missingKey=true;result=await(await send({question:"squad invites"})).json();assert.equal(result.mode,"quick-guide");
 assert.equal((await send({question:"x"})).status,400);
 const html=fs.readFileSync("index.html","utf8"),script=fs.readFileSync("script.js","utf8");
