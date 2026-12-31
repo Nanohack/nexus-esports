@@ -618,3 +618,12 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
     background-position:center center;
   }
 }
+
+/* Final override: dashboard banner rule has higher specificity than base card styles */
+#dashboard .tournament-card>.banner,
+#dashboard .tournament-card .banner{
+  background-size:contain !important;
+  background-position:center center !important;
+  background-repeat:no-repeat !important;
+  background-color:#080812 !important;
+}
