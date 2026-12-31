@@ -265,7 +265,7 @@ document.addEventListener("pointerdown", event => {
   const notificationOverlay = document.querySelector("#consent.notification-overlay");
   if (notificationOverlay) {
     const notificationPanel = notificationOverlay.querySelector('.glass[aria-label="Notifications"]');
-    const notificationBell = document.querySelector("#sidebar .sidebar-notifications");
+    const notificationBell = event.target.closest?.(".sidebar-notifications, #nexusHeaderBell");
     if (!notificationPanel?.contains(event.target) &&
         !notificationBell?.contains(event.target)) {
       notificationOverlay.closeNexusNotifications?.();
@@ -382,6 +382,7 @@ async function openDashboard() {
   const openingUserId = currentUser.id;
   if (nexusAiOwner !== openingUserId) resetNexusAi(openingUserId);
   if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
+  if (nexusNoticeSnapshotUser !== openingUserId) resetNexusNotificationUI();
   dashboardOpeningForUserId = openingUserId;
   try {
     window.nexusPublicView?.hide();
@@ -1142,6 +1143,7 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    resetNexusNotificationUI();
     registrationFeedback("", "");
     nexusCloseAccountMenu();
     document.getElementById("nexusAccountDropdown")?.replaceChildren();
@@ -1430,10 +1432,48 @@ function npRenderHistory(entries,rooms,tab){
 const headerBar = document.querySelector("header");
 const logoutButton = headerBar.lastElementChild;
 const sidebar = document.getElementById("sidebar");
-const bell = make("button","🔔  Notifications",sidebar,"sidebar-notifications");
-bell.type="button";
-bell.setAttribute("aria-label","Notifications");
+const bell = make("button","",sidebar,"sidebar-notifications");
+const headerBell = make("button","",headerBar,"nexus-header-bell");
+headerBell.id="nexusHeaderBell";
+headerBar.insertBefore(headerBell,logoutButton);
 sidebar.insertBefore(bell,sidebar.children[1]||null);
+const noticeIconPaths={
+  bell:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+  matches:"M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4",
+  room:"M3 15a5 5 0 1 1 7 4.5L8 22H4v-4l3-3M14 8l1 1",
+  followers:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6m-3-3h6",
+  squad:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m9-7a4 4 0 0 1 0 7m4 10v-2a4 4 0 0 0-3-4",
+  announcements:"M3 11v3h4l3 5h2l-2-5 9 4V5l-9 4H3v2Zm16-2 2-2m-2 8 2 2",
+  account:"M4 5h16v12H9l-5 4V5Zm4 4h8m-8 4h5"
+};
+function nexusNoticeIcon(parent,type){
+  const icon=make("span","",parent,"nexus-notice-glyph");
+  icon.setAttribute("aria-hidden","true");
+  icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+(noticeIconPaths[type]||noticeIconPaths.bell)+'"/></svg>';
+  return icon;
+}
+for(const button of [bell,headerBell]){
+  button.type="button";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-expanded","false");
+  nexusNoticeIcon(button,"bell");
+  if(button===bell)make("span","Notifications",button,"nexus-bell-label");
+  const badge=make("span","",button,"nexus-bell-count");badge.hidden=true;badge.setAttribute("aria-hidden","true");
+}
+function setNexusNoticeCount(count){
+  for(const button of [bell,headerBell]){
+    const badge=button.querySelector(".nexus-bell-count");badge.hidden=!count;badge.textContent=count>99?"99+":String(count);
+    button.classList.toggle("has-unread",count>0);
+    button.setAttribute("aria-label","Notifications"+(count?": "+count+" unread":""));
+  }
+}
+setNexusNoticeCount(0);
+function setNexusNoticeExpanded(open){for(const b of [bell,headerBell])b.setAttribute("aria-expanded",String(open));}
+function resetNexusNotificationUI(){
+  document.querySelector("#consent.notification-overlay")?.closeNexusNotifications?.();
+  document.getElementById("nexusSocialToast")?.remove();
+  notificationPendingOpen=false;
+  nexusNoticeSnapshot=null;nexusNoticeSnapshotUser=null;
+  setNexusNoticeCount(0);
+}
 
 const nav = make("nav", "", document.getElementById("dashboard"), "bottom");
 nav.setAttribute("aria-label", "Quick navigation");
@@ -1511,13 +1551,27 @@ function roomDetails(parent, room) {
 }
 
 let notificationBusy = false,notificationPendingOpen=false;
+function nexusNoticeCategory(n){
+  return n.social?.kind==="follow"?"followers":n.social?"squad":n.announcement||n.kind==="site_announcement"?"announcements":n.entry||["tournament","reminder","result","room","registration"].includes(n.kind)?"matches":"account";
+}
+function nexusNoticeTitle(n){return n.support?.title||(n.room?"Room ID released":n.entry?.status==="approved"?"Registration approved":"Registration rejected");}
+function nexusNoticeTime(value){
+  const date=new Date(value);if(!value||!Number.isFinite(date.getTime()))return "";
+  const minutes=Math.max(0,Math.floor((Date.now()-date.getTime())/60000));
+  return minutes<1?"Just now":minutes<60?minutes+"m ago":minutes<1440?Math.floor(minutes/60)+"h ago":date.toLocaleDateString();
+}
 function showNexusSocialToast(notice,count,owner){
+  if(currentUser?.id!==owner)return;
   document.getElementById("nexusSocialToast")?.remove();
-  const toast=make("div","",document.body,"social-activity-toast");toast.id="nexusSocialToast";toast.setAttribute("role","status");
-  const icon=make("div","",toast,"social-notice-icon "+(notice.social.kind==="follow"?"cyan":"violet"));socialIcon(icon,notice.social.kind==="follow"?"follow":"people");
-  const detail=make("div","",toast,"social-toast-detail");make("strong",count>1?count+" new notifications":notice.support.title,detail);make("small",notice.support.body,detail);
-  socialButton(toast,"Open",()=>{toast.remove();if(currentUser?.id===owner)checkNotifications(true);},"social-outline");
-  setTimeout(()=>toast.remove(),6500);
+  const toast=make("div","",document.body,"nexus-live-toast");toast.id="nexusSocialToast";toast.setAttribute("role","status");
+  nexusNoticeIcon(toast,notice.room?"room":nexusNoticeCategory(notice));
+  const detail=make("button","",toast,"nexus-toast-open");detail.type="button";
+  make("strong",count>1?count+" new notifications":nexusNoticeTitle(notice),detail);
+  make("small","Tap to view notifications",detail);
+  detail.onclick=()=>{toast.remove();if(currentUser?.id===owner)checkNotifications(true);};
+  const close=make("button","×",toast,"nexus-notice-close");close.type="button";close.setAttribute("aria-label","Dismiss notification");close.onclick=()=>toast.remove();
+  make("span","",toast,"nexus-toast-progress");
+  setTimeout(()=>toast.remove(),5000);
 }
 async function checkNotifications(open) {
   if(!currentUser)return;
@@ -1566,18 +1620,25 @@ async function checkNotifications(open) {
       if(n.kind==="room"&&rooms.some(r=>r.tournament_id===n.action_ref))return false;
       return true;
     }).map(n=>({key:"queued:"+n.id,support:{title:n.title,body:n.body,when:n.created_at},announcement:n.kind==="announcement",queued:true,kind:n.kind,social:["follow","squad_join","squad_leave"].includes(n.kind)?{kind:n.kind,ref:n.action_ref}:null})));
+    try {const latest=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(latest))seen=latest;}catch{}
     notices.sort((a,b)=>Date.parse(b.support?.when||b.room?.published_at||b.entry?.created_at||0)-Date.parse(a.support?.when||a.room?.published_at||a.entry?.created_at||0));
 
-    const newSocial=nexusNoticeSnapshotUser===userId&&nexusNoticeSnapshot?notices.filter(n=>n.social&&!seen.includes(n.key)&&!nexusNoticeSnapshot.has(n.key)):[];
-    if(newSocial.length&&document.visibilityState==="visible"&&!open&&!document.getElementById("consent"))showNexusSocialToast(newSocial[0],newSocial.length,userId);
+    const newNotices=nexusNoticeSnapshotUser===userId&&nexusNoticeSnapshot?notices.filter(n=>!seen.includes(n.key)&&!nexusNoticeSnapshot.has(n.key)):[];
+    if(newNotices.length&&document.visibilityState==="visible"&&!open&&!document.getElementById("consent"))showNexusSocialToast(newNotices[0],newNotices.length,userId);
     updateNoticeSound(notices,userId);
     const unread = notices.filter(n => !seen.includes(n.key));
-    bell.textContent = "🔔  Notifications" + (unread.length ? " (" + (unread.length > 9 ? "9+" : unread.length) + ")" : "");
-    bell.classList.toggle("has-unread", unread.length > 0);
-    bell.setAttribute("aria-label", "Notifications" + (unread.length ? ": " + unread.length + " unread" : ""));
-    // Use the existing header bell for announcements; never open a second panel.
-    if (!open && !unread.some(n=>!n.announcement&&!n.queued)) return;
-    if (document.getElementById("consent")) return;
+    setNexusNoticeCount(unread.length);
+    const existingPanel=document.querySelector("#consent.notification-overlay");
+    let retainedFilter="all",retainedScroll=0,retainedSettings=false;
+    if(existingPanel){
+      if(!newNotices.length&&!open)return;
+      retainedFilter=existingPanel.querySelector('[aria-pressed="true"][data-filter]')?.dataset.filter||"all";
+      retainedScroll=existingPanel.querySelector(".nexus-notice-list")?.scrollTop||0;
+      retainedSettings=!!existingPanel.querySelector(".nexus-notice-settings[open]");
+      existingPanel.closeNexusNotifications?.();
+      open=true;
+    }
+    if (!open || document.getElementById("consent")) return;
     const { data: links } = await db.from("group_links").select("*");
     if (userId !== currentUser?.id || document.getElementById("consent")) return;
     const overlay = make("div", "", document.body);
@@ -1585,35 +1646,48 @@ async function checkNotifications(open) {
     overlay.classList.add("notification-overlay");
     const box = make("div", "", overlay, "glass");
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-modal", "false");
     box.setAttribute("aria-label", "Notifications");
-    const heading=make("div","",box,"social-notice-heading");
-    make("h2","Notifications",heading);if(unread.length)make("span",unread.length+" new",heading,"social-notice-count");
-    const closeNotices=()=>{
-      try {const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]),...seen,...notices.map(n=>n.key)])]));}catch{}
-      bell.textContent="🔔  Notifications";bell.classList.remove("has-unread");bell.setAttribute("aria-label","Notifications");overlay.remove();
-    };
+    setNexusNoticeExpanded(true);
+    const heading=make("div","",box,"nexus-notice-heading");
+    const titleArea=make("div","",heading);
+    make("h2","Notifications",titleArea);
+    const countLabel=make("small",unread.length?unread.length+" unread":"You're all caught up",titleArea,"nexus-notice-count-label");
+    const closeNotices=()=>{overlay.remove();setNexusNoticeExpanded(false);};
     overlay.closeNexusNotifications=closeNotices;
-    overlay.addEventListener("pointerdown",event=>{if(event.target===overlay)closeNotices();});
-    overlay.addEventListener("click",event=>{if(event.target===overlay)closeNotices();});
-    renderNoticeSound(box);
-    renderPhoneAlertControls(box);
-      if (roomError) make("small", "Room details unavailable. Please try again later.", box);
-    if (!notices.length) make("p", "No notifications yet.", box);
-    const tabs=make("div","",box,"nexus-notice-filters");
+    const mark=make("button","Mark all as read",heading,"nexus-mark-read");mark.type="button";mark.disabled=!unread.length;
+    const close=make("button","×",heading,"nexus-notice-close");close.type="button";close.setAttribute("aria-label","Close notifications");close.onclick=()=>{closeNotices();headerBell.focus({preventScroll:true});};
+    mark.onclick=()=>{
+      if(currentUser?.id!==userId){closeNotices();return;}
+      try {const latest=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([...new Set([...(Array.isArray(latest)?latest:[]),...seen,...notices.map(n=>n.key)])]));}
+      catch{countLabel.textContent="Could not save read status. Try again.";return;}
+      setNexusNoticeCount(0);countLabel.textContent="You're all caught up";mark.disabled=true;
+      box.querySelectorAll(".notification-new").forEach(dot=>dot.remove());
+      box.querySelectorAll(".notification-card.is-unread").forEach(card=>card.classList.remove("is-unread"));
+    };
+    const tabs=make("div","",box,"nexus-notice-filters");tabs.setAttribute("aria-label","Notification categories");
     const list=make("div","",box,"nexus-notice-list");
-    function category(n){return n.social?.kind==="follow"?"followers":n.social?"squad":n.announcement||n.kind==="site_announcement"?"announcements":n.kind==="tournament"||n.kind==="reminder"||n.kind==="result"||n.kind==="room"||n.kind==="registration"||n.entry?"matches":"other";}
-    for(const [value,label] of [["all","All"],["followers","Followers"],["squad","Squad"],["matches","Matches"],["announcements","News"]]){
-      const tab=make("button",label,tabs,"secondary");tab.type="button";tab.dataset.filter=value;tab.setAttribute("aria-pressed",String(value==="all"));tab.onclick=()=>{tabs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===tab)));list.querySelectorAll(".notification-card").forEach(c=>c.hidden=value!=="all"&&c.dataset.category!==value);};
+    const empty=make("p","No notifications in this category.",list,"nexus-notice-empty");empty.hidden=true;
+    function filterNotices(value){
+      tabs.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.filter===value)));
+      let visible=0;list.querySelectorAll(".notification-card").forEach(c=>{c.hidden=value!=="all"&&c.dataset.category!==value;if(!c.hidden)visible++;});
+      empty.hidden=visible>0;empty.textContent=value==="all"?"No notifications yet.":"No notifications in this category.";
     }
+    for(const [value,label] of [["all","All"],["matches","Matches"],["followers","Followers"],["squad","Squad"],["announcements","News"],["account","Account"]]){
+      const tab=make("button",label,tabs,"secondary");tab.type="button";tab.dataset.filter=value;tab.onclick=()=>filterNotices(value);
+    }
+    if(roomError)make("small","Room details unavailable. Please try again later.",list);
     notices.forEach(n => {
       const card = make("div", "", list, "notification-card"+(n.social?" social-notice-card":""));
-      card.dataset.category=category(n);
+      card.dataset.category=nexusNoticeCategory(n);
+      card.classList.toggle("is-unread",!seen.includes(n.key));
+      nexusNoticeIcon(card,n.room?"room":card.dataset.category);
+      const body=make("div","",card,"nexus-notice-body");
+      if(!seen.includes(n.key)){const dot=make("span","",card,"notification-new");dot.setAttribute("aria-label","Unread");}
       if(n.social){
-        const icon=make("div","",card,"social-notice-icon "+(n.social.kind==="follow"?"cyan":"violet"));icon.setAttribute("aria-hidden","true");socialIcon(icon,n.social.kind==="follow"?"follow":"people");
-        const content=make("div","",card,"social-notice-content");
-        const title=make("div","",content,"social-notice-title");make("b",n.support.title,title);if(!seen.includes(n.key))make("small","New",title,"notification-new");
-        make("p",n.support.body,content);if(n.support.when)make("small",new Date(n.support.when).toLocaleString(),content,"social-notice-time");
+        const content=body;
+        const title=make("div","",content,"social-notice-title");make("b",n.support.title,title);
+        make("p",n.support.body,content);if(n.support.when)make("small",nexusNoticeTime(n.support.when),content,"social-notice-time");
         const actions=make("div","",content,"social-notice-actions");
         if(n.social.kind==="follow"&&n.social.ref){
           const msg=make("p","",content,"social-feedback");
@@ -1625,40 +1699,46 @@ async function checkNotifications(open) {
         }else if(n.social.kind!=="follow")socialButton(actions,"View squad",()=>{closeNotices();openProfile("Squad");},"social-outline");
         return;
       }
-      if (!seen.includes(n.key)) make("small", "New", card, "notification-new");
+
       if (n.support) {
-        make("b", n.support.title, card);
-        make("p", n.support.body, card);
-        if(n.support.when) make("small",new Date(n.support.when).toLocaleString(),card);
-        if(n.kind==="tournament")socialButton(card,"View tournaments",()=>{closeNotices();showPage("registration");},"social-outline");
-        if(["registration","reminder","room","result"].includes(n.kind))socialButton(card,"My matches",()=>{closeNotices();openProfile("My Matches");},"social-outline");
+        make("b", n.support.title, body);
+        make("p", n.support.body, body);
+        if(n.support.when) make("small",nexusNoticeTime(n.support.when),body);
+        if(n.kind==="tournament")socialButton(body,"View tournaments",()=>{closeNotices();showPage("registration");},"social-outline");
+        if(["registration","reminder","room","result"].includes(n.kind))socialButton(body,"My matches",()=>{closeNotices();openProfile("My Matches");},"social-outline");
         return;
       }
       const e = n.entry;
       const approved = e.status === "approved";
-      make("b", (n.room ? "🔑 Room details shared" : approved ? "✅ Registration approved" : "❌ Registration rejected"), card);
-      make("p", e.tournaments?.name || "Tournament", card);
+      make("b", nexusNoticeTitle(n), body);
+      make("p", e.tournaments?.name || "Tournament", body);
       if (n.room) {
-        make("small", new Date(n.room.published_at).toLocaleString(), card);
-        roomDetails(card, n.room);
+        make("small", nexusNoticeTime(n.room.published_at), body);
+        roomDetails(body, n.room);
       } else {
-        make("p", approved ? "Your entry is confirmed." : "Your entry was not approved. Contact support if needed.", card);
+        make("small",nexusNoticeTime(e.created_at),body);
+        make("p", approved ? "Your entry is confirmed." : "Your entry was not approved. Contact support if needed.", body);
         const group = approved && (links || []).find(l => l.tournament_id === e.tournament_id);
         if (group?.link?.startsWith("https://chat.whatsapp.com/")) {
-          make("button", "Join WhatsApp Group", card).onclick = () => location.href = group.link;
+          make("button", "Join WhatsApp Group", body).onclick = () => location.href = group.link;
         }
       }
     });
-    make("button","Mark read & close",box).onclick=closeNotices;
+    filterNotices(retainedFilter);list.scrollTop=retainedScroll;
+    const controls=make("details","",box,"nexus-notice-settings");controls.open=retainedSettings;
+    make("summary","Notification settings",controls);
+    renderNoticeSound(controls);renderPhoneAlertControls(controls);
+    if(!existingPanel)close.focus({preventScroll:true});
   } catch (error) {
     console.warn("Notification bell refresh failed:",error);
     if (open) alert("Could not load notifications. Try again.");
-  } finally { notificationBusy=false;if(notificationPendingOpen){notificationPendingOpen=false;setTimeout(()=>checkNotifications(true),0);} }
+  } finally { notificationBusy=false;if(notificationPendingOpen){notificationPendingOpen=false;if(currentUser?.id===userId)setTimeout(()=>{if(currentUser?.id===userId)checkNotifications(true);},0);} }
 }
 
-bell.onclick = () => {
+bell.onclick = headerBell.onclick = () => {
   const notificationOverlay = document.querySelector("#consent.notification-overlay");
   if (notificationOverlay) { notificationOverlay.closeNexusNotifications?.(); return; }
+  closeMenu();
   checkNotifications(true);
 };
 db.auth.onAuthStateChange((event, session) => {
@@ -2169,9 +2249,7 @@ function startPlayerRealtime() {
             }
             if (table === "winners") await loadWinners();
             if (table === "nexus_notices") {
-              const panel=document.querySelector("#consent.notification-overlay");
-              if(panel){panel.closeNexusNotifications?.();await checkNotifications(true);}
-              else await checkNotifications(false);
+              await checkNotifications(false);
             }
             if (table === "registrations" || table === "cms_match_rooms" || table === "tournaments") await loadPlayerDashboard();
             if (table === "cms_match_rooms") await checkNotifications(false);
