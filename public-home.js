@@ -186,3 +186,20 @@
   // Keep the public schedule fresh when a visitor returns to this tab.
   window.addEventListener("focus",()=>{if(!landing.classList.contains("hidden"))loadPublic();});
 })();
+
+
+// Public mobile navigation is independent of authentication and tournament queries.
+(function () {
+  const nav = document.getElementById("npMobileNav");
+  if (!nav) return;
+  const update = () => {
+    const section = location.hash.slice(1);
+    const active = section === "publicTournaments" || section === "publicResults" ? section : "publicLanding";
+    nav.querySelectorAll("[data-np-section]").forEach(link => {
+      if (link.dataset.npSection === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  };
+  window.addEventListener("hashchange", update);
+  update();
+})();

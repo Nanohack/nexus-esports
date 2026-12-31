@@ -37,8 +37,8 @@
   <script defer src="arena.js?v=20261229-social-notices"></script>
   <script defer src="social.js?v=20261229-social-notices"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <link rel="stylesheet" href="/public-home.css?v=20261231-gold">
-  <script defer src="/public-home.js?v=1"></script>
+  <link rel="stylesheet" href="/public-home.css?v=20261231-mobile">
+  <script defer src="/public-home.js?v=20261231-mobile"></script>
   <script defer src="account-vault.js?v=20261230-account-switch"></script>
   <script defer src="script.js?v=20261230-account-switch"></script>
   <script defer src="leaderboard.js?v=20261228-competition"></script>
@@ -355,12 +355,19 @@
   <section class="np-hero">
     <div class="np-shell np-hero-inner">
       <div class="np-hero-copy">
+        <div class="np-mobile-crest" aria-hidden="true"><div class="np-crest-ring"></div><img class="public-brand-logo" src="/apple-touch-icon.png" width="112" height="112" alt=""></div>
         <span class="np-kicker"><span class="np-live-dot"></span> Community Free Fire competition</span>
         <h1 id="publicHeadline">Rise above.<br><em>Rule the game.</em></h1>
         <p>Find your next Free Fire tournament, compete with your squad and follow published results on Nexus Esports.</p>
         <div class="np-actions"><a class="np-button np-primary" href="#publicTournaments">Explore tournaments <span aria-hidden="true">→</span></a><a class="np-button np-secondary" href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk">↓ Android app</a></div>
         <div class="np-modes" aria-label="Tournament modes"><span>Solo</span><span>Duo</span><span>Squad</span><span>Clash Squad</span></div>
       </div>
+      <nav class="np-mobile-shortcuts" aria-label="Quick access">
+        <a href="#publicTournaments"><span aria-hidden="true">⚔</span>Tournaments</a>
+        <a href="#publicResults"><span aria-hidden="true">♛</span>Leaderboard</a>
+        <a href="#publicHow"><span aria-hidden="true">?</span>How to play</a>
+        <a href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk"><span aria-hidden="true">↓</span>Get app</a>
+      </nav>
       <div class="np-hero-visual">
         <div class="np-crest" aria-hidden="true">
           <div class="np-crest-ring"></div>
@@ -404,6 +411,12 @@
     <div class="np-footer-main"><a class="np-brand" href="/"><img class="public-brand-logo" src="/apple-touch-icon.png" width="42" height="42" alt=""><span>NEXUS<span>ESPORTS</span></span></a><div class="np-footer-links"><a href="/about.html">About</a><a href="/about.html#rulesInfo">Rules</a><a href="/about.html#refundInfo">Refunds</a><a href="/about.html#privacyInfo">Privacy</a><a href="/about.html#contactInfo">Contact</a></div></div>
     <div class="np-footer-note">Nexus Esports is an independent community project, not affiliated with Garena. Free Fire is a game by Garena.</div>
   </div></footer>
+  <nav id="npMobileNav" class="np-mobile-nav" aria-label="Mobile navigation">
+    <a href="#publicLanding" data-np-section="publicLanding" aria-current="location"><span aria-hidden="true">⌂</span>Home</a>
+    <a href="#publicTournaments" data-np-section="publicTournaments"><span aria-hidden="true">⚔</span>Matches</a>
+    <a href="#publicResults" data-np-section="publicResults"><span aria-hidden="true">♛</span>Ranks</a>
+    <a href="/?page=profile"><span aria-hidden="true">◎</span>Profile</a>
+  </nav>
 </main>
 
 <script id="nexus-auto-update">
