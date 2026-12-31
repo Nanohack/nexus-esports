@@ -24,7 +24,15 @@ async function processJob(db, job, pushReady) {
   const {kind}=job;
   let title=job.title,body=job.body,users=job.target_user?[job.target_user]:null;
   const social=["follow","squad_join","squad_leave"].includes(kind);
-  if(social){if(!job.target_user)return {state:"cancelled",last_error:"Social notice requires a recipient"};}
+  if(social){
+    if(!job.target_user)return {state:"cancelled",last_error:"Social notice requires a recipient"};
+    // Follow notices are delayed briefly. Re-check the live relationship at
+    // delivery time so a quick follow/unfollow never reaches the inbox or phone.
+    if(kind==="follow"){
+      const eligible=await get(db.rpc("nexus_follow_job_eligible",{p_job:job.id}));
+      if(!eligible)return {state:"cancelled",last_error:"Follow was removed before notification delivery"};
+    }
+  }
   else if(kind==="site_announcement"){
     const setting=await get(db.from("settings").select("value").eq("key","site_announcement").maybeSingle());
     let doc;try{doc=JSON.parse(setting?.value||"null");}catch{}
