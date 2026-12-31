@@ -605,7 +605,10 @@ async function loadTours() {
     thirdType.onchange = () => { thirdAmount.disabled = thirdType.value !== "cash"; };
     const d = t.match_date ? new Date(t.match_date) : null;
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-    const date = field(card, "Date", local, "datetime-local");
+    const date = field(card, "Match date & time", local, "datetime-local");
+    const deadlineDate = t.registration_deadline_at ? new Date(t.registration_deadline_at) : null;
+    const deadlineLocal = deadlineDate ? new Date(deadlineDate - deadlineDate.getTimezoneOffset() * 60000).toISOString().slice(0,16) : "";
+    const entryDeadline = field(card, "Entries close at (optional; defaults to match time)", deadlineLocal, "datetime-local");
     const tiktok = field(card, "TikTok ID (live)", t.tiktok_id);
     const imageUrl = field(card, "Card image URL (optional)", t.image_url);
     const picture = field(card, "Upload card image", "", "file");
@@ -613,12 +616,15 @@ async function loadTours() {
     const save = el("button", "Save", card);
     save.onclick = async () => {
       if (tournamentMutationBusy) return;
-      if (!name.value.trim() || !date.value) return alert("Enter name and date.");
+      if (!name.value.trim() || !date.value) return alert("Enter name and match date.");
+      if (entryDeadline.value && Date.parse(entryDeadline.value) >= Date.parse(date.value)) return alert("Entry closing time must be earlier than the match time.");
       const prizeValues = [firstPrize.value, secondPrize.value, thirdAmount.value].map(Number);
       if (prizeValues.some(value => !Number.isFinite(value) || value < 0) || !Number.isFinite(Number(fee.value)) || Number(fee.value) < 0) return alert("Prize and entry fee amounts must be zero or greater.");
       const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
         prize: Number(prize.value), prize_structure: { first: Number(firstPrize.value), second: Number(secondPrize.value), third_type: thirdType.value, third_amount: Number(thirdAmount.value) },
-        match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim(), image_url: imageUrl.value.trim() || null };
+        match_date: new Date(date.value).toISOString(),
+        registration_deadline_at: entryDeadline.value ? new Date(entryDeadline.value).toISOString() : null,
+        tiktok_id: tiktok.value.trim(), image_url: imageUrl.value.trim() || null };
       const image = picture.files[0];
       if (image && !checkImage(image)) return;
       tournamentMutationBusy = true;
