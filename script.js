@@ -10,6 +10,8 @@ let allTournaments = [];
 let tournamentLoadVersion = 0, playerDashboardVersion = 0, profileLoadVersion = 0;
 let profileHistoryTab = "All", profileView = "Overview";
 function activeTournament(t) { return t?.deleted === false; }
+function registrationDeadline(t) { return Date.parse(t?.registration_deadline_at || t?.match_date || ""); }
+function registrationIsClosed(t) { const deadline = registrationDeadline(t); return !Number.isFinite(deadline) || Date.now() >= deadline; }
 function upcomingEntry(e) { return activeTournament(e.tournaments) && timeStatus(e.tournaments.match_date) === "upcoming"; }
 
 // Initialize realtime state before any authentication callbacks or dashboard startup.
@@ -631,7 +633,11 @@ function tournamentCard(t, register) {
   make("span", t.mode, content, "mode-chip");
   make("h3", t.name, content);
   const date = new Date(t.match_date);
-  make("p", Number.isNaN(date.getTime()) ? "Match date to be announced" : date.toLocaleString([], {dateStyle:"medium",timeStyle:"short"}), content, "match-date");
+  make("p", Number.isNaN(date.getTime()) ? "Match date to be announced" : "Match: " + date.toLocaleString([], {dateStyle:"medium",timeStyle:"short"}), content, "match-date");
+  const deadline = registrationDeadline(t);
+  const closed = registrationIsClosed(t);
+  const deadlineLabel = Number.isFinite(deadline) ? new Date(deadline).toLocaleString([], {dateStyle:"medium",timeStyle:"short"}) : "Not set";
+  make("p", "Entries " + (closed ? "closed" : "close") + (Number.isFinite(deadline) ? ": " + deadlineLabel : ""), content, "registration-deadline" + (closed ? " closed" : ""));
   const amounts = make("div", "", content, "card-amounts");
   for (const [label, value, type] of [["Prize pool", t.prize, "prize"], ["Entry fee", t.entry_fee, "fee"]]) {
     const metric = make("div", "", amounts, type);
@@ -655,10 +661,10 @@ function tournamentCard(t, register) {
   }
   if (typeof arenaDecorateCard === "function") arenaDecorateCard(t,content);
   if (register) {
-    const button = make("button", joined.has(t.id) ? "✓ Registered" : "Register now →", content, "primary");
-    button.disabled = joined.has(t.id);
-    if (typeof arenaFull === "function" && !joined.has(t.id) && arenaFull(t)) {button.textContent="Full · Waitlist →";button.onclick=()=>arenaShowTournament(t.id);}
-    else button.onclick = () => startRegistration(t.id);
+    const button = make("button", joined.has(t.id) ? "✓ Registered" : closed ? "Entries closed" : "Register now →", content, "primary");
+    button.disabled = joined.has(t.id) || closed;
+    if (typeof arenaFull === "function" && !joined.has(t.id) && !closed && arenaFull(t)) {button.textContent="Full · Waitlist →";button.onclick=()=>arenaShowTournament(t.id);}
+    else if (!closed) button.onclick = () => startRegistration(t.id);
   }
   return card;
 }
@@ -676,6 +682,7 @@ function startRegistration(id) {
   if (arenaMaintenance()) return alert("Registration temporarily paused for maintenance.");
   if (arenaFull(selectedTournament)) return arenaShowTournament(id);
   document.getElementById("paymentProof").value = "";
+  if (registrationIsClosed(selectedTournament)) return alert("Registration deadline has passed. Entries are closed.");
   if (timeStatus(selectedTournament.match_date) !== "upcoming") {
     return alert("Registration closed.");
   }
@@ -767,6 +774,7 @@ async function submitRegistration() {
   if (registrationSubmitting || !currentUser || !selectedTournament || !nexusRegistrationDraft) return;
   const button = document.getElementById("submitRegistrationButton");
   const userId = currentUser.id, tournamentId = selectedTournament.id, draft = nexusRegistrationDraft;
+  if (registrationIsClosed(selectedTournament)) return registrationFeedback("error","Entries are closed.","The registration deadline for this tournament has passed.");
   const teamInput = document.getElementById("registrationTeamName");
   const teamName = teamInput ? teamInput.value.trim() : null;
   const file = document.getElementById("paymentProof").files[0];
