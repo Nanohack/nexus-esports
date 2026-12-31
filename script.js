@@ -979,7 +979,7 @@ function renderHomeWinners(data) {
 setInterval(updateNextMatchCountdown, 1000);
 
 let settings = {};
-const publicAppearanceKeys = ["background","hero_image","login_background","logo_image","favicon_image","tournament_image","background_position","background_dim","hero_position","hero_dim","accent_color"];
+const publicAppearanceKeys = ["background","hero_image","login_background","logo_image","favicon_image","tournament_image","solo_icon","duo_icon","squad_icon","clash_icon","next_battle_image","background_position","background_dim","hero_position","hero_dim","accent_color"];
 let publicAppearanceLoading = false;
 function appearanceImage(value) {
   if (!value) return null;
@@ -994,6 +994,8 @@ function applyAppearance(values) {
   const customHero=image("hero_image","--hero-image");
   root.classList.toggle("has-hero-image",customHero||!!values.hero_position||!!values.hero_dim);
   image("tournament_image","--tournament-image");
+  for(const [key,mode] of [["solo_icon","solo"],["duo_icon","duo"],["squad_icon","squad"],["clash_icon","clash"]]) root.classList.toggle("has-mode-"+mode,image(key,"--mode-"+mode+"-icon"));
+  root.classList.toggle("has-next-battle-image",image("next_battle_image","--next-battle-image"));
   const pos=value=>["left","right","center","top","bottom"].includes(value)?value:"center";
   const dim=(value,fallback)=>value!==""&&value!=null&&Number.isFinite(Number(value))?Math.max(.35,Math.min(.9,Number(value)/100)):fallback;
   style.setProperty("--site-position",pos(values.background_position));

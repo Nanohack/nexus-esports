@@ -870,7 +870,12 @@ const appearanceImages = [
   ["login_background", "Login background", "Separate background behind the sign-in form"],
   ["logo_image", "Website logo", "Shown on login, header and hero"],
   ["favicon_image", "Browser icon", "Site icon in browser tabs"],
-  ["tournament_image", "Default tournament artwork", "Used only when a tournament has no custom image"]
+  ["tournament_image", "Default tournament artwork", "Used only when a tournament has no custom image"],
+  ["solo_icon", "Solo game mode icon", "Small square icon for Solo — transparent PNG recommended"],
+  ["duo_icon", "Duo game mode icon", "Small square icon for Duo"],
+  ["squad_icon", "Squad game mode icon", "Small square icon for Squad"],
+  ["clash_icon", "VS / Clash Squad game mode icon", "Small square icon for Clash Squad"],
+  ["next_battle_image", "Your Next Battle countdown artwork", "Wide artwork beside the live countdown; overrides the tournament artwork when set"]
 ];
 const appearanceDefaults = {background_position:"center",background_dim:"70",hero_position:"center",hero_dim:"80",accent_color:"#9b4cff"};
 function imageUrl(value) {
@@ -915,6 +920,11 @@ async function loadAppearance() {
     el("small","FREE FIRE TOURNAMENTS",hero);el("h3",saved.hero_title||"PLAY. COMPETE. WIN.",hero);el("p",saved.hero_text||"Find your next tournament.",hero);
     const cta=el("span",saved.join_label||"Explore tournaments",hero);cta.className="preview-cta";cta.style.background=values.accent_color||appearanceDefaults.accent_color;
     const cards=el("div","",canvas);cards.className="preview-stats";["Upcoming","My matches","My wins"].forEach(label=>{const item=el("div","",cards);el("strong","—",item);el("small",label,item)});
+    el("h3","Game modes",canvas);
+    const modes=el("div","",canvas);modes.className="preview-stats preview-game-modes";
+    [["solo_icon","Solo","1"],["duo_icon","Duo","2"],["squad_icon","Squad","4"],["clash_icon","VS","VS"]].forEach(([key,label,fallback])=>{const item=el("div","",modes);const url=imageUrl(values[key]);if(url){const icon=el("img","",item);icon.src=url;icon.alt="";icon.style.width="32px";icon.style.height="32px";icon.style.objectFit="contain";}else el("strong",fallback,item);el("small",label,item)});
+    el("h3","Your Next Battle",canvas);
+    const battle=el("div","",canvas);battle.className="preview-tournament";const battleArt=el("div","",battle);battleArt.style.backgroundImage=cssImage(values.next_battle_image,cssImage(values.tournament_image,'linear-gradient(135deg,#17171a,#3f392e)'));el("b","00 : 00 : 00 : 00",battle);el("small","Days · Hours · Mins · Secs",battle);
     el("h3","Upcoming tournaments",canvas);
     const tournament=el("div","",canvas);tournament.className="preview-tournament";const img=el("div","",tournament);img.style.backgroundImage=cssImage(values.tournament_image,'url("banner.jpg")');el("b","Tournament card",tournament);el("small","Mode · Date · Prize",tournament);
   }
