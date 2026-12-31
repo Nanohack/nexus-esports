@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <title>Nexus Esports – Free Fire Tournaments & Gaming Community</title>
-  <meta name="theme-color" content="#100e1b">
+  <meta name="theme-color" content="#08090b">
   <meta name="description" content="Join Nexus Esports to play Free Fire tournaments, register your squad, follow live matches, track results and compete in esports events.">
   <link rel="canonical" href="https://www.masoomakhan.site/">
   <meta property="og:type" content="website">
@@ -27,17 +27,17 @@
   <meta name="twitter:title" content="Nexus Esports – Free Fire Tournaments & Gaming Community">
   <meta name="twitter:description" content="Register for Free Fire tournaments, follow live matches and track your results with Nexus Esports.">
   <meta name="twitter:image" content="https://www.masoomakhan.site/og-image.svg">
-  <link rel="stylesheet" href="style.css?v=20261230-account-switch">
+  <link rel="stylesheet" href="style.css?v=20261231-gold">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="arena.css?v=1">
-    <link rel="stylesheet" href="profile.css?v=20261229-account-switcher">
-    <link rel="stylesheet" href="social.css?v=20261229-mobile-alerts">
-  <link rel="stylesheet" href="/android-download.css?v=2">
+  <link rel="stylesheet" href="arena.css?v=20261231-gold">
+    <link rel="stylesheet" href="profile.css?v=20261231-gold">
+    <link rel="stylesheet" href="social.css?v=20261231-gold">
+  <link rel="stylesheet" href="/android-download.css?v=20261231-gold">
   <script defer src="arena.js?v=20261229-social-notices"></script>
   <script defer src="social.js?v=20261229-social-notices"></script>
   <script defer src="nexus-help.js?v=1"></script>
-  <link rel="stylesheet" href="/public-home.css?v=1">
+  <link rel="stylesheet" href="/public-home.css?v=20261231-gold">
   <script defer src="/public-home.js?v=1"></script>
   <script defer src="account-vault.js?v=20261230-account-switch"></script>
   <script defer src="script.js?v=20261230-account-switch"></script>
@@ -136,7 +136,7 @@
     </section>
     <div id="home" class="page nexus-dashboard">
       <div class="nexus-dash-topline"><div><h2 id="welcomeName">Welcome, player</h2><p>Ready for your next battle?</p></div><button class="dashboard-profile-button" onclick="openProfile()" aria-label="Open player profile"><span id="dashboardAvatar" class="nexus-mini-avatar">N</span><span>My profile</span><span aria-hidden="true">›</span></button></div>
-      <section class="nexus-player-hero"><div class="nexus-hero-copy"><div class="eyebrow">FREE FIRE TOURNAMENTS</div><h1>PLAY. COMPETE.<br><em>WIN.</em></h1><p>Find your next tournament, track your matches and stay ready for battle.</p><div class="nexus-hero-actions"><button class="primary" onclick="showPage(&quot;registration&quot;)">Explore Tournaments →</button><button class="secondary" onclick="openProfile()">My Player Profile</button></div></div><div class="nexus-hero-art"><img src="logo.svg" alt="Nexus Esports"></div></section>
+      <section class="nexus-player-hero"><div class="nexus-hero-copy"><div class="eyebrow">FREE FIRE TOURNAMENTS</div><h1>RISE ABOVE.<br><em>RULE THE GAME.</em></h1><p>Find your next tournament, track your matches and stay ready for battle.</p><div class="nexus-hero-actions"><button class="primary" onclick="showPage(&quot;registration&quot;)">Explore Tournaments →</button><button class="secondary" onclick="openProfile()">My Player Profile</button></div></div><div class="nexus-hero-art"><img src="logo.svg" alt="Nexus Esports"></div></section>
       <section id="homeStats" class="nexus-stat-grid" aria-live="polite"><article class="nexus-stat"><span class="nexus-stat-icon gold">🏆</span><div><strong>—</strong><small>Upcoming Tournaments</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon purple">★</span><div><strong>—</strong><small>My Registrations</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon blue">▥</span><div><strong>—</strong><small>Matches Played</small></div></article><article class="nexus-stat"><span class="nexus-stat-icon gold">♛</span><div><strong>—</strong><small>My Wins</small></div></article></section>
       <div class="nexus-dashboard-main">
         <section class="glass arena-card arena-home" id="arenaHome" aria-live="polite"><h2>Player progression</h2><p>Loading your level…</p></section>
@@ -356,16 +356,22 @@
     <div class="np-shell np-hero-inner">
       <div class="np-hero-copy">
         <span class="np-kicker"><span class="np-live-dot"></span> Community Free Fire competition</span>
-        <h1 id="publicHeadline">Enter the arena.<br><em>Play to win.</em></h1>
+        <h1 id="publicHeadline">Rise above.<br><em>Rule the game.</em></h1>
         <p>Find your next Free Fire tournament, compete with your squad and follow published results on Nexus Esports.</p>
         <div class="np-actions"><a class="np-button np-primary" href="#publicTournaments">Explore tournaments <span aria-hidden="true">→</span></a><a class="np-button np-secondary" href="/downloads/Nexus-Esports.apk" download="Nexus-Esports.apk">↓ Android app</a></div>
         <div class="np-modes" aria-label="Tournament modes"><span>Solo</span><span>Duo</span><span>Squad</span><span>Clash Squad</span></div>
       </div>
+      <div class="np-hero-visual">
+        <div class="np-crest" aria-hidden="true">
+          <div class="np-crest-ring"></div>
+          <img class="public-brand-logo" src="/apple-touch-icon.png" width="180" height="180" alt="">
+        </div>
       <aside class="np-feature" aria-labelledby="npNextTitle">
         <span class="np-feature-label"><span class="np-live-dot"></span> Tournament spotlight</span>
         <div id="publicNext" aria-live="polite"><h2 id="npNextTitle">Next competition</h2><p>Checking the published schedule…</p></div>
         <a class="np-feature-link" href="#publicTournaments">View tournament schedule <span aria-hidden="true">→</span></a>
       </aside>
+      </div>
     </div>
   </section>
   <section class="np-shell np-section" id="publicTournaments">
@@ -463,4 +469,5 @@
 </script>
 </body>
 </html>
+
 
