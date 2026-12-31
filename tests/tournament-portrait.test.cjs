@@ -3,10 +3,13 @@ const fs=require("node:fs");const path=require("node:path");const root=path.join
 const player=fs.readFileSync(path.join(root,"style.css"),"utf8");
 const guest=fs.readFileSync(path.join(root,"public-home.css"),"utf8");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
-assert.match(player,/\.tournament-card>\.banner\{[^}]*aspect-ratio:3\/4;[^}]*background-size:contain;[^}]*background-repeat:no-repeat;/);
-assert.match(player,/#dashboard \.tournament-card \.banner\{[^}]*background-size:contain;[^}]*background-repeat:no-repeat/);
+assert.match(player,/\.tournament-card>\.banner\{\s*min-height:100%;\s*height:100%;\s*aspect-ratio:auto;\s*background-position:center;\s*background-size:cover;/);
+assert.match(player,/#dashboard \.tournament-card \.banner\{[^}]*background-size:cover;background-position:center/);
+assert.match(player,/@media\(max-width:520px\)\{\s*\.cards:has\(> \.tournament-card\)\{[^}]+\}\s*\.tournament-card\{grid-template-columns:minmax\(104px,34%\) minmax\(0,1fr\);min-height:208px\}/);
+assert.match(player,/@media\(max-width:360px\)\{\s*\.tournament-card\{grid-template-columns:96px minmax\(0,1fr\)\}/);
 const guestRules=[...guest.matchAll(/#publicLanding \.np-event-art\{([^}]+)\}/g)].map(m=>m[1]).filter(s=>s.includes("aspect-ratio"));
 assert(guestRules.length>=2);assert(guestRules.every(s=>s.includes("aspect-ratio:3/4")));
 assert.match(guest,/\.np-event-art img\{[^}]*object-fit:cover/);
-assert.match(html,/style\.css\?v=20261231-poster-fit/);assert.match(html,/public-home\.css\?v=20261231-portrait-artwork/);
-console.log("PASS: guest and signed-in tournament artwork share portrait ratio; signed-in artwork fits without cropping, with updated cache versions.");
+assert.match(html,/style\.css\?v=20261231-original-player-card/);assert.match(html,/public-home\.css\?v=20261231-portrait-artwork/);
+assert.match(html,/script\.js\?v=20261231-auth-recovery/);assert.match(html,/account-vault\.js\?v=20261231-auth-recovery/);
+console.log("PASS: original full-height player poster restored at mobile and desktop sizes; guest portrait and account recovery assets preserved.");
