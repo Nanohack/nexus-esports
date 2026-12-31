@@ -604,26 +604,3 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
   .tournament-card{grid-template-columns:96px minmax(0,1fr)}
   .tournament-card>.tournament-content{padding:10px}
 }
-
-/* Tournament banners: show the complete uploaded artwork without cropping */
-.tournament-card>.banner{
-  background-color:#080812;
-  background-position:center center;
-  background-size:contain;
-  background-repeat:no-repeat;
-}
-@media(max-width:520px){
-  .tournament-card>.banner{
-    background-size:contain;
-    background-position:center center;
-  }
-}
-
-/* Final override: dashboard banner rule has higher specificity than base card styles */
-#dashboard .tournament-card>.banner,
-#dashboard .tournament-card .banner{
-  background-size:contain !important;
-  background-position:center center !important;
-  background-repeat:no-repeat !important;
-  background-color:#080812 !important;
-}
