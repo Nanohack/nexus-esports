@@ -3,9 +3,10 @@ const fs=require("node:fs");const path=require("node:path");const root=path.join
 const player=fs.readFileSync(path.join(root,"style.css"),"utf8");
 const guest=fs.readFileSync(path.join(root,"public-home.css"),"utf8");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
-assert.match(player,/\.tournament-card>\.banner\{[^}]*aspect-ratio:3\/4;[^}]*background-size:cover;/);
+assert.match(player,/\.tournament-card>\.banner\{[^}]*aspect-ratio:3\/4;[^}]*background-size:contain;[^}]*background-repeat:no-repeat;/);
+assert.match(player,/#dashboard \.tournament-card \.banner\{[^}]*background-size:contain;[^}]*background-repeat:no-repeat/);
 const guestRules=[...guest.matchAll(/#publicLanding \.np-event-art\{([^}]+)\}/g)].map(m=>m[1]).filter(s=>s.includes("aspect-ratio"));
 assert(guestRules.length>=2);assert(guestRules.every(s=>s.includes("aspect-ratio:3/4")));
 assert.match(guest,/\.np-event-art img\{[^}]*object-fit:cover/);
-assert.match(html,/style\.css\?v=20261231-portrait-artwork/);assert.match(html,/public-home\.css\?v=20261231-portrait-artwork/);
-console.log("PASS: guest and signed-in tournament artwork share portrait ratio across breakpoints and updated cache versions.");
+assert.match(html,/style\.css\?v=20261231-poster-fit/);assert.match(html,/public-home\.css\?v=20261231-portrait-artwork/);
+console.log("PASS: guest and signed-in tournament artwork share portrait ratio; signed-in artwork fits without cropping, with updated cache versions.");

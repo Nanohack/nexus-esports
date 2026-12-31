@@ -408,7 +408,7 @@ body{background:radial-gradient(ellipse at 78% -8%,#6a502355 0,transparent 38%),
 html.has-site-background body {background-image:linear-gradient(rgba(9,7,18,var(--site-dim,.7)),rgba(9,7,18,var(--site-dim,.7))),var(--site-background);background-position:var(--site-position,center);background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
 html.has-login-background body:has(#loginPage:not(.hidden)){background-image:linear-gradient(rgba(9,7,18,var(--site-dim,.7)),rgba(9,7,18,var(--site-dim,.7))),var(--login-background);background-position:var(--site-position,center);background-size:cover;background-repeat:no-repeat;background-attachment:fixed}
 html.has-hero-image #dashboard .nexus-player-hero{background-image:linear-gradient(90deg,rgba(16,10,29,var(--hero-dim,.8)) 0%,rgba(16,10,29,.55) 55%,rgba(16,10,29,.25)),var(--hero-image,url("banner.jpg"));background-size:cover;background-position:var(--hero-position,center)}
-#dashboard .tournament-card .banner{background-image:var(--tournament-image,url("banner.jpg"));background-size:cover;background-position:center}
+#dashboard .tournament-card .banner{background-image:var(--tournament-image,url("banner.jpg"));background-size:contain;background-position:center;background-repeat:no-repeat}
 html.has-custom-accent #dashboard .primary,html.has-custom-accent #loginPage .primary{background:var(--custom-accent);color:var(--custom-accent-ink);border-color:var(--custom-accent);box-shadow:0 3px 15px color-mix(in srgb,var(--custom-accent),transparent 65%)}
 html.has-custom-accent #dashboard .bottom button.active{background:color-mix(in srgb,var(--custom-accent),#111113 78%);color:color-mix(in srgb,var(--custom-accent),white 40%);box-shadow:inset 0 2px var(--custom-accent)}
 html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0 0 5px var(--custom-accent))}
@@ -576,7 +576,8 @@ html.has-next-battle-image #nextMatchArtwork>img,html.has-next-battle-image #nex
   align-self:center;
   overflow:hidden;
   background-position:center;
-  background-size:cover;
+  background-size:contain;
+  background-repeat:no-repeat;
 }
 .tournament-card>.banner .badge{max-width:calc(100% - 20px);overflow-wrap:anywhere}
 .tournament-card>.banner .badge.free{top:auto;bottom:10px;left:10px;right:auto}
