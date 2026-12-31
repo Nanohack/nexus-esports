@@ -545,3 +545,62 @@ html.has-custom-accent #dashboard .bottom button.active svg{filter:drop-shadow(0
 @keyframes nexus-toast-progress{to{transform:scaleX(0)}}@keyframes nexus-toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @media(max-width:520px){#dashboard header #nexusHeaderBell{width:39px;height:40px;min-height:40px}#consent.notification-overlay{right:8px;left:8px;width:auto}#consent.notification-overlay>.glass[aria-label="Notifications"]{max-height:calc(100dvh - var(--header) - 24px)}#consent.notification-overlay .nexus-notice-heading{padding:14px 12px}#consent.notification-overlay .nexus-notice-list{padding:0 10px}.nexus-live-toast{right:8px;width:calc(100% - 16px)}}
 @media(prefers-reduced-motion:reduce){.nexus-live-toast,.nexus-toast-progress{animation:none}}
+
+
+/* Nexus tournament cards: landscape artwork + compact information panel */
+.cards:has(> .tournament-card){
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));
+  align-items:stretch;
+}
+.tournament-card{
+  display:grid;
+  grid-template-columns:minmax(132px,36%) minmax(0,1fr);
+  min-height:230px;
+  align-self:stretch;
+}
+.tournament-card>.banner{
+  min-height:100%;
+  height:100%;
+  aspect-ratio:auto;
+  background-position:center;
+  background-size:cover;
+}
+.tournament-card>.tournament-content{
+  min-width:0;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+}
+.tournament-card .mode-chip{align-self:flex-start;margin-bottom:5px}
+.tournament-card .tournament-content h3{font-size:18px;line-height:1.25;margin:2px 0 6px}
+.tournament-card .match-date{margin:0 0 5px;font-size:11px}
+.tournament-card .registration-deadline{font-size:11px;margin:0 0 8px;color:#c9b98f}
+.tournament-card .registration-deadline.closed{color:#ff9c9c}
+.tournament-card .card-amounts{padding:8px 0;margin:0 0 8px;gap:8px}
+.tournament-card .card-amounts strong{font-size:16px}
+.tournament-card .tournament-prize-breakdown{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:2px 10px;
+  margin:0 0 8px;
+}
+.tournament-card .tournament-prize-breakdown>small{grid-column:1/-1;font-size:9px;letter-spacing:.08em;color:#d8bd7d}
+.tournament-card .tournament-prize-breakdown>p{font-size:10px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.tournament-card .tournament-content>.primary,
+.tournament-card .tournament-content>button{margin-top:auto;min-height:40px;padding:9px 12px}
+.tournament-card .stream-name{font-size:10px;margin:3px 0}
+@media(max-width:520px){
+  .cards:has(> .tournament-card){grid-template-columns:minmax(0,1fr);gap:12px}
+  .tournament-card{grid-template-columns:minmax(104px,34%) minmax(0,1fr);min-height:208px}
+  .tournament-card>.tournament-content{padding:11px 12px}
+  .tournament-card .tournament-content h3{font-size:16px}
+  .tournament-card .card-amounts strong{font-size:14px}
+  .tournament-card .tournament-prize-breakdown{grid-template-columns:1fr}
+  .tournament-card .tournament-prize-breakdown>small{grid-column:auto}
+  .tournament-card .tournament-prize-breakdown>p{font-size:9px}
+}
+@media(max-width:360px){
+  .tournament-card{grid-template-columns:96px minmax(0,1fr)}
+  .tournament-card>.tournament-content{padding:10px}
+}
