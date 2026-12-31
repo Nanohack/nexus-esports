@@ -556,7 +556,7 @@ html.has-next-battle-image #nextMatchArtwork>img,html.has-next-battle-image #nex
 @media(prefers-reduced-motion:reduce){.nexus-live-toast,.nexus-toast-progress{animation:none}}
 
 
-/* Nexus tournament cards: landscape artwork + compact information panel */
+/* Nexus tournament cards: consistent 3:4 portrait artwork + compact information panel */
 .cards:has(> .tournament-card){
   grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));
   align-items:stretch;
@@ -568,12 +568,17 @@ html.has-next-battle-image #nextMatchArtwork>img,html.has-next-battle-image #nex
   align-self:stretch;
 }
 .tournament-card>.banner{
-  min-height:100%;
-  height:100%;
-  aspect-ratio:auto;
+  width:100%;
+  min-height:0;
+  height:auto;
+  aspect-ratio:3/4;
+  align-self:center;
+  overflow:hidden;
   background-position:center;
   background-size:cover;
 }
+.tournament-card>.banner .badge{max-width:calc(100% - 20px);overflow-wrap:anywhere}
+.tournament-card>.banner .badge.free{top:auto;bottom:10px;left:10px;right:auto}
 .tournament-card>.tournament-content{
   min-width:0;
   padding:14px 16px;
