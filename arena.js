@@ -2,6 +2,32 @@
 let arenaAvailability = new Map(), arenaProfileState = null, arenaSelected = null, arenaVisitUser = null, arenaVisitDate = null;
 let arenaHomeFingerprint = "";
 let arenaDirectoryMode = "all", arenaDirectorySearch = "";
+let arenaProgressRealtimeChannel = null;
+let arenaProgressRealtimeUser = "";
+let arenaProgressRealtimeRefreshTimer = null;
+function arenaEnsureProgressRealtime(){
+  const userId=currentUser?.id;
+  if(!userId){
+    if(arenaProgressRealtimeChannel){db.removeChannel(arenaProgressRealtimeChannel);arenaProgressRealtimeChannel=null;arenaProgressRealtimeUser="";}
+    return;
+  }
+  if(arenaProgressRealtimeChannel&&arenaProgressRealtimeUser===userId)return;
+  if(arenaProgressRealtimeChannel)db.removeChannel(arenaProgressRealtimeChannel);
+  arenaProgressRealtimeUser=userId;
+  arenaProgressRealtimeChannel=db.channel("nexus-player-results-"+userId)
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"registrations",filter:"user_id=eq."+userId},()=>{
+      if(arenaProgressRealtimeRefreshTimer)clearTimeout(arenaProgressRealtimeRefreshTimer);
+      arenaProgressRealtimeRefreshTimer=setTimeout(()=>{
+        if(document.visibilityState==="hidden"||currentUser?.id!==userId)return;
+        const active=document.querySelector("#dashboard .page:not(.hidden)")?.id;
+        if(active==="home")arenaLoadHome(false);
+        if(active==="arenaPlayer")arenaLoadPlayer();
+        if(active==="leaderboard"&&typeof loadSeasonLeaderboard==="function")loadSeasonLeaderboard();
+      },350);
+    })
+    .subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("Player results realtime connection:",status);});
+}
+
 async function arenaCall(act,arg={}) {
   const {data,error}=await db.rpc("nexus_arena",{act,arg});
   if(error)throw error;return data;
@@ -39,6 +65,7 @@ function arenaProgress(parent,p,compact=false){
   if(!compact){const metrics=arenaElement("div","",parent,"arena-metrics");for(const [key,label] of [["played","Matches"],["wins","Wins"],["kills","Kills"],["points","Points"]]){const metric=arenaElement("div","",metrics);arenaElement("strong",String(s[key]||0),metric);arenaElement("small",label,metric);}}
 }
 async function arenaLoadHome(recordVisit=false){
+  arenaEnsureProgressRealtime();
   const root=document.getElementById("arenaHome");if(!root||!currentUser)return;
   const id=currentUser.id;
   try{
@@ -55,6 +82,7 @@ async function arenaLoadHome(recordVisit=false){
   }catch(e){root.textContent="Player progression temporarily unavailable.";console.warn(e.message);}
 }
 async function arenaLoadPlayer(){
+  arenaEnsureProgressRealtime();
   const root=document.getElementById("arenaPlayerContent");if(!root||!currentUser)return;
   const id=currentUser.id;root.textContent="Loading player hub…";
   try{
