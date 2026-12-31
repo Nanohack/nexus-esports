@@ -637,6 +637,14 @@ function tournamentCard(t, register) {
     const metric = make("div", "", amounts, type);
     make("small", label, metric); make("strong", money(value), metric);
   }
+  const prizeConfig = t.prize_structure || {first:1500,second:500,third_type:"entry_fee_refund",third_amount:0};
+  const prizeNote = make("div", "", content, "tournament-prize-breakdown");
+  make("small", "WINNER REWARDS", prizeNote);
+  make("p", "🥇 1st: " + money(prizeConfig.first ?? 1500), prizeNote);
+  make("p", "🥈 2nd: " + money(prizeConfig.second ?? 500), prizeNote);
+  make("p", prizeConfig.third_type === "cash"
+    ? "🥉 3rd: " + money(prizeConfig.third_amount || 0)
+    : "🥉 3rd: Entry fee refund (" + money(t.entry_fee || 0) + ")", prizeNote);
   const tiktok = (t.tiktok_id || "").trim().replace(/^@/, "");
   if (tiktok && t.status !== "ended") {
     make("p", "TikTok: @" + tiktok, content, "stream-name");
