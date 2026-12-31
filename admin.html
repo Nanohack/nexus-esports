@@ -381,7 +381,7 @@ async function load() {
   const requestedPage=paymentPage;
   paymentRows=[];
   $("list").textContent="Loading entries…";
-  let query=db.from("registrations").select("*, tournaments(name)").eq("admin_hidden",false).order("created_at",{ascending:false}).order("id").range(paymentPage*PAGE,paymentPage*PAGE+PAGE-1);
+  let query=db.from("registrations").select("*, tournaments(name,entry_fee,prize_structure)").eq("admin_hidden",false).order("created_at",{ascending:false}).order("id").range(paymentPage*PAGE,paymentPage*PAGE+PAGE-1);
   if($("payStatus").value)query=query.eq("status",$("payStatus").value);
   const {data,error}=await query;
   if(version!==paymentLoadVersion)return;
@@ -438,6 +438,19 @@ function renderPayments(rows) {
 
     if (r.status === "approved") {
       const resultForm=el("div","",card);resultForm.className="entry-results";
+      if (r.position === 3 && r.refund_status === "pending") {
+        const refund = el("p", "Entry-fee refund pending · " + money(r.prize_won || r.tournaments?.entry_fee || 0), card);
+        refund.className = "entry-status status-pending";
+        el("button", "Mark entry-fee refund paid", controls).onclick = async () => {
+          if (!confirm("Confirm that you have sent the entry-fee refund to this player?")) return;
+          const { error } = await db.from("registrations").update({refund_status:"paid"}).eq("id",r.id);
+          if (error) return alert(error.message);
+          alert("Refund marked as paid. Make sure the actual transfer has been sent.");
+          await load();
+        };
+      } else if (r.position === 3 && r.refund_status === "paid") {
+        el("p", "Entry-fee refund marked paid · " + money(r.prize_won || 0), card);
+      }
       const inputs = ["position", "kills", "points", "prize_won"].map(key => {
         const item=el("div","",resultForm);
         el("label", key.replace("_", " "), item);
@@ -449,8 +462,22 @@ function renderPayments(rows) {
       card.appendChild(controls); // Keep actions below the result fields.
       el("button", "Save Result", controls).onclick = async () => {
         const row = Object.fromEntries(inputs.map(([k, i]) => [k, i.value === "" ? null : Number(i.value)]));
+        const config = r.tournaments?.prize_structure || {first:1500,second:500,third_type:"entry_fee_refund",third_amount:0};
+        const position = Number(row.position);
+        if (position === 1) row.prize_won = Number(config.first ?? 1500);
+        else if (position === 2) row.prize_won = Number(config.second ?? 500);
+        else if (position === 3 && config.third_type === "entry_fee_refund") {
+          row.prize_won = Number(r.tournaments?.entry_fee || 0);
+          row.refund_status = "pending";
+        } else if (position === 3 && config.third_type === "cash") {
+          row.prize_won = Number(config.third_amount || 0);
+          row.refund_status = "not_applicable";
+        } else row.refund_status = "not_applicable";
         const { error } = await db.from("registrations").update(row).eq("id", r.id);
-        alert(error ? error.message : "Result saved. A phone and website notification will be queued if the result changed.");
+        if (error) return alert(error.message);
+        if (position === 3 && config.third_type === "entry_fee_refund") {
+          alert("3rd place saved. Entry-fee refund of " + money(row.prize_won) + " is PENDING. Send it manually via your payment service, then mark it paid.");
+        } else alert("Result and configured prize saved.");
       };
     }
     if (r.status !== "pending" && !archived) return;
@@ -564,7 +591,17 @@ async function loadTours() {
     ["Solo", "Duo", "Squad", "Clash Squad"].forEach(m => el("option", m, mode));
     mode.value = t.mode || "Squad";
     const fee = field(card, "Entry fee", t.entry_fee ?? 250, "number");
-    const prize = field(card, "Prize", t.prize ?? 0, "number");
+    const prize = field(card, "Prize pool (legacy display)", t.prize ?? 0, "number");
+    const prizeConfig = t.prize_structure || {first:1500,second:500,third_type:"entry_fee_refund",third_amount:0};
+    const firstPrize = field(card, "1st place prize (PKR)", prizeConfig.first ?? 1500, "number");
+    const secondPrize = field(card, "2nd place prize (PKR)", prizeConfig.second ?? 500, "number");
+    el("label", "3rd place reward", card);
+    const thirdType = el("select", "", card);
+    [["entry_fee_refund","Refund entry fee (no extra cash)"],["cash","Cash prize"]].forEach(([v,label]) => { const option=el("option",label,thirdType); option.value=v; });
+    thirdType.value = prizeConfig.third_type || "entry_fee_refund";
+    const thirdAmount = field(card, "3rd place cash prize (PKR; used only for cash)", prizeConfig.third_amount ?? 0, "number");
+    thirdAmount.disabled = thirdType.value !== "cash";
+    thirdType.onchange = () => { thirdAmount.disabled = thirdType.value !== "cash"; };
     const d = t.match_date ? new Date(t.match_date) : null;
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
     const date = field(card, "Date", local, "datetime-local");
@@ -576,8 +613,11 @@ async function loadTours() {
     save.onclick = async () => {
       if (tournamentMutationBusy) return;
       if (!name.value.trim() || !date.value) return alert("Enter name and date.");
+      const prizeValues = [firstPrize.value, secondPrize.value, thirdAmount.value].map(Number);
+      if (prizeValues.some(value => !Number.isFinite(value) || value < 0) || !Number.isFinite(Number(fee.value)) || Number(fee.value) < 0) return alert("Prize and entry fee amounts must be zero or greater.");
       const row = { name: name.value, mode: mode.value, entry_fee: Number(fee.value),
-        prize: Number(prize.value), match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim(), image_url: imageUrl.value.trim() || null };
+        prize: Number(prize.value), prize_structure: { first: Number(firstPrize.value), second: Number(secondPrize.value), third_type: thirdType.value, third_amount: Number(thirdAmount.value) },
+        match_date: new Date(date.value).toISOString(), tiktok_id: tiktok.value.trim(), image_url: imageUrl.value.trim() || null };
       const image = picture.files[0];
       if (image && !checkImage(image)) return;
       tournamentMutationBusy = true;
