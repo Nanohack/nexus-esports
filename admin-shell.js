@@ -1,6 +1,6 @@
 /* Responsive admin navigation. The existing Supabase admin gate remains in admin.html. */
 (function (root) {
-  let initialized = false, opened = false, mobile;
+  let initialized = false, opened = false, mobile, opener;
   const byId = id => document.getElementById(id);
   function setOpen(value, focus = true) {
     opened = Boolean(value && mobile?.matches);
@@ -8,11 +8,12 @@
     nav.classList.toggle("drawer-open", opened);
     byId("adminBackdrop").hidden = !opened;
     button.setAttribute("aria-expanded", String(opened));
+    byId("adminMoreButton")?.setAttribute("aria-expanded", String(opened));
     document.body.classList.toggle("admin-drawer-open", opened);
     nav.inert = mobile.matches && !opened;
     main.inert = opened;
     if (opened && focus) byId("adminNavClose").focus();
-    if (!opened && focus && mobile.matches) button.focus();
+    if (!opened && focus && mobile.matches) (opener || button).focus();
   }
   function filter() {
     const key = byId("adminNavSearch").value.trim().toLowerCase();
@@ -32,7 +33,8 @@
     if (initialized) return;
     initialized = true;
     mobile = window.matchMedia("(max-width: 900px)");
-    byId("adminMenuButton").addEventListener("click", () => setOpen(!opened));
+    byId("adminMenuButton").addEventListener("click", () => { opener = byId("adminMenuButton"); setOpen(!opened); });
+    byId("adminMoreButton")?.addEventListener("click", () => { opener = byId("adminMoreButton"); setOpen(!opened); });
     byId("adminNavClose").addEventListener("click", () => setOpen(false));
     byId("adminBackdrop").addEventListener("click", () => setOpen(false));
     byId("adminNavSearch").addEventListener("input", filter);

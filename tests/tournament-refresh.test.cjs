@@ -28,6 +28,11 @@ async function adminTest(){
  requests[1].resolve({data:[fresh,archived]});await second;
  requests[0].resolve({data:[old]});await first;
  assert.deepEqual(root.children.filter(c=>c.tag==='card').map(c=>c.textContent),['New cup','New Tournament']);
+ const existing=root.children.find(c=>c.tag==='card'&&c.textContent==='New cup');
+ const editor=existing.children.find(c=>c.tag==='details');
+ assert(editor&&!editor.open);assert(editor.children.some(c=>c.textContent==='Edit tournament & room controls'));
+ assert(editor.children.some(c=>c.textContent==='Save'));assert(editor.children.some(c=>c.textContent==='Room ID Scheduler'));
+ assert(root.children.find(c=>c.tag==='card'&&c.textContent==='New Tournament').hidden);
  // Confirm deletion and immediately create a new same-time match, with an old list response in flight.
  const inflight=ctx.loadTours();
  const remove=ctx.deleteTour('old',node(),node());
@@ -38,7 +43,7 @@ async function adminTest(){
  assert.deepEqual(root.children.filter(c=>c.tag==='card').map(c=>c.textContent),['New Tournament']);
  const newCard=root.children.find(c=>c.tag==='card');
  newCard.children.find(c=>c.textContent==='Name').value='New cup';
- newCard.children.find(c=>c.textContent==='Date').value=future.slice(0,-1);
+ newCard.children.find(c=>c.textContent==='Match date & time').value=future.slice(0,-1);
  const save=newCard.children.find(c=>c.tag==='button'&&c.textContent==='Save');
  const creating=save.onclick();
  await new Promise(setImmediate);

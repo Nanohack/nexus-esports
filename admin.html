@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="admin.css?v=20261228-command">
+<link rel="stylesheet" href="admin.css?v=20261231-gold-console">
 
 </head>
 <body>
@@ -22,36 +22,44 @@
     <label class="admin-nav-search"><span>Find a section</span><input id="adminNavSearch" type="search" placeholder="Search menu…" autocomplete="off"></label>
     <nav aria-label="Admin sections">
       <div class="admin-nav-group"><p>Overview</p>
-        <button data-tab="dash" class="active"><span aria-hidden="true">◫</span> Dashboard</button>
-        <button data-tab="reports"><span aria-hidden="true">▥</span> Reports</button>
-        <button data-tab="activity"><span aria-hidden="true">◴</span> Admin activity</button>
+        <button data-tab="dash" class="active"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span> Dashboard</button>
+        <button data-tab="reports"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 16v-4m5 4V7m5 9v-7"/></svg></span> Reports</button>
+        <button data-tab="activity"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span> Admin activity</button>
       </div>
       <div class="admin-nav-group"><p>Competition</p>
-        <button data-tab="tour"><span aria-hidden="true">◈</span> Tournaments</button>
-        <button data-tab="arena"><span aria-hidden="true">✦</span> Arena controls</button>
-        <button data-tab="win"><span aria-hidden="true">♜</span> Winners &amp; results</button>
-        <button data-tab="pay"><span aria-hidden="true">▤</span> Payments</button>
+        <button data-tab="tour"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a5 5 0 0 0 4 5m10-7h4v2a5 5 0 0 1-4 5"/></svg></span> Tournaments</button>
+        <button data-tab="arena"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l3 8a2 2 0 0 1-3 2l-3-3H9l-3 3a2 2 0 0 1-3-2zM9 9v4m-2-2h4m5-1h.01m2 2h.01"/></svg></span> Arena controls</button>
+        <button data-tab="win"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="m8 12-2 9 6-3 6 3-2-9"/></svg></span> Winners &amp; results</button>
+        <button data-tab="pay"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg></span> Payments</button>
       </div>
       <div class="admin-nav-group"><p>Community</p>
-        <button data-tab="players"><span aria-hidden="true">◎</span> Players</button>
-        <button data-tab="support"><span aria-hidden="true">✉</span> Support tickets</button>
-        <button data-tab="announce"><span aria-hidden="true">◉</span> Announcements</button>
-        <button data-tab="scheduler"><span aria-hidden="true">◷</span> Notification scheduler</button>
+        <button data-tab="players"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg></span> Players</button>
+        <button data-tab="support"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5zM8 11h8m-8 4h5"/></svg></span> Support tickets</button>
+        <button data-tab="announce"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 13-5v12L3 14zm5 5 2 5h3l-1-4m7-9 2-2m-2 12 2 2"/></svg></span> Announcements</button>
+        <button data-tab="scheduler"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v3l2 1"/></svg></span> Notification scheduler</button>
       </div>
       <div class="admin-nav-group"><p>Website</p>
-        <button data-tab="appearance"><span aria-hidden="true">◈</span> Website appearance</button>
-        <button data-tab="ads"><span aria-hidden="true">▣</span> Ads &amp; sponsors</button>
-        <button data-tab="media"><span aria-hidden="true">▧</span> Media library</button>
-        <button data-tab="set"><span aria-hidden="true">✎</span> Content &amp; settings</button>
+        <button data-tab="appearance"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 3 4-5 5 6"/></svg></span> Website appearance</button>
+        <button data-tab="ads"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 13-5v16L3 15zm13 1h2a3 3 0 0 1 0 6h-2M7 16l2 5"/></svg></span> Ads &amp; sponsors</button>
+        <button data-tab="media"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 6V4h10v2m-14 9 5-4 4 3 4-4 5 5"/></svg></span> Media library</button>
+        <button data-tab="set"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></span> Content &amp; settings</button>
       </div>
       <p id="adminNavEmpty" hidden>No matching sections.</p>
     </nav>
     <div class="nav-bottom"><a href="/" target="_blank" rel="noopener">↗ Visit website</a><button id="logout">Sign out</button></div>
   </aside>
   <main id="adminMain">
-    <header class="top"><button id="adminMenuButton" type="button" aria-controls="adminNav" aria-expanded="false" aria-label="Open admin menu"><span aria-hidden="true">☰</span><span>Menu</span></button><div class="admin-page-heading"><small>NEXUS CONTROL CENTER</small><h1 id="pageTitle" tabindex="-1">Dashboard</h1></div><div class="admin-account"><span class="admin-account-icon" aria-hidden="true">N</span><div><small>Admin account</small><span id="adminName"></span></div></div></header>
+    <header class="top"><button id="adminMenuButton" type="button" aria-controls="adminNav" aria-expanded="false" aria-label="Open admin menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="admin-page-heading"><small>NEXUS ESPORTS · ADMIN</small><h1 id="pageTitle" tabindex="-1">Dashboard</h1></div><div class="admin-header-actions"><button class="admin-alert-button" data-tab="scheduler" aria-label="Notification scheduler" title="Notification scheduler"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8m-8 12h4"/></svg></button><div class="admin-account"><span class="admin-account-icon" aria-hidden="true">A</span><div><small>Administrator</small><span id="adminName"></span></div></div></div></header>
     <p id="feedback" role="status"></p>
-    <section id="dash" class="tab"><div id="metrics" class="metrics"></div><div class="card"><h2>Admin phone alerts</h2><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><button id="enableAdminPush" type="button">Enable phone notifications</button> <button id="testAdminPush" type="button">Send test notification</button><p id="adminPushTestStatus" role="status"></p></div><div class="card admin-quick-card"><h2>Quick actions</h2><div class="admin-quick-grid"><button data-tab="tour"><span aria-hidden="true">◈</span><strong>Tournaments</strong><small>Create &amp; manage matches</small></button><button data-tab="arena"><span aria-hidden="true">✦</span><strong>Arena controls</strong><small>Brackets &amp; feedback</small></button><button data-tab="pay"><span aria-hidden="true">▤</span><strong>Review payments</strong><small>Player registrations</small></button><button data-tab="support"><span aria-hidden="true">✉</span><strong>Support inbox</strong><small>Reply to players</small></button><button data-tab="appearance"><span aria-hidden="true">◈</span><strong>Website design</strong><small>Images &amp; theme</small></button><button data-tab="announce"><span aria-hidden="true">◉</span><strong>Announcements</strong><small>Publish updates</small></button><button data-tab="scheduler"><span aria-hidden="true">◷</span><strong>Schedule alerts</strong><small>Player notifications</small></button><button data-tab="set"><span aria-hidden="true">✎</span><strong>Content settings</strong><small>Manage website</small></button></div></div></section>
+    <section id="dash" class="tab">
+      <div class="admin-welcome"><div><h2>Welcome back, Admin.</h2><p>Manage your tournaments, registrations and community.</p></div><button class="admin-primary" data-tab="tour" data-create-tournament><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>New tournament</span></button></div>
+      <div id="metrics" class="metrics" aria-live="polite"><p>Loading dashboard…</p></div>
+      <div class="admin-dashboard-grid">
+        <section class="card admin-quick-card"><div class="admin-section-head"><h2>Quick actions</h2></div><div class="admin-quick-grid"><button data-tab="tour" data-create-tournament><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>Create tournament</strong><small>Schedule a new match</small></button><button data-tab="pay"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg></span><strong>Review payments</strong><small>Verify registrations</small></button><button data-tab="players"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg></span><strong>Manage players</strong><small>Find player accounts</small></button><button data-tab="appearance"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 3 4-5 5 6"/></svg></span><strong>Website appearance</strong><small>Upload images & theme</small></button><button data-tab="arena"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l3 8a2 2 0 0 1-3 2l-3-3H9l-3 3a2 2 0 0 1-3-2zM9 9v4m-2-2h4m5-1h.01m2 2h.01"/></svg></span><strong>Arena controls</strong><small>Brackets & check-in</small></button><button data-tab="support"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5zM8 11h8m-8 4h5"/></svg></span><strong>Support inbox</strong><small>Reply to players</small></button><button data-tab="announce"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 13-5v12L3 14zm5 5 2 5h3l-1-4m7-9 2-2m-2 12 2 2"/></svg></span><strong>Announcements</strong><small>Publish updates</small></button><button data-tab="set"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></span><strong>Settings</strong><small>Manage website content</small></button></div></section>
+        <section class="card admin-recent-card"><div class="admin-section-head"><h2>Recent registrations</h2><button class="admin-text-button" data-tab="pay">View all</button></div><div id="adminRecentEntries" aria-live="polite"><p>Loading registrations…</p></div></section>
+        <section class="card admin-phone-card"><div class="admin-section-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8m-8 12h4"/></svg> Phone alerts</h2></div><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><div class="admin-phone-actions"><button id="enableAdminPush" type="button">Enable phone notifications</button><button id="testAdminPush" type="button">Send test notification</button></div><p id="adminPushTestStatus" role="status"></p></section>
+      </div>
+    </section>
     <section id="pay" class="tab hidden"><div class="toolbar"><input id="paySearch" placeholder="Search player, email, tournament or WhatsApp" aria-label="Search payments"><select id="payStatus" aria-label="Payment status"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option></select><button id="payReload">Refresh</button></div><div id="list"></div><div class="actions"><button id="payPrev">Previous</button><button id="payNext">Next</button></div></section>
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="arena" class="tab hidden"><div id="arenaAdminContent"></div></section>
@@ -66,10 +74,11 @@
     <section id="reports" class="tab hidden"><div id="reportsContent"></div></section>
     <section id="activity" class="tab hidden"><div id="activityContent"></div></section>
     <section id="set" class="tab hidden"><div id="sets"></div></section>
+    <nav class="admin-mobile-nav" aria-label="Quick admin navigation"><button type="button" data-tab="dash" class="active" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Home</span></button><button type="button" data-tab="tour"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a5 5 0 0 0 4 5m10-7h4v2a5 5 0 0 1-4 5"/></svg><span>Events</span></button><button type="button" data-tab="players"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg><span>Players</span></button><button type="button" data-tab="pay"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg><span>Payments</span></button><button id="adminMoreButton" type="button" aria-label="Open all admin sections" aria-controls="adminNav" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button></nav>
   </main>
 </div>
 <script src="arena-admin.js?v=1"></script>
-<script src="admin-shell.js?v=1"></script>
+<script src="admin-shell.js?v=20261231-gold-console"></script>
 <script src="account-vault.js?v=20261230-account-switch"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -216,15 +225,45 @@ async function enableAdminPush() {
   } finally { button.disabled = false; }
 }
 
+let dashboardLoadVersion = 0;
 async function loadDashboard() {
-  $("metrics").textContent = "Loading…";
-  const {data,error} = await db.rpc("cms_dashboard");
-  $("metrics").textContent = "";
-  if(error) return feedback(error.message);
-  const labels = [["Players",data.players],["Non-deleted tournaments",data.tournaments],["Pending payments",data.pending],["Approved registrations",data.approved],["Estimated approved entry fees (PKR)",data.approved_fees]];
-  for (const [label,value] of labels) {
-    const item = el("div","",$("metrics")); item.className="metric";
-    el("span",label,item); el("strong",Number(value || 0).toLocaleString("en-PK"),item);
+  const version=++dashboardLoadVersion, metrics=$("metrics"), recent=$("adminRecentEntries");
+  metrics.textContent = "Loading dashboard…";
+  recent.textContent = "Loading registrations…";
+  const now=Date.now(), nowIso=new Date(now).toISOString(), liveStart=new Date(now-3600000).toISOString();
+  // All dashboard reads use the existing admin session and database access policies.
+  const [base, live, entries] = await Promise.allSettled([
+    db.rpc("cms_dashboard"),
+    db.from("tournaments").select("id",{count:"exact",head:true}).eq("deleted",false).lte("match_date",nowIso).gt("match_date",liveStart),
+    db.from("registrations").select("team_name,status,created_at,tournaments(name)").eq("admin_hidden",false).order("created_at",{ascending:false}).order("id").limit(5)
+  ]);
+  if(version!==dashboardLoadVersion || currentAdminTab!=="dash")return;
+  metrics.replaceChildren();
+  const data=base.status==="fulfilled"&&!base.value.error?base.value.data:null;
+  const liveCount=live.status==="fulfilled"&&!live.value.error?live.value.count:null;
+  const fields=[
+    ["Total players",data?.players,"◎"],["Tournaments",data?.tournaments,"◈"],["Pending payments",data?.pending,"▤"],["Live matches",liveCount,"●"],
+    ["Approved registrations",data?.approved,"✓"],["Estimated approved entry fees (PKR)",data?.approved_fees,"₨"]
+  ];
+  for(const [label,value,symbol] of fields){
+    const item=el("div","",metrics);item.className="metric";
+    const ico=el("i",symbol,item);ico.className="admin-metric-icon";ico.setAttribute("aria-hidden","true");
+    el("strong",value==null?"—":Number(value).toLocaleString("en-PK"),item);
+    el("span",label,item);
+  }
+  if(!data)feedback("Dashboard totals could not be loaded. Please refresh.");
+  recent.replaceChildren();
+  if(entries.status!=="fulfilled"||entries.value.error){el("p","Recent registrations could not be loaded.",recent);return}
+  const rows=entries.value.data||[];
+  if(!rows.length){el("p","No registrations yet.",recent);return}
+  for(const row of rows){
+    const item=el("div","",recent);item.className="admin-recent-row";
+    const avatar=el("span",(row.team_name||"P").trim().slice(0,1).toUpperCase()||"P",item);avatar.className="admin-recent-avatar";avatar.setAttribute("aria-hidden","true");
+    const info=el("div","",item);info.className="admin-recent-copy";
+    el("strong",row.team_name||"Player registration",info);el("small",row.tournaments?.name||"Tournament",info);
+    const status=String(row.status||"unknown").toLowerCase();
+    const badge=el("span",status.charAt(0).toUpperCase()+status.slice(1),item);
+    badge.className="entry-status "+(["pending","approved","rejected"].includes(status)?"status-"+status:"");
   }
 }
 let adminUserId = null;
@@ -562,6 +601,7 @@ function adminMatchPhase(date, release) {
 }
 let tournamentListVersion = 0;
 let tournamentMutationBusy = false;
+const expandedTournamentEditors = new Set();
 async function loadTours() {
   if (tournamentMutationBusy) return;
   const version = ++tournamentListVersion;
@@ -576,7 +616,7 @@ async function loadTours() {
   const data = (tourResult.data || []).filter(t => t.deleted === false);
   $("tours").replaceChildren();
   if (roomError) feedback("Room publishing unavailable: apply the match rooms SQL migration.");
-  const create = el("button", "➕ Create Tournament", $("tours"));
+  const create = el("button", "+ Create Tournament", $("tours"));create.id="adminCreateTournament";create.className="admin-primary";
   [...data, {}].forEach(t => {
     const card = box("tours", t.id ? t.name : "New Tournament");
     if (!t.id) {
@@ -586,34 +626,44 @@ async function loadTours() {
         card.scrollIntoView({ behavior: "smooth" });
       };
     }
-    const name = field(card, "Name", t.name);
-    el("label", "Mode", card);
-    const mode = el("select", "", card);
+    card.className += " admin-tournament-card";
+    let form=card;
+    if(t.id){
+      const overview=el("p",[t.mode||"Tournament",formatRoomTime(t.match_date),"Entry: PKR "+Number(t.entry_fee||0).toLocaleString("en-PK")].join(" · "),card);
+      overview.className="admin-tournament-meta";
+      form=el("details","",card);form.className="admin-tournament-editor";
+      form.open=expandedTournamentEditors.has(t.id);
+      form.ontoggle=()=>form.open?expandedTournamentEditors.add(t.id):expandedTournamentEditors.delete(t.id);
+      el("summary","Edit tournament & room controls",form);
+    }
+    const name = field(form, "Name", t.name);
+    el("label", "Mode", form);
+    const mode = el("select", "", form);
     ["Solo", "Duo", "Squad", "Clash Squad"].forEach(m => el("option", m, mode));
     mode.value = t.mode || "Squad";
-    const fee = field(card, "Entry fee", t.entry_fee ?? 250, "number");
-    const prize = field(card, "Prize pool (legacy display)", t.prize ?? 0, "number");
+    const fee = field(form, "Entry fee", t.entry_fee ?? 250, "number");
+    const prize = field(form, "Prize pool (legacy display)", t.prize ?? 0, "number");
     const prizeConfig = t.prize_structure || {first:1500,second:500,third_type:"entry_fee_refund",third_amount:0};
-    const firstPrize = field(card, "1st place prize (PKR)", prizeConfig.first ?? 1500, "number");
-    const secondPrize = field(card, "2nd place prize (PKR)", prizeConfig.second ?? 500, "number");
-    el("label", "3rd place reward", card);
-    const thirdType = el("select", "", card);
+    const firstPrize = field(form, "1st place prize (PKR)", prizeConfig.first ?? 1500, "number");
+    const secondPrize = field(form, "2nd place prize (PKR)", prizeConfig.second ?? 500, "number");
+    el("label", "3rd place reward", form);
+    const thirdType = el("select", "", form);
     [["entry_fee_refund","Refund entry fee (no extra cash)"],["cash","Cash prize"]].forEach(([v,label]) => { const option=el("option",label,thirdType); option.value=v; });
     thirdType.value = prizeConfig.third_type || "entry_fee_refund";
-    const thirdAmount = field(card, "3rd place cash prize (PKR; used only for cash)", prizeConfig.third_amount ?? 0, "number");
+    const thirdAmount = field(form, "3rd place cash prize (PKR; used only for cash)", prizeConfig.third_amount ?? 0, "number");
     thirdAmount.disabled = thirdType.value !== "cash";
     thirdType.onchange = () => { thirdAmount.disabled = thirdType.value !== "cash"; };
     const d = t.match_date ? new Date(t.match_date) : null;
     const local = d ? new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-    const date = field(card, "Match date & time", local, "datetime-local");
+    const date = field(form, "Match date & time", local, "datetime-local");
     const deadlineDate = t.registration_deadline_at ? new Date(t.registration_deadline_at) : null;
     const deadlineLocal = deadlineDate ? new Date(deadlineDate - deadlineDate.getTimezoneOffset() * 60000).toISOString().slice(0,16) : "";
-    const entryDeadline = field(card, "Entries close at (optional; defaults to match time)", deadlineLocal, "datetime-local");
-    const tiktok = field(card, "TikTok ID (live)", t.tiktok_id);
-    const imageUrl = field(card, "Card image URL (optional)", t.image_url);
-    const picture = field(card, "Upload card image", "", "file");
+    const entryDeadline = field(form, "Entries close at (optional; defaults to match time)", deadlineLocal, "datetime-local");
+    const tiktok = field(form, "TikTok ID (live)", t.tiktok_id);
+    const imageUrl = field(form, "Card image URL (optional)", t.image_url);
+    const picture = field(form, "Upload card image", "", "file");
     picture.accept = "image/*";
-    const save = el("button", "Save", card);
+    const save = el("button", "Save", form);save.className="admin-primary";
     save.onclick = async () => {
       if (tournamentMutationBusy) return;
       if (!name.value.trim() || !date.value) return alert("Enter name and match date.");
@@ -662,31 +712,31 @@ async function loadTours() {
       }
     };
     if (t.id) {
-      const link = field(card, "WhatsApp group link (approved players only)",
+      const link = field(form, "WhatsApp group link (approved players only)",
         (links || []).find(l => l.tournament_id === t.id)?.link);
-      el("button", "Save Group Link", card).onclick = () => {
+      el("button", "Save Group Link", form).onclick = () => {
         const value = link.value.trim();
         if (!value.startsWith("https://chat.whatsapp.com/")) return alert("Paste a WhatsApp group invite link.");
         run(db.from("group_links").upsert({ tournament_id: t.id, link: value }), loadTours);
       };
       const room = (rooms || []).find(r => r.tournament_id === t.id);
-    if (t.id) {const phase=el("p", "Match status: " + adminMatchPhase(t.match_date, room?.published_at), card);phase.dataset.matchStatus=t.match_date;phase.dataset.roomRelease=room?.published_at||"";}
+    if (t.id) {const phase=el("p", "Match status: " + adminMatchPhase(t.match_date, room?.published_at), form);phase.dataset.matchStatus=t.match_date;phase.dataset.roomRelease=room?.published_at||"";}
       const scheduled = room && Date.parse(room.published_at) > Date.now();
-      el("h3", "Room ID Scheduler", card);
-      el("p", "Save private room credentials now and release them automatically to approved players at the selected Pakistan time.", card);
-      const roomId = field(card, "Room ID", room?.room_id);
-      const password = field(card, "Room password", room?.room_password);
+      el("h3", "Room ID Scheduler", form);
+      el("p", "Save private room credentials now and release them automatically to approved players at the selected Pakistan time.", form);
+      const roomId = field(form, "Room ID", room?.room_id);
+      const password = field(form, "Room password", room?.room_password);
       roomId.maxLength = password.maxLength = 100;
       password.autocomplete = "off";
-      const status = el("p", room ? (scheduled ? "Scheduled for " : "Published at ") + formatRoomTime(room.published_at) : "Not scheduled", card);
+      const status = el("p", room ? (scheduled ? "Scheduled for " : "Published at ") + formatRoomTime(room.published_at) : "Not scheduled", form);
       status.setAttribute("role", "status");
-      const release = field(card, "Release date & time (PKT)", roomTimeInput(scheduled ? room.published_at : Math.max(Date.now()+60000,Date.parse(t.match_date)-10*60000)), "datetime-local");
-      const presets = el("div", "", card); presets.className = "item-actions";
+      const release = field(form, "Release date & time (PKT)", roomTimeInput(scheduled ? room.published_at : Math.max(Date.now()+60000,Date.parse(t.match_date)-10*60000)), "datetime-local");
+      const presets = el("div", "", form); presets.className = "item-actions";
       [-30, -15, -10, -5, 5, 10, 15, 30].forEach(minutes => {
         const preset = el("button", Math.abs(minutes) + " min " + (minutes < 0 ? "before" : "after") + " match", presets);
         preset.onclick = () => { release.value = roomTimeInput(Date.parse(t.match_date) + minutes * 60000); };
       });
-      const actions = el("div", "", card); actions.className = "item-actions";
+      const actions = el("div", "", form); actions.className = "item-actions";
       const schedule = el("button", scheduled ? "Update schedule" : "Save schedule", actions);
       const publish = el("button", "Publish now & notify", actions);
       const cancel = scheduled ? el("button", "Cancel schedule", actions) : null;
@@ -742,8 +792,8 @@ async function loadTours() {
         } catch (e) { alert(e.message || "Could not cancel schedule."); }
         finally { setBusy(false); }
       };
-      el("small", "Scheduled releases update the website and queue phone notifications automatically for approved players. Save any match date edits before scheduling.", card);
-      const remove = el("button", "Delete", card);
+      el("small", "Scheduled releases update the website and queue phone notifications automatically for approved players. Save any match date edits before scheduling.", form);
+      const remove = el("button", "Delete", form);remove.className="danger";
       remove.onclick = () => deleteTour(t.id, remove, card);
     }
   });
@@ -1156,10 +1206,12 @@ function openTab(tab) {
   if (window.NexusAdminShell) window.NexusAdminShell.navigate();
   feedback(""); $("pageTitle").textContent=titles[tab];
   document.querySelectorAll(".tab").forEach(section=>section.classList.toggle("hidden",section.id!==tab));
-  document.querySelectorAll(".nav [data-tab]").forEach(button=>{button.classList.toggle("active",button.dataset.tab===tab);button.setAttribute("aria-current",button.dataset.tab===tab?"page":"false")});
-  Promise.resolve(loaders[tab]()).catch(e=>feedback(e.message));
+  document.querySelectorAll(".nav [data-tab], .admin-mobile-nav [data-tab]").forEach(button=>{button.classList.toggle("active",button.dataset.tab===tab);button.setAttribute("aria-current",button.dataset.tab===tab?"page":"false")});
+  $("adminMoreButton")?.classList.toggle("active",!["dash","tour","players","pay"].includes(tab));
+  window.scrollTo(0,0);
+  return Promise.resolve(loaders[tab]()).catch(e=>feedback(e.message));
 }
-document.querySelectorAll("[data-tab]").forEach(button=>button.onclick=()=>openTab(button.dataset.tab));
+document.querySelectorAll("[data-tab]").forEach(button=>button.onclick=async()=>{await openTab(button.dataset.tab);if(button.hasAttribute("data-create-tournament")&&currentAdminTab==="tour")$("adminCreateTournament")?.click();});
 $("logout").onclick=async()=>{const {data}=await db.auth.getSession();try{if(data?.session?.user?.id)await window.NexusAccountVault?.remove(data.session.user.id);}catch{alert("Device storage could not be cleared; clear this site’s browser data if you share this device.");}const {error}=await db.auth.signOut({scope:"local"}); if(error)return feedback(error.message);location.href="/"};
 db.auth.onAuthStateChange((event,session)=>{if(session)window.NexusAccountVault?.sync(session).catch(()=>{});if(event==="SIGNED_OUT")location.href="/"});
 async function init() {
@@ -1177,7 +1229,7 @@ async function init() {
   $("gate").hidden = true;
   $("panel").hidden = false;
   window.NexusAdminShell?.init();
-  $("adminName").textContent = data.session.user.email || "Administrator";
+  $("adminName").textContent = data.session.user.email || "Administrator";$("adminName").title=$("adminName").textContent;
   $("enableAdminPush").onclick = enableAdminPush;
   $("testAdminPush").onclick = async () => {
     const button=$("testAdminPush"),status=$("adminPushTestStatus");button.disabled=true;status.textContent="Sending test…";

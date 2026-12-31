@@ -9,7 +9,7 @@ assert.match(css,/\.layout>main\{min-width:0;width:100%/);
 assert.match(html,/db\.rpc\("is_admin"\)[\s\S]*Access denied\.[\s\S]*\$\("panel"\)\.hidden = false;\s*window\.NexusAdminShell\?\.init\(\)/);
 let focused, scroll=0;const nodes={};
 function node(id,text=""){const classes=new Set();return nodes[id]={id,textContent:text,hidden:false,inert:false,value:"",events:{},classList:{toggle(k,v){v?classes.add(k):classes.delete(k)},contains:k=>classes.has(k)},setAttribute(k,v){this[k]=v},addEventListener(k,v){this.events[k]=v},focus(){focused=id}}}
-for(const id of ["adminNav","adminMain","adminMenuButton","adminBackdrop","adminNavClose","adminNavSearch","adminNavEmpty","pageTitle"])node(id);
+for(const id of ["adminNav","adminMain","adminMenuButton","adminMoreButton","adminBackdrop","adminNavClose","adminNavSearch","adminNavEmpty","pageTitle"])node(id);
 const group=node("group");const buttons=[node("one","Tournaments"),node("two","Support tickets")];group.querySelectorAll=()=>buttons;
 const m={matches:true,addEventListener(k,fn){this.change=fn}};const events={};
 const document={getElementById:id=>nodes[id],body:node("body"),querySelectorAll:()=>[group],addEventListener(k,fn){events[k]=fn}};
@@ -21,5 +21,8 @@ nodes.adminNavSearch.value="support";nodes.adminNavSearch.events.input();assert(
 nodes.adminNavSearch.value="missing";nodes.adminNavSearch.events.input();assert(group.hidden);assert(!nodes.adminNavEmpty.hidden);
 window.NexusAdminShell.navigate();assert(nodes.adminBackdrop.hidden);assert.equal(focused,"pageTitle");assert.equal(scroll,1);assert(!buttons[0].hidden);
 nodes.adminMenuButton.events.click();events.keydown({key:"Escape",preventDefault(){}});assert.equal(focused,"adminMenuButton");assert(nodes.adminNav.inert);
+nodes.adminMoreButton.events.click();assert.equal(nodes.adminMoreButton["aria-expanded"],"true");assert(nodes.adminMain.inert);
+events.keydown({key:"Escape",preventDefault(){}});assert.equal(focused,"adminMoreButton");assert.equal(nodes.adminMoreButton["aria-expanded"],"false");
 m.matches=false;m.change();assert(!nodes.adminNav.inert);assert(!nodes.adminMain.inert);
-console.log("PASS: all 15 views, protected admin gate, mobile single column, responsive inert drawer, search, navigation and Escape.");
+assert.match(html,/class="admin-mobile-nav"/);assert.match(css,/admin-mobile-nav\{position:fixed/);
+console.log("PASS: all 15 views, protected admin gate, mobile bottom navigation, responsive inert drawer, search, focus and Escape.");

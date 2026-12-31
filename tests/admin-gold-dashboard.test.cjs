@@ -1,0 +1,27 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"admin.html"),"utf8"),css=fs.readFileSync(path.join(root,"admin.css"),"utf8");
+for(const script of html.matchAll(/<script>\s*([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+const nav=html.slice(html.indexOf('class="admin-mobile-nav"'),html.indexOf("</nav>",html.indexOf('class="admin-mobile-nav"')));
+assert.deepEqual([...nav.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]),["dash","tour","players","pay"]);
+assert(nav.includes('id="adminMoreButton"'));
+assert.match(html,/data-create-tournament/);assert.match(html,/adminCreateTournament"\)\?\.click/);
+assert.match(css,/--admin-gold:#e1b866/);assert.match(css,/admin-dashboard-grid\{display:grid/);
+assert.match(css,/padding:14px clamp\(14px,4vw,24px\) calc\(92px \+ env\(safe-area-inset-bottom\)\)/);
+const make=(tag,text,parent)=>{const n={tag,textContent:text,children:[],setAttribute(k,v){this[k]=v},replaceChildren(){this.children=[];this.textContent=""}};if(parent)parent.children.push(n);return n;};
+const nodes={metrics:make("div",""),adminRecentEntries:make("div","")},notices=[],calls=[];
+let base={data:{players:12,tournaments:3,pending:2,approved:9,approved_fees:1250}},live={count:1},entries={data:[{team_name:"Test Team",status:"pending",tournaments:{name:"Test Duo"}},{team_name:null,status:"approved",tournaments:null}]};
+const db={rpc:async name=>{calls.push(name);return base},from(table){const q={select(fields){calls.push([table,fields]);return this},eq(){return this},lte(){return this},gt(){return this},order(){return this},limit(n){assert.equal(n,5);return this},then(resolve){resolve(table==="tournaments"?live:entries)}};return q}};
+const ctx=vm.createContext({db,$:id=>nodes[id],el:make,feedback:s=>notices.push(s),currentAdminTab:"dash",Date,Promise,Number});
+vm.runInContext(html.slice(html.indexOf("let dashboardLoadVersion"),html.indexOf("let adminUserId = null;")),ctx);
+(async()=>{
+ await ctx.loadDashboard();assert.equal(nodes.metrics.children.length,6);
+ assert.deepEqual(nodes.metrics.children.map(x=>x.children.find(y=>y.tag==="strong").textContent),["12","3","2","1","9","1,250"]);
+ assert.equal(nodes.adminRecentEntries.children.length,2);assert.equal(nodes.adminRecentEntries.children[0].children[1].children[0].textContent,"Test Team");
+ assert.equal(nodes.adminRecentEntries.children[0].children[2].className,"entry-status status-pending");
+ assert(calls.some(x=>Array.isArray(x)&&x[0]==="registrations"&&x[1]==="team_name,status,created_at,tournaments(name)"));
+ base={error:{message:"unavailable"}};live={error:{message:"unavailable"}};entries={data:[]};await ctx.loadDashboard();
+ assert(nodes.metrics.children.every(x=>x.children.find(y=>y.tag==="strong").textContent==="—"));
+ assert.equal(nodes.adminRecentEntries.children[0].textContent,"No registrations yet.");assert(notices.length);
+ entries={error:{message:"unavailable"}};await ctx.loadDashboard();assert.equal(nodes.adminRecentEntries.children[0].textContent,"Recent registrations could not be loaded.");
+ console.log("PASS: real dashboard data, live counts, latest entries, partial failures, gold tokens, mobile navigation and create shortcut.");
+})().catch(e=>{console.error(e);process.exitCode=1});
