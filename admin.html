@@ -478,6 +478,7 @@ function renderPayments(rows) {
         if (position === 3 && config.third_type === "entry_fee_refund") {
           alert("3rd place saved. Entry-fee refund of " + money(row.prize_won) + " is PENDING. Send it manually via your payment service, then mark it paid.");
         } else alert("Result and configured prize saved.");
+        await load();
       };
     }
     if (r.status !== "pending" && !archived) return;
