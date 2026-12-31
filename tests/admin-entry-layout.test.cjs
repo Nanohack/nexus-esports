@@ -5,7 +5,7 @@ const css=fs.readFileSync(path.join(__dirname,"../admin.css"),"utf8");
 new vm.Script(html.match(/<script>\s*([\s\S]*?)<\/script>/)[1]);
 const make=(tag,text,parent)=>{const e={tag,text,children:[],appendChild(child){this.children=this.children.filter(c=>c!==child);this.children.push(child);}};if(parent)parent.children.push(e);return e;};
 const root=make("div",""), inputs={paySearch:{value:""},list:root};const calls=[];
-const context=vm.createContext({el:make,$:key=>inputs[key],opened:new Set(),db:{rpc:async(name,{p_search})=>{calls.push([name,p_search]);return p_search==="missing"?{error:{message:"Offline"}}:{data:[{user_id:"another",email:"wrong@example.invalid"},{user_id:p_search,email:"owner@example.invalid"}]};}}});
+const context=vm.createContext({adminTeamOwner:true,el:make,$:key=>inputs[key],opened:new Set(),db:{rpc:async(name,{p_search})=>{calls.push([name,p_search]);return p_search==="missing"?{error:{message:"Offline"}}:{data:[{user_id:"another",email:"wrong@example.invalid"},{user_id:p_search,email:"owner@example.invalid"}]};}}});
 vm.runInContext(html.slice(html.indexOf("async function entryEmails("),html.indexOf("function box(")),context);
 (async()=>{
 const rows=await context.entryEmails([

@@ -76,7 +76,7 @@ vm.runInContext(logic,context);
     {user_id:"deleted-tournament",is_admin:false,has_approved:false,registrations:1},
     {user_id:"mixed-active",is_admin:false,has_approved:true,registrations:2},
   ];
-  const listContext=vm.createContext({$:id=>pageElements[id],el:makeEl,playerPage:0,PAGE:50,adminUserId:"self",
+  const listContext=vm.createContext({adminTeamOwner:true,$:id=>pageElements[id],el:makeEl,playerPage:0,PAGE:50,adminUserId:"self",
     db:{rpc:async(name)=>{assert.equal(name,"cms_players_with_protection");return {data:players}}},feedback:()=>{}});
   vm.runInContext(html.slice(html.indexOf("async function loadPlayers()"),html.indexOf("async function loadMedia()")),listContext);
   await listContext.loadPlayers();

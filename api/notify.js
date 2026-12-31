@@ -23,10 +23,10 @@ module.exports = async (req, res) => {
   const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
     global: { headers: { Authorization: req.headers.authorization || "" } }
   });
-  const { data: admin, error: adminError } = await db.rpc("is_admin");
+  const { data: admin, error: adminError } = await (kind==="support" ? db.rpc("nexus_team_can",{p_permission:"support"}) : db.rpc("is_admin"));
   if (adminError || !admin) return res.status(403).json({ error: "Not admin" });
 
-  let message, entry;
+  let message, entry, pushDb=db;
   if (kind === "announcement") {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({error:"Phone push service unavailable."});
     const serverDb=createClient(SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
@@ -58,12 +58,12 @@ module.exports = async (req, res) => {
     }catch {return res.status(200).json({sent,failed,warning:"Some subscriptions could not be processed."});}
     return res.status(200).json({sent,failed,warning:failed?failed+" device(s) could not receive push.":sent?null:"No enabled phone notifications."});
   } else if (kind === "support") {
-    // Only an authenticated admin reaches this branch. The ticket table is owner-read only.
+    // A support-authorized admin reaches this branch; only this ticket's recipient is queried.
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({error:"Push configuration incomplete"});
     const serverDb=createClient(SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
     const {data:ticket,error}=await serverDb.from("support_tickets").select("user_id,admin_reply,replied_at").eq("id",id).single();
     if(error||!ticket?.user_id||!ticket.admin_reply||!ticket.replied_at)return res.status(400).json({error:"No admin reply found"});
-    entry=ticket;
+    entry=ticket;pushDb=serverDb;
     message={title:"New reply from Nexus Admin",body:"Open Nexus Esports to read your support update.",url:"/"};
   } else if (kind === "room") {
     const { data: room, error } = await db.from("cms_match_rooms")
@@ -95,7 +95,7 @@ module.exports = async (req, res) => {
     users = users.filter(Boolean); // Archived entries have no active account.
     if (!users.length) return;
     for (let page = 0;; page++) {
-      const { data: devices, error } = await db.from("push_subscriptions")
+      const { data: devices, error } = await pushDb.from("push_subscriptions")
         .select("endpoint,user_id,account_label,subscription").in("user_id", users).order("endpoint").order("user_id")
         .range(page * 100, page * 100 + 99);
       if (error) throw error;

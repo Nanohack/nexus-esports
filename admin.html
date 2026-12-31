@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
 <title>Nexus Admin</title>
-<link rel="stylesheet" href="admin.css?v=20261231-gold-console">
+<link rel="stylesheet" href="admin.css?v=20261231-team">
 
 </head>
 <body>
@@ -24,11 +24,13 @@
       <div class="admin-nav-group"><p>Overview</p>
         <button data-tab="dash" class="active"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span> Dashboard</button>
         <button data-tab="reports"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 16v-4m5 4V7m5 9v-7"/></svg></span> Reports</button>
+        <button data-tab="team"><span aria-hidden="true">♙</span> Team management</button>
         <button data-tab="activity"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span> Admin activity</button>
       </div>
       <div class="admin-nav-group"><p>Competition</p>
         <button data-tab="tour"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a5 5 0 0 0 4 5m10-7h4v2a5 5 0 0 1-4 5"/></svg></span> Tournaments</button>
         <button data-tab="arena"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l3 8a2 2 0 0 1-3 2l-3-3H9l-3 3a2 2 0 0 1-3-2zM9 9v4m-2-2h4m5-1h.01m2 2h.01"/></svg></span> Arena controls</button>
+        <button data-tab="results"><span aria-hidden="true">✓</span> Match results</button>
         <button data-tab="win"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="m8 12-2 9 6-3 6 3-2-9"/></svg></span> Winners &amp; results</button>
         <button data-tab="pay"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg></span> Payments</button>
       </div>
@@ -55,7 +57,7 @@
       <div class="admin-welcome"><div><h2>Welcome back, Admin.</h2><p>Manage your tournaments, registrations and community.</p></div><button class="admin-primary" data-tab="tour" data-create-tournament><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>New tournament</span></button></div>
       <div id="metrics" class="metrics" aria-live="polite"><p>Loading dashboard…</p></div>
       <div class="admin-dashboard-grid">
-        <section class="card admin-quick-card"><div class="admin-section-head"><h2>Quick actions</h2></div><div class="admin-quick-grid"><button data-tab="tour" data-create-tournament><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>Create tournament</strong><small>Schedule a new match</small></button><button data-tab="pay"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg></span><strong>Review payments</strong><small>Verify registrations</small></button><button data-tab="players"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg></span><strong>Manage players</strong><small>Find player accounts</small></button><button data-tab="appearance"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 3 4-5 5 6"/></svg></span><strong>Website appearance</strong><small>Upload images & theme</small></button><button data-tab="arena"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l3 8a2 2 0 0 1-3 2l-3-3H9l-3 3a2 2 0 0 1-3-2zM9 9v4m-2-2h4m5-1h.01m2 2h.01"/></svg></span><strong>Arena controls</strong><small>Brackets & check-in</small></button><button data-tab="support"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5zM8 11h8m-8 4h5"/></svg></span><strong>Support inbox</strong><small>Reply to players</small></button><button data-tab="announce"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 13-5v12L3 14zm5 5 2 5h3l-1-4m7-9 2-2m-2 12 2 2"/></svg></span><strong>Announcements</strong><small>Publish updates</small></button><button data-tab="set"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></span><strong>Settings</strong><small>Manage website content</small></button></div></section>
+        <section class="card admin-quick-card"><div class="admin-section-head"><h2>Quick actions</h2></div><div class="admin-quick-grid"><button data-tab="tour" data-create-tournament><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><strong>Create tournament</strong><small>Schedule a new match</small></button><button data-tab="pay"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h3m4 0h3"/></svg></span><strong>Review payments</strong><small>Verify registrations</small></button><button data-tab="players"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg></span><strong>Manage players</strong><small>Find player accounts</small></button><button data-tab="appearance"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 3 4-5 5 6"/></svg></span><strong>Website appearance</strong><small>Upload images & theme</small></button><button data-tab="arena"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l3 8a2 2 0 0 1-3 2l-3-3H9l-3 3a2 2 0 0 1-3-2zM9 9v4m-2-2h4m5-1h.01m2 2h.01"/></svg></span><strong>Arena controls</strong><small>Brackets & check-in</small></button><button data-tab="support"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5zM8 11h8m-8 4h5"/></svg></span><strong>Support inbox</strong><small>Reply to players</small></button><button data-tab="announce"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 13-5v12L3 14zm5 5 2 5h3l-1-4m7-9 2-2m-2 12 2 2"/></svg></span><strong>Announcements</strong><small>Publish updates</small></button><button data-tab="set"><span aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></span><strong>Settings</strong><small>Manage website content</small></button><button data-tab="results"><span aria-hidden="true">✓</span><strong>Match results</strong><small>Save participant scores</small></button><button data-tab="team"><span aria-hidden="true">♙</span><strong>Team management</strong><small>Manage staff access</small></button></div></section>
         <section class="card admin-recent-card"><div class="admin-section-head"><h2>Recent registrations</h2><button class="admin-text-button" data-tab="pay">View all</button></div><div id="adminRecentEntries" aria-live="polite"><p>Loading registrations…</p></div></section>
         <section class="card admin-phone-card"><div class="admin-section-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8m-8 12h4"/></svg> Phone alerts</h2></div><p id="adminPushStatus">Enable push alerts to receive a notification when a player registers, even when this dashboard is closed.</p><div class="admin-phone-actions"><button id="enableAdminPush" type="button">Enable phone notifications</button><button id="testAdminPush" type="button">Send test notification</button></div><p id="adminPushTestStatus" role="status"></p></section>
       </div>
@@ -64,6 +66,8 @@
     <section id="tour" class="tab hidden"><div id="tours"></div></section>
     <section id="arena" class="tab hidden"><div id="arenaAdminContent"></div></section>
     <section id="players" class="tab hidden"><div class="toolbar"><input id="playerSearch" placeholder="Search name, email or user ID" aria-label="Search players"><button id="playerFind">Search / Refresh</button></div><div id="playerList"></div><div class="actions"><button id="playerPrev">Previous</button><button id="playerNext">Next</button></div></section>
+    <section id="team" class="tab hidden"><div id="teamContent"></div></section>
+    <section id="results" class="tab hidden"><div id="teamResults"></div></section>
     <section id="win" class="tab hidden"><div id="wins"></div></section>
     <section id="media" class="tab hidden"><div class="card"><h2>Upload website image</h2><p>Public JPG, PNG or WebP, up to 5 MB. Do not upload private payment screenshots here.</p><input id="mediaFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="mediaUpload">Upload image</button></div><div id="mediaList" class="media-grid"></div><div class="actions"><button id="mediaPrev">Previous</button><button id="mediaNext">Next</button></div></section>
     <section id="support" class="tab hidden"><div class="toolbar"><select id="supportFilter" aria-label="Filter support tickets"><option value="">All tickets</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select><button id="supportReload">Refresh</button></div><div id="supportList"></div></section>
@@ -78,7 +82,8 @@
   </main>
 </div>
 <script src="arena-admin.js?v=1"></script>
-<script src="admin-shell.js?v=20261231-gold-console"></script>
+<script src="admin-shell.js?v=20261231-team"></script>
+<script src="admin-team.js?v=20261231-team"></script>
 <script src="account-vault.js?v=20261230-account-switch"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -115,7 +120,7 @@ function startAdminRealtime() {
           target.forEach(tab => targets.add(tab));
           }
           nexusAdminChangedTables.clear();
-          if (targets.has(currentAdminTab)) {
+          if (targets.has(currentAdminTab) && canAdminTab(currentAdminTab)) {
             Promise.resolve(loaders[currentAdminTab]?.()).catch(e => feedback(e.message));
           }
         }, 250);
@@ -227,6 +232,7 @@ async function enableAdminPush() {
 
 let dashboardLoadVersion = 0;
 async function loadDashboard() {
+  if(!adminTeamOwner)return loadStaffDashboard();
   const version=++dashboardLoadVersion, metrics=$("metrics"), recent=$("adminRecentEntries");
   metrics.textContent = "Loading dashboard…";
   recent.textContent = "Loading registrations…";
@@ -319,7 +325,7 @@ async function loadPlayers() {
     const accountId=el("small","Account ID: "+u.user_id,info); accountId.className="account-id";
     const actions=el("div","",card); actions.className="item-actions player-actions";
     const button=el("button",u.blocked?"Unblock registrations":"Block registrations",actions);
-    const remove=el("button","Delete Player",actions); remove.className="danger";
+    const remove=el("button","Delete Player",actions); remove.className="danger";remove.hidden=!adminTeamOwner;
     const own = u.user_id===adminUserId;
     const protectedAdmin = own || u.is_admin === true;
     const hasApproved = u.has_approved === true;
@@ -397,6 +403,7 @@ async function entryEmails(rows) {
   }
   return rows.map(row=>({...row,accountEmail:row.user_id?(emails.get(row.user_id)||"Not available"):"Account deleted"}));
 }
+function money(value){return "PKR "+Number(value||0).toLocaleString("en-PK");}
 function entryField(parent,label,value,href) {
   const item=el("div","",parent); item.className="entry-field";
   el("small",label,item);
@@ -467,7 +474,7 @@ function renderPayments(rows) {
     }
 
     const controls=el("div","",card);controls.className="entry-actions";
-    const deleteEntry=el("button", "Delete Entry", controls);deleteEntry.className="danger";
+    const deleteEntry=el("button", "Delete Entry", controls);deleteEntry.className="danger";deleteEntry.hidden=!adminTeamOwner;
     deleteEntry.onclick = async () => {
       if (!confirm("Remove from admin? Player will still see it in profile.")) return;
       const { error } = await db.from("registrations").update({ admin_hidden: true }).eq("id", r.id);
@@ -476,13 +483,13 @@ function renderPayments(rows) {
     };
 
     if (r.status === "approved") {
-      const resultForm=el("div","",card);resultForm.className="entry-results";
-      if (r.position === 3 && r.refund_status === "pending") {
+      const resultForm=el("div","",card);resultForm.className="entry-results";resultForm.hidden=!adminTeamOwner;
+      if (r.position === 3 && r.refund_status === "pending" && (adminTeamOwner||r.user_id!==adminUserId)) {
         const refund = el("p", "Entry-fee refund pending · " + money(r.prize_won || r.tournaments?.entry_fee || 0), card);
         refund.className = "entry-status status-pending";
         el("button", "Mark entry-fee refund paid", controls).onclick = async () => {
           if (!confirm("Confirm that you have sent the entry-fee refund to this player?")) return;
-          const { error } = await db.from("registrations").update({refund_status:"paid"}).eq("id",r.id);
+          const { error } = await (adminTeamOwner?db.from("registrations").update({refund_status:"paid"}).eq("id",r.id):teamPaymentAction(r.id,"refund_paid"));
           if (error) return alert(error.message);
           alert("Refund marked as paid. Make sure the actual transfer has been sent.");
           await load();
@@ -490,6 +497,7 @@ function renderPayments(rows) {
       } else if (r.position === 3 && r.refund_status === "paid") {
         el("p", "Entry-fee refund marked paid · " + money(r.prize_won || 0), card);
       }
+      if(adminTeamOwner){
       const inputs = ["position", "kills", "points", "prize_won"].map(key => {
         const item=el("div","",resultForm);
         el("label", key.replace("_", " "), item);
@@ -519,6 +527,7 @@ function renderPayments(rows) {
         } else alert("Result and configured prize saved.");
         await load();
       };
+      }
     }
     if (r.status !== "pending" && !archived) return;
 
@@ -534,6 +543,7 @@ function renderPayments(rows) {
     }
 
     if (r.status !== "pending") return;
+    if(!adminTeamOwner&&r.user_id===adminUserId){el("small","The owner must review your own registration.",controls);return;}
     (archived ? ["rejected"] : ["approved", "rejected"]).forEach(status => {
       const action = el("button", status === "approved" ? "Approve" : "Reject", controls);
       action.className=status==="approved"?"approve-action":"danger";
@@ -542,11 +552,10 @@ function renderPayments(rows) {
         const pendingActions = [...card.querySelectorAll("button")];
         pendingActions.forEach(b => b.disabled = true);
         try {
-          const { data, error } = await db.from("registrations").update({ status })
-            .eq("id", r.id).eq("status", "pending").select("id");
+          const { data, error } = await (adminTeamOwner?db.from("registrations").update({ status }).eq("id", r.id).eq("status", "pending").select("id"):teamPaymentAction(r.id,status));
           if (error) return alert(error.message);
-          if (!data?.length) { alert("Registration already reviewed. Refreshing."); return await load(); }
-          if (!archived) feedback("Registration saved. Mobile alert queued; check Notification scheduler.");
+          if (!(adminTeamOwner?data?.length:data?.id)) { alert("Registration already reviewed. Refreshing."); return await load(); }
+          if (!archived) feedback("Registration saved. Mobile alert queued.");
           await load();
         } finally { pendingActions.forEach(b => b.disabled = false); }
       };
@@ -775,7 +784,7 @@ async function loadTours() {
           });
           if (error) throw error;
           if (!changed) return alert("Room details are unchanged. No new notification sent.");
-          feedback("Room published. Mobile alert queued; check Notification scheduler.");
+          feedback("Room published. Mobile alert queued.");
           await loadTours();
         } catch (e) { alert(e.message || "Could not publish room."); }
         finally { setBusy(false); }
@@ -806,6 +815,9 @@ async function deleteTour(id, button, card) {
   if (button) button.disabled = true;
   let archived = false;
   try {
+    if(!adminTeamOwner){
+      await teamRpc("nexus_team_archive_tournament",{p_id:id});archived=true;card?.remove();feedback("Tournament deleted from active listings.");return;
+    }
     const { data, error } = await db.from("tournaments").update({ deleted: true }).eq("id", id).select("id,deleted").single();
     if (error) throw error;
     if (data?.id !== id || data.deleted !== true) throw new Error("Deletion was not confirmed. Refresh and try again.");
@@ -906,7 +918,7 @@ async function loadSupport(){
   if(ticket.attachment_path){const {data:fileLink}=await db.storage.from("support-attachments").createSignedUrl(ticket.attachment_path,600);if(fileLink?.signedUrl){const image=document.createElement("img");image.src=fileLink.signedUrl;image.alt="Player support screenshot";image.style.cssText="display:block;max-width:min(100%,420px);max-height:280px;object-fit:contain;border-radius:12px;margin:12px 0;border:1px solid #55436e";card.appendChild(image)}}
   const reply=document.createElement("textarea");reply.rows=3;reply.maxLength=2000;reply.placeholder="Write your reply to the player…";card.appendChild(reply);
   const actions=el("div","",card);actions.className="actions";const status=document.createElement("select");
-  [["open","Open"],["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});status.value=ticket.status||"open";actions.appendChild(status);
+  [["in_progress","In progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.appendChild(o)});status.value=ticket.status==="resolved"?"resolved":"in_progress";actions.appendChild(status);
   const save=el("button","Send reply & update",actions);save.onclick=async()=>{if(!reply.value.trim())return alert("Write a reply before saving.");save.disabled=true;try{const {error:sendError}=await db.rpc("cms_send_support_message",{p_ticket:ticket.id,p_message:reply.value.trim()});if(sendError)throw sendError;const {error:statusError}=await db.rpc("cms_reply_support_ticket",{p_ticket:ticket.id,p_reply:reply.value.trim(),p_status:status.value});if(statusError)throw statusError;feedback("Reply sent and ticket updated.");await notifyPlayer(ticket.id,"support",true);await loadSupport()}catch(e){alert(e.message||"Could not update ticket.")}finally{save.disabled=false}};
  }
 }
@@ -1198,10 +1210,10 @@ async function loadAdsManager(){
  note.className="ads-admin-note";
 }
 
-const loaders={arena:loadArenaAdmin,scheduler:loadNotificationScheduler,reports:loadReports,activity:loadActivity,appearance:loadAppearance,ads:loadAdsManager,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
-const titles={arena:"Arena controls",scheduler:"Notification scheduler",reports:"Reports",activity:"Admin activity",appearance:"Website appearance",ads:"Ads & sponsors",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
+const loaders={team:loadAdminTeam,results:loadTeamResults,arena:loadArenaAdmin,scheduler:loadNotificationScheduler,reports:loadReports,activity:loadActivity,appearance:loadAppearance,ads:loadAdsManager,announce:loadAnnouncements,dash:loadDashboard,pay:load,tour:loadTours,players:loadPlayers,win:loadWins,media:loadMedia,support:loadSupport,set:loadSets};
+const titles={team:"Team management",results:"Match results",arena:"Arena controls",scheduler:"Notification scheduler",reports:"Reports",activity:"Admin activity",appearance:"Website appearance",ads:"Ads & sponsors",announce:"Announcements",dash:"Dashboard",pay:"Payments",tour:"Tournaments",players:"Players",win:"Winners & results",media:"Media library",support:"Support tickets",set:"Content & settings"};
 function openTab(tab) {
-  if (!Object.hasOwn(loaders,tab)) return;
+  if (!Object.hasOwn(loaders,tab)||!canAdminTab(tab)) return;
   currentAdminTab = tab;
   if (window.NexusAdminShell) window.NexusAdminShell.navigate();
   feedback(""); $("pageTitle").textContent=titles[tab];
@@ -1213,19 +1225,21 @@ function openTab(tab) {
 }
 document.querySelectorAll("[data-tab]").forEach(button=>button.onclick=async()=>{await openTab(button.dataset.tab);if(button.hasAttribute("data-create-tournament")&&currentAdminTab==="tour")$("adminCreateTournament")?.click();});
 $("logout").onclick=async()=>{const {data}=await db.auth.getSession();try{if(data?.session?.user?.id)await window.NexusAccountVault?.remove(data.session.user.id);}catch{alert("Device storage could not be cleared; clear this site’s browser data if you share this device.");}const {error}=await db.auth.signOut({scope:"local"}); if(error)return feedback(error.message);location.href="/"};
-db.auth.onAuthStateChange((event,session)=>{if(session)window.NexusAccountVault?.sync(session).catch(()=>{});if(event==="SIGNED_OUT")location.href="/"});
+db.auth.onAuthStateChange((event,session)=>{if(session)window.NexusAccountVault?.sync(session).catch(()=>{});if(event==="SIGNED_OUT")location.href="/";else if(session&&adminUserId&&session.user.id!==adminUserId){$("panel").hidden=true;location.reload()}});
 async function init() {
   const { data } = await db.auth.getSession();
   if (!data.session) {
     $("msg").innerHTML = 'Pehle <a href="/" style="color:#4cf">website par login</a> karein, phir yeh page kholein.';
     return;
   }
-  const { data: admin, error } = await db.rpc("is_admin");
-  if (error || !admin) {
+  const access=await readAdminTeamAccess();
+  setAdminTeamAccess(access);
+  if (!adminTeamOwner&&!adminTeamPermissions.length) {
     $("msg").textContent = "Access denied.";
     return;
   }
   adminUserId = data.session.user.id;
+  applyAdminTeamNav();
   $("gate").hidden = true;
   $("panel").hidden = false;
   window.NexusAdminShell?.init();
@@ -1242,8 +1256,11 @@ async function init() {
     }catch(e){status.textContent=e.message||"Test failed."}
     finally{button.disabled=false}
   };
-  refreshAdminPushStatus();
+  if(adminTeamOwner)refreshAdminPushStatus();
   openTab("dash");
+  // Revocation and role changes are enforced on each server request; refresh the UI too.
+  const verifyAccess=async()=>{try{const next=await readAdminTeamAccess();const before=JSON.stringify([adminTeamOwner,adminTeamRole,adminTeamPermissions.slice().sort()]);setAdminTeamAccess(next);const after=JSON.stringify([adminTeamOwner,adminTeamRole,adminTeamPermissions.slice().sort()]);if(before!==after){$("panel").hidden=true;location.reload();}}catch{}};
+  window.addEventListener("focus",verifyAccess);setInterval(verifyAccess,45000);
   try { startAdminRealtime(); } catch (error) { console.warn("Admin live updates unavailable", error); }
 }
 setInterval(()=>document.querySelectorAll("[data-match-status]").forEach(el=>el.textContent="Match status: "+adminMatchPhase(el.dataset.matchStatus,el.dataset.roomRelease)),15000);

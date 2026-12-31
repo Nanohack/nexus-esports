@@ -439,6 +439,7 @@ let dashboardOpeningForUserId = null;
 async function openDashboard() {
   if (!currentUser || nexusPasswordRecovery) return;
   const openingUserId = currentUser.id;
+  void refreshNexusAdminLink(openingUserId);
   if (nexusAiOwner !== openingUserId) resetNexusAi(openingUserId);
   if (dashboardReadyForUserId === openingUserId || dashboardOpeningForUserId === openingUserId) return;
   if (nexusNoticeSnapshotUser !== openingUserId) resetNexusNotificationUI();
@@ -1208,7 +1209,15 @@ document.getElementById("sidebar").innerHTML =
   menuItem("community", "Community", "chat") +
   menuItem("support", "Support &amp; Help", "help") +
   `<a href="#nexusAiPage" data-page="nexusAiPage" onclick="event.preventDefault(); openNexusAI()">✦ Nexus AI Support</a>` +
-  menuItem("privacy", "Privacy Policy", "lock");
+  menuItem("privacy", "Privacy Policy", "lock") +
+  `<a href="/admin.html" id="nexusAdminLink" hidden style="display:none">⚙ Admin panel</a>`;
+
+async function refreshNexusAdminLink(owner){
+  const link=document.getElementById("nexusAdminLink");if(!link)return;
+  link.hidden=true;link.style.display="none";if(!owner)return;
+  try{const {data,error}=await db.rpc("nexus_team_access");if(!error&&currentUser?.id===owner&&(data?.owner===true||data?.permissions?.length)){link.hidden=false;link.style.removeProperty("display");}}catch{}
+}
+window.addEventListener("focus",()=>refreshNexusAdminLink(currentUser?.id));
 
 document.querySelector('#sidebar a[data-page="home"]').classList.add("active");
 
@@ -1218,6 +1227,7 @@ document.addEventListener("click", event => {
 db.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
+    refreshNexusAdminLink(null);
     resetNexusNotificationUI();
     registrationFeedback("", "");
     nexusCloseAccountMenu();

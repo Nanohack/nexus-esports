@@ -21,7 +21,7 @@ async function adminTest(){
    },then(resolve){if(table==='tournaments')resolve({data:rows.filter(t=>!t.deleted)});else resolve({data:[]})}};return q;
   }
  };
- const ctx=vm.createContext({db,Date,Promise,console,alert:s=>alerts.push(s),feedback(){},confirm:()=>true,$:()=>root,el,box:(parent,title)=>{const card=el('card',title,root);titles.push(title);return card},field:(card,name,value)=>{let n=el('input',name,card);n.value=value??'';return n},adminMatchPhase:()=>'',roomTimeInput:()=>'',formatRoomTime:()=>'',currentAdminTab:'tour',checkImage:()=>true,load:async()=>{}});
+ const ctx=vm.createContext({adminTeamOwner:true,db,Date,Promise,console,alert:s=>alerts.push(s),feedback(){},confirm:()=>true,$:()=>root,el,box:(parent,title)=>{const card=el('card',title,root);titles.push(title);return card},field:(card,name,value)=>{let n=el('input',name,card);n.value=value??'';return n},adminMatchPhase:()=>'',roomTimeInput:()=>'',formatRoomTime:()=>'',currentAdminTab:'tour',checkImage:()=>true,load:async()=>{}});
  vm.runInContext(admin.slice(admin.indexOf('let tournamentListVersion'),admin.indexOf('async function loadWins()')),ctx);
  const first=ctx.loadTours();
  const second=ctx.loadTours();

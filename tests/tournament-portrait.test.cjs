@@ -11,5 +11,5 @@ const guestRules=[...guest.matchAll(/#publicLanding \.np-event-art\{([^}]+)\}/g)
 assert(guestRules.length>=2);assert(guestRules.every(s=>s.includes("aspect-ratio:3/4")));
 assert.match(guest,/\.np-event-art img\{[^}]*object-fit:cover/);
 assert.match(html,/style\.css\?v=20261231-original-player-card/);assert.match(html,/public-home\.css\?v=20261231-portrait-artwork/);
-assert.match(html,/script\.js\?v=20261231-auth-recovery/);assert.match(html,/account-vault\.js\?v=20261231-auth-recovery/);
+assert.match(html,/script\.js\?v=20261231-team/);assert.match(html,/account-vault\.js\?v=20261231-auth-recovery/);
 console.log("PASS: original full-height player poster restored at mobile and desktop sizes; guest portrait and account recovery assets preserved.");

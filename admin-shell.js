@@ -21,7 +21,7 @@
     document.querySelectorAll(".admin-nav-group").forEach(group => {
       let matches = 0;
       group.querySelectorAll("button[data-tab]").forEach(button => {
-        button.hidden = !button.textContent.toLowerCase().includes(key);
+        button.hidden = button.dataset?.denied==="true" || !button.textContent.toLowerCase().includes(key);
         if (!button.hidden) matches++;
       });
       group.hidden = matches === 0;

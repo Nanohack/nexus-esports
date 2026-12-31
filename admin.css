@@ -179,3 +179,24 @@ body{background:var(--admin-bg);color:var(--admin-text);font-feature-settings:"t
 /* Keep tournament lists compact until an editor is opened. */
 .admin-tournament-card>h3{margin:0 0 5px;font-size:18px!important}.admin-tournament-meta{font-size:12px;color:#b6b0a5!important;margin:0 0 14px;overflow-wrap:anywhere}.admin-tournament-editor{border-top:1px solid #37342f;padding-top:9px}.admin-tournament-editor>summary{color:var(--admin-gold);font-size:13px;min-height:36px;padding:7px 0;cursor:pointer}.admin-tournament-editor[open]>summary{margin-bottom:14px;border-bottom:1px solid #35332e}.admin-tournament-editor>h3{margin-top:25px;border-top:1px solid #37342f;padding-top:15px}
 @media(min-width:901px){#tours>.admin-tournament-card{max-width:900px}#sets{grid-template-columns:repeat(2,minmax(0,1fr))}#sets>.card{margin:0}}
+
+/* Owner team management and scoped staff console */
+.team-intro{border-color:#785f37;background:linear-gradient(118deg,#2c2418,#171819 58%);}
+.team-intro p,.team-card p{margin-bottom:12px;line-height:1.55}
+.team-search{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.team-search input{flex:1 1 220px;margin:0}
+.team-search button{flex:none;margin:0}
+.team-member{border:1px solid #39362e;background:#111214;border-radius:13px;padding:15px;margin-top:12px;min-width:0}
+.team-member-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-width:0}
+.team-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:10px;border:1px solid #6c5631;background:#372b18;color:var(--admin-gold);font-size:1.1rem;font-weight:800}
+.team-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.team-role{color:var(--admin-gold);font-size:.75rem;font-weight:700;text-align:center;background:#2e2518;padding:6px 10px;border:1px solid #634c2b;border-radius:20px;flex-shrink:0}
+.team-editor{border-top:1px solid #34302a;padding-top:10px}.team-editor summary{color:var(--admin-gold)}
+.team-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 15px}
+.team-permissions label{display:flex;gap:9px;align-items:center;border:1px solid #38352d;padding:10px;border-radius:9px;background:#20201f;color:#e6e0d3}
+.team-permissions input{width:18px;height:18px;flex:none;margin:0;accent-color:#d9ac56}
+.team-result-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.team-card .item-actions{margin-top:12px}.staff-admin .admin-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+.staff-admin .metric strong{font-size:1rem;line-height:1.35;color:#e1b866}
+@media(max-width:900px){.staff-admin .admin-mobile-nav{display:flex}.staff-admin .admin-mobile-nav button{flex:1}.team-member-head{flex-wrap:wrap}.team-role{margin-left:auto}}
+@media(max-width:480px){.team-permissions{grid-template-columns:minmax(0,1fr)}.team-result-fields{grid-template-columns:minmax(0,1fr)}.team-search button{width:100%}.team-member{padding:12px}.team-card .item-actions button{flex:1 1 100%}}

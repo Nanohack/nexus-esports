@@ -11,7 +11,7 @@ const make=(tag,text,parent)=>{const n={tag,textContent:text,children:[],setAttr
 const nodes={metrics:make("div",""),adminRecentEntries:make("div","")},notices=[],calls=[];
 let base={data:{players:12,tournaments:3,pending:2,approved:9,approved_fees:1250}},live={count:1},entries={data:[{team_name:"Test Team",status:"pending",tournaments:{name:"Test Duo"}},{team_name:null,status:"approved",tournaments:null}]};
 const db={rpc:async name=>{calls.push(name);return base},from(table){const q={select(fields){calls.push([table,fields]);return this},eq(){return this},lte(){return this},gt(){return this},order(){return this},limit(n){assert.equal(n,5);return this},then(resolve){resolve(table==="tournaments"?live:entries)}};return q}};
-const ctx=vm.createContext({db,$:id=>nodes[id],el:make,feedback:s=>notices.push(s),currentAdminTab:"dash",Date,Promise,Number});
+const ctx=vm.createContext({adminTeamOwner:true,db,$:id=>nodes[id],el:make,feedback:s=>notices.push(s),currentAdminTab:"dash",Date,Promise,Number});
 vm.runInContext(html.slice(html.indexOf("let dashboardLoadVersion"),html.indexOf("let adminUserId = null;")),ctx);
 (async()=>{
  await ctx.loadDashboard();assert.equal(nodes.metrics.children.length,6);
