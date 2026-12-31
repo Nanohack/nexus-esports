@@ -475,6 +475,7 @@ html.has-next-battle-image #nextMatchArtwork>img,html.has-next-battle-image #nex
 #sidebar .nexus-account-dropdown button{min-width:0;min-height:36px;padding:6px 7px;font-size:11px;font-weight:650;border:1px solid #625135;border-radius:8px;background:#322d24;color:#faf1d7;cursor:pointer}
 #sidebar .nexus-account-dropdown button:focus-visible{outline:2px solid #f2dda0;outline-offset:1px}
 .nexus-menu-accounts{border-top:1px solid #4d4638;padding-top:10px;display:grid;gap:9px}
+.nexus-menu-results{display:grid;gap:9px;min-width:0}
 .nexus-menu-accounts h3{font-size:11px!important;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#d9cfb3;margin:0!important}
 .nexus-menu-empty{font-size:11px;color:#c0bcb3;margin:0}
 .nexus-menu-controls{display:flex;align-items:center;gap:3px;flex:none}

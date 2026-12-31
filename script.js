@@ -2,7 +2,9 @@ const SUPABASE_URL = "https://rkklgzckvnzpzbsijxdi.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJra2xnemNrdm56cHpic2lqeGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNzcwMjksImV4cCI6MjExMzg1MzAyOX0.Rzlcgx4gcRK8I8Y94PJ7gONDjTZwTPwM7BoV5c3J0NM";
 
 let nexusPasswordRecovery = /(?:[?#&])type=recovery(?:&|$)/i.test(location.search + location.hash);
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Keep the SDK's existing storage key so saved sessions survive this update.
+const NEXUS_AUTH_STORAGE_KEY = "sb-"+new URL(SUPABASE_URL).hostname.split(".")[0]+"-auth-token";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY,{auth:{storageKey:NEXUS_AUTH_STORAGE_KEY,lockAcquireTimeout:5000}});
 
 let currentUser = null;
 let selectedTournament = null;
@@ -37,18 +39,24 @@ const NEXUS_AI_GREETING = "Welcome! I’m Nexus AI. Ask me about tournaments, XP
 
 const nexusAccountVault=window.NexusAccountVault;
 const nexusAccountSummary=user=>nexusAccountVault.summary(user);
-let nexusAccountBusy=false, nexusMenuVersion=0, nexusSavePrompt=null;
+let nexusAccountBusy=false, nexusLogoutBusy=false, nexusMenuVersion=0, nexusSavePrompt=null;
+let nexusLastVaultSession=null;
+function nexusWait(promise,ms,message){
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{const error=new Error(message);error.code="NEXUS_TIMEOUT";reject(error);},ms);});
+  return Promise.race([Promise.resolve(promise),timeout]).finally(()=>clearTimeout(timer));
+}
 const nexusPrompted=new Set();
 function nexusResetSaveChoice(){
   nexusPrompted.clear();
   try{sessionStorage.removeItem("nexus-account-not-now");}catch{}
 }
 async function nexusOfferSave(user,force=false){
-  if(!user||currentUser?.id!==user.id||nexusPasswordRecovery||nexusAccountBusy||nexusSavePrompt)return;
+  if(!user||currentUser?.id!==user.id||nexusPasswordRecovery||nexusAccountBusy||nexusLogoutBusy||nexusSavePrompt)return;
   try{
     if(!force&&nexusPrompted.has(user.id))return;
-    const saved=await nexusAccountVault.list();
-    if(currentUser?.id!==user.id||nexusAccountBusy||nexusSavePrompt)return;
+    const saved=await nexusWait(nexusAccountVault.list(),5000,"Saved accounts unavailable.");
+    if(currentUser?.id!==user.id||nexusAccountBusy||nexusLogoutBusy||nexusSavePrompt)return;
     if(saved.some(a=>a.id===user.id))return;
     try{if(!force&&sessionStorage.getItem("nexus-account-not-now")===user.id)return;}catch{}
     nexusPrompted.add(user.id);
@@ -68,8 +76,8 @@ async function nexusOfferSave(user,force=false){
     save.onclick=async()=>{
       save.disabled=later.disabled=true;
       try{
-        const {data,error}=await db.auth.getSession();
-        if(error||data.session?.user?.id!==user.id||currentUser?.id!==user.id)throw new Error();
+        const {data,error}=await nexusWait(db.auth.getSession(),10000,"Sign-in session unavailable.");
+        if(error||data.session?.user?.id!==user.id||currentUser?.id!==user.id||nexusLogoutBusy)throw new Error();
         await nexusAccountVault.save(data.session);
         close();nexusDrawAccountMenu();
       }catch{
@@ -88,21 +96,29 @@ async function nexusSyncCurrent(){
   return data.session;
 }
 async function nexusSwitchAccount(item){
-  if(nexusAccountBusy||!currentUser||nexusAccountVault.same(item,nexusAccountSummary(currentUser)))return;
+  if(nexusAccountBusy||nexusLogoutBusy||!currentUser||nexusAccountVault.same(item,nexusAccountSummary(currentUser)))return;
   nexusAccountBusy=true;nexusDrawAccountMenu();
+  let reloading=false;
   try{
-    const previous=await nexusSyncCurrent();
-    if(!previous||previous.user.id!==currentUser?.id)throw new Error("Account changed.");
-    const check=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{
-      persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"nexus-switch-validation"
-    }});
-    const result=await nexusAccountVault.switchTo(item.id,previous.user.id,db.auth,check.auth);
+    const result=await nexusWait((async()=>{
+      const previous=await nexusSyncCurrent();
+      if(!previous||previous.user.id!==currentUser?.id)throw new Error("Account changed.");
+      const check=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{
+        persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"nexus-switch-validation",lockAcquireTimeout:5000
+      }});
+      return nexusAccountVault.switchTo(item.id,previous.user.id,db.auth,check.auth);
+    })(),25000,"Account switch timed out.");
     if(result==="expired"){alert("This saved sign-in has expired. Choose Add Another Account to sign in again.");return;}
     if(result!=="switched"){alert("Could not switch accounts. Please try again.");return;}
     // Reload to reset all player-specific UI, realtime listeners and pending data requests.
-    location.reload();
-  }catch{alert("Could not switch accounts. Please try again.");}
-  finally{nexusAccountBusy=false;nexusDrawAccountMenu();}
+    reloading=true;location.reload();
+  }catch(error){
+    if(error?.code==="NEXUS_TIMEOUT"){
+      // Recover the actual persisted session. Never start another switch while the old
+      // SDK operation might still be running.
+      reloading=true;alert("Account switch took too long. Reloading your current session; please try again.");location.reload();
+    }else alert("Could not switch accounts. Please try again.");
+  }finally{if(!reloading){nexusAccountBusy=false;nexusDrawAccountMenu();}}
 }
 function nexusAccountAvatar(parent,account){
   const avatar=document.createElement("span");avatar.className="nexus-menu-avatar";avatar.textContent=String(account.name||"N").charAt(0).toUpperCase();avatar.setAttribute("aria-hidden","true");
@@ -110,10 +126,10 @@ function nexusAccountAvatar(parent,account){
 }
 function nexusCloseAccountMenu(){const panel=document.getElementById("nexusAccountDropdown");if(panel)panel.hidden=true;document.getElementById("nexusAccountTrigger")?.setAttribute("aria-expanded","false");}
 async function nexusAddAccount(){
-  if(nexusAccountBusy)return;
+  if(nexusAccountBusy||nexusLogoutBusy)return;
   nexusCloseAccountMenu();
   try{
-    await nexusSyncCurrent().catch(()=>{});
+    await nexusWait(nexusSyncCurrent(),5000,"Saved account storage unavailable.").catch(()=>{});
     nexusResetSaveChoice();
     const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin,queryParams:{prompt:"select_account"}}});
     if(error)alert("Could not open sign in. Please try again.");
@@ -129,28 +145,40 @@ async function nexusDrawAccountMenu(){
   const action=(parent,label,fn,cls)=>{const b=make("button",label,parent,cls);b.type="button";b.onclick=fn;return b;};
   action(links,"My Profile",()=>{nexusCloseAccountMenu();closeMenu();openProfile();});action(links,"Settings",()=>{nexusCloseAccountMenu();closeMenu();openProfile("Settings");});
   const group=make("div","",panel,"nexus-menu-accounts");make("h3","Switch Account",group);
-  const loading=make("p","Loading saved accounts…",group,"nexus-menu-empty");
-  let saved=[];
-  try{saved=await nexusAccountVault.list();}catch{loading.textContent="Saved accounts are unavailable on this device.";}
+  const results=make("div","",group,"nexus-menu-results");
+  const loading=make("p","Loading saved accounts…",results,"nexus-menu-empty");
+  // Essential navigation must be available even if IndexedDB never returns.
+  action(group,"+ Add Another Account",nexusAddAccount,"nexus-menu-add").disabled=nexusAccountBusy||nexusLogoutBusy;
+  action(panel,"↪  Log Out",()=>{nexusCloseAccountMenu();logout();},"nexus-menu-logout").disabled=nexusAccountBusy||nexusLogoutBusy;
+  let saved;
+  try{saved=await nexusWait(nexusAccountVault.list(),5000,"Saved accounts unavailable.");}catch{saved=null;}
   if(version!==nexusMenuVersion||currentUser?.id!==user.id||panel.hidden)return;
-  if(loading.textContent==="Loading saved accounts…")loading.remove();
+  loading.remove();
+  if(!saved){
+    make("p","Saved accounts could not load. You can retry or log out.",results,"nexus-menu-empty");
+    action(results,"Retry saved accounts",nexusDrawAccountMenu,"nexus-menu-add").disabled=nexusAccountBusy||nexusLogoutBusy;
+    return;
+  }
   const others=saved.filter(a=>!nexusAccountVault.same(a,account));
-  if(!others.length)make("p","No other saved accounts yet.",group,"nexus-menu-empty");
+  if(!others.length)make("p","No other saved accounts yet.",results,"nexus-menu-empty");
   for(const item of others){
-    const row=make("div","",group,"nexus-menu-account-row");nexusAccountAvatar(row,item);
+    const row=make("div","",results,"nexus-menu-account-row");nexusAccountAvatar(row,item);
     const detail=make("div","",row,"nexus-menu-identity");make("strong",item.name||"Player",detail).title=item.name||"Player";make("small",item.emailHint||"Saved account",detail);
     const controls=make("div","",row,"nexus-menu-controls");
     action(controls,nexusAccountBusy?"Please wait…":"Switch",()=>nexusSwitchAccount(item),"nexus-menu-switch").disabled=nexusAccountBusy;
-    const remove=action(controls,"×",async()=>{try{await nexusAccountVault.remove(item.id);nexusDrawAccountMenu();}catch{alert("Could not remove saved account.");}},"nexus-menu-remove");remove.disabled=nexusAccountBusy;remove.setAttribute("aria-label","Remove "+(item.name||"saved account"));remove.title="Remove saved account";
+    const remove=action(controls,"×",async()=>{try{await nexusWait(nexusAccountVault.remove(item.id),5000,"Saved account storage unavailable.");nexusDrawAccountMenu();}catch{alert("Could not remove saved account.");}},"nexus-menu-remove");remove.disabled=nexusAccountBusy;remove.setAttribute("aria-label","Remove "+(item.name||"saved account"));remove.title="Remove saved account";
   }
-  if(!saved.some(a=>a.id===user.id))action(group,"Save This Account",()=>{nexusCloseAccountMenu();nexusOfferSave(user,true);},"nexus-menu-add").disabled=nexusAccountBusy;
-  action(group,"+ Add Another Account",nexusAddAccount,"nexus-menu-add").disabled=nexusAccountBusy;
-  action(panel,"↪  Log Out",()=>{nexusCloseAccountMenu();logout();},"nexus-menu-logout").disabled=nexusAccountBusy;
+  if(!saved.some(a=>a.id===user.id))action(results,"Save This Account",()=>{nexusCloseAccountMenu();nexusOfferSave(user,true);},"nexus-menu-add").disabled=nexusAccountBusy||nexusLogoutBusy;
 }
 function nexusAccountSwitcher(){const panel=document.getElementById("nexusAccountDropdown"),trigger=document.getElementById("nexusAccountTrigger");if(!panel||!trigger||!currentUser)return;if(!panel.hidden){nexusCloseAccountMenu();return;}panel.hidden=false;trigger.setAttribute("aria-expanded","true");nexusDrawAccountMenu();}
 db.auth.onAuthStateChange((event,session)=>{
-  if(!session?.user)return;
-  nexusAccountVault.sync(session).catch(()=>{});
+  if(!session?.user){if(event==="SIGNED_OUT")nexusLastVaultSession=null;return;}
+  // Repeated SDK sign-in events must not flood the serialized storage queue.
+  const prior=nexusLastVaultSession;
+  if(!nexusLogoutBusy&&(event==="USER_UPDATED"||prior?.user?.id!==session.user.id||prior?.refresh_token!==session.refresh_token)){
+    nexusLastVaultSession=session;
+    setTimeout(()=>{if(!nexusLogoutBusy)nexusAccountVault.sync(session).catch(()=>{if(nexusLastVaultSession===session)nexusLastVaultSession=null;});},0);
+  }
   if(event==="SIGNED_IN"||event==="INITIAL_SESSION")setTimeout(()=>nexusOfferSave(session.user),0);
 });
 function closeMenu() {
@@ -365,15 +393,44 @@ async function resetPassword() {
 // Password recovery is handled by the refined auth form below.
 
 async function logout() {
-  // Keep this browser's push endpoint registered for every Nexus account used on this phone.
+  if(nexusLogoutBusy)return;
+  if(nexusAccountBusy){alert("An account switch is in progress. Please wait or reload the page.");return;}
+  nexusLogoutBusy=true;
+  nexusCloseAccountMenu();
+  const button=document.querySelector('header button[onclick="logout()"]');
+  if(button)button.disabled=true;
+  // Do not let device-only saved-account storage block the actual sign-out.
+  // Keep other saved accounts and push endpoints intact.
   const id=currentUser?.id;
-  let forgetFailed=false;
-  try{if(id)await nexusAccountVault.remove(id);}catch{forgetFailed=true;}
-  const {error}=await db.auth.signOut({scope:"local"});
-  if(error){alert("Could not log out. Please try again.");return;}
-  if(forgetFailed)alert("Logged out. Device storage could not be cleared; clear this site’s browser data if you share this device.");
-  nexusResetSaveChoice();
-  location.reload();
+  let forgetFailed=false,localOnly=false,navigating=false;
+  try{
+    const forget=(async()=>{try{if(id)await nexusWait(nexusAccountVault.remove(id),5000,"Device storage unavailable.");}catch{forgetFailed=true;}})();
+    try{
+      const {error}=await nexusWait(db.auth.signOut({scope:"local"}),12000,"Sign-out timed out.");
+      if(error)throw error;
+    }catch{
+      // A stuck SDK lock or offline server must not trap the user in the dashboard.
+      // Clear only this project's active local session, never other saved accounts.
+      try{
+        for(const key of [NEXUS_AUTH_STORAGE_KEY,NEXUS_AUTH_STORAGE_KEY+"-code-verifier",NEXUS_AUTH_STORAGE_KEY+"-user"])localStorage.removeItem(key);
+        if(localStorage.getItem(NEXUS_AUTH_STORAGE_KEY)!==null)throw new Error("Session storage unavailable.");
+        localOnly=true;
+      }catch{
+        await forget;
+        alert("Could not clear this device's session. Close other Nexus tabs and retry, or clear Nexus site data.");
+        return;
+      }
+    }
+    await forget;
+    nexusResetSaveChoice();
+    // A clean URL opens the public home instead of a previous private deep link.
+    if(localOnly||forgetFailed){
+      let message=localOnly?"Signed out on this browser. Server sign-out could not be confirmed.":"Signed out.";
+      if(forgetFailed)message+=" Saved account storage could not be cleared; clear Nexus site data if you share this device.";
+      alert(message);
+    }
+    navigating=true;location.replace(location.origin+"/");
+  }finally{if(!navigating){nexusLogoutBusy=false;if(button)button.disabled=false;}}
 }
 
 let dashboardReadyForUserId = null;
@@ -1175,10 +1232,11 @@ db.auth.onAuthStateChange((event, session) => {
     dashboardOpeningForUserId = null;
     arenaVisitUser=null;arenaProfileState=null;arenaAvailability.clear();
     nexusPasswordRecovery=false;
-    window.nexusPublicView?.showGuest();
+    // Avoid launching Supabase queries while auth is still notifying subscribers.
+    setTimeout(()=>{if(!currentUser)window.nexusPublicView?.showGuest();},0);
     return;
   }
-  if (!session || nexusAccountBusy) return;
+  if (!session || nexusAccountBusy || nexusLogoutBusy) return;
   const user = session.user;
   if (currentUser?.id !== user.id) { registrationFeedback("", ""); nexusRegistrationDraft = null; }
   if (nexusAiOwner !== user.id) resetNexusAi(user.id);
@@ -1189,7 +1247,7 @@ db.auth.onAuthStateChange((event, session) => {
   sidebarAvatar.textContent=name.charAt(0).toUpperCase();
   const photo=nexusAccountSummary(user).avatar;
   if(/^https:\/\//i.test(photo)){const image=document.createElement("img");image.alt="";image.src=photo;image.onerror=()=>image.remove();sidebarAvatar.append(image);}
-  const accountMenu=document.getElementById("nexusAccountDropdown");if(accountMenu&&!accountMenu.hidden)nexusDrawAccountMenu();
+  const accountMenu=document.getElementById("nexusAccountDropdown");if(accountMenu&&!accountMenu.hidden)setTimeout(()=>nexusDrawAccountMenu(),0);
   if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
     // Run after the auth callback releases Supabase's internal lock.
     setTimeout(() => openDashboard(), 0);

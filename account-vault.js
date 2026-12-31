@@ -8,6 +8,8 @@
   const encoder = new TextEncoder(), decoder = new TextDecoder();
   const DB_NAME = "nexus-account-vault-v2";
   let databasePromise, keyPromise, queue = Promise.resolve();
+  const STORAGE_TIMEOUT=5000;
+  function bounded(promise,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),STORAGE_TIMEOUT);})]).finally(()=>clearTimeout(timer));}
   const request = req => new Promise((resolve,reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -15,16 +17,22 @@
   function database() {
     if (!databasePromise) databasePromise = new Promise((resolve,reject) => {
       const req = indexedDB.open(DB_NAME,1);
+      let settled=false;
+      const fail=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error);};
+      const timer=setTimeout(()=>fail(new Error("Account storage took too long to open.")),STORAGE_TIMEOUT);
       req.onupgradeneeded = () => {
         req.result.createObjectStore("keys");
         req.result.createObjectStore("accounts",{keyPath:"id"});
       };
       req.onsuccess = () => {
-        req.result.onversionchange = () => {req.result.close();databasePromise=null;keyPromise=null;};
-        resolve(req.result);
+        const opened=req.result;
+        if(settled){opened.close();return;}
+        settled=true;clearTimeout(timer);
+        opened.onversionchange = () => {opened.close();databasePromise=null;keyPromise=null;};
+        resolve(opened);
       };
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => reject(new Error("Account storage is unavailable."));
+      req.onerror = () => fail(req.error);
+      req.onblocked = () => fail(new Error("Account storage is unavailable."));
     }).catch(error=>{databasePromise=null;throw error;});
     return databasePromise;
   }
@@ -35,16 +43,19 @@
       tx.onerror=()=>reject(tx.error||new Error("Account storage failed."));
     });
     try {
-      const result = await work(tx.objectStore(name));
-      await done;
+      // Attach handlers to both promises immediately. A browser can fail or suspend
+      // an IndexedDB transaction without ever completing its individual request.
+      let resultPromise;
+      try{resultPromise=Promise.resolve(work(tx.objectStore(name)));}catch(error){resultPromise=Promise.reject(error);}
+      const [result]=await bounded(Promise.all([resultPromise,done]),"Account storage transaction timed out.");
       return result;
-    } catch(error) { await done.catch(()=>{}); throw error; }
+    } catch(error) { try{tx.abort();}catch{} throw error; }
   }
   function encryptionKey() {
     if (!keyPromise) keyPromise = (async()=>{
       const existing = await transaction("keys","readonly",s=>request(s.get("device")));
       if (existing) return existing;
-      const generated = await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+      const generated = await bounded(crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]),"Account encryption unavailable.");
       // Re-read in a write transaction so two first-time tabs cannot replace each other's key.
       return transaction("keys","readwrite",async s=>{
         const key = await request(s.get("device"));
@@ -89,8 +100,8 @@
       if(!exists)return false;
     }
     const key=await encryptionKey(), iv=crypto.getRandomValues(new Uint8Array(12));
-    const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(data.id)},key,
-      encoder.encode(JSON.stringify({refresh_token:session.refresh_token})));
+    const cipher=await bounded(crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(data.id)},key,
+      encoder.encode(JSON.stringify({refresh_token:session.refresh_token}))),"Account encryption unavailable.");
     return transaction("accounts","readwrite",async s=>{
       const rows=await clean(s), own=rows.find(r=>r.id===data.id);
       if(!consent&&!own)return false; // Removing a saved account must win over background refresh.
@@ -105,7 +116,7 @@
     const row=await transaction("accounts","readonly",s=>request(s.get(id)));
     if(!row)return null;
     const key=await encryptionKey();
-    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:row.iv,additionalData:encoder.encode(id)},key,row.cipher);
+    const plain=await bounded(crypto.subtle.decrypt({name:"AES-GCM",iv:row.iv,additionalData:encoder.encode(id)},key,row.cipher),"Account decryption unavailable.");
     const data=JSON.parse(decoder.decode(plain));
     if(typeof data.refresh_token!=="string")throw new Error("Saved session is unavailable.");
     return data;

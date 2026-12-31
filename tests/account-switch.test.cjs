@@ -14,7 +14,7 @@ const database={
  }
 };
 const legacy=new Map([["nexus-saved-accounts-v1","old duplicate display entries"]]);
-const context=vm.createContext({window:{},indexedDB:{open:()=>{const req={};setImmediate(()=>{req.result=database;if(!stores.size)req.onupgradeneeded();req.onsuccess();});return req;}},crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,localStorage:{removeItem:k=>legacy.delete(k)},Date,JSON});
+const context=vm.createContext({window:{},indexedDB:{open:()=>{const req={};setImmediate(()=>{req.result=database;if(!stores.size)req.onupgradeneeded();req.onsuccess();});return req;}},crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,localStorage:{removeItem:k=>legacy.delete(k)},Date,JSON,setTimeout,clearTimeout});
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../account-vault.js"),"utf8"),context);
 const vault=context.window.NexusAccountVault;
 const user=(id,email)=>({id,email,user_metadata:{name:id}});
