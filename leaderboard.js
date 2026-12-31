@@ -1,6 +1,14 @@
 /* Nexus Esports season leaderboard; uses the existing Supabase client and secure aggregate RPC. */
 let seasonLeaderboardLoaded = false;
 let seasonLeaderboardBusy = false;
+let seasonLeaderboardRefreshTimer = null;
+function startSeasonLeaderboardAutoRefresh(){
+  if(seasonLeaderboardRefreshTimer)return;
+  seasonLeaderboardRefreshTimer=setInterval(()=>{
+    const active=document.querySelector("#dashboard .page:not(.hidden)")?.id;
+    if(active==="leaderboard"&&document.visibilityState==="visible"&&!seasonLeaderboardBusy)loadSeasonLeaderboard();
+  },15000);
+}
 function seasonNode(tag, text, parent, className) {
   const node=document.createElement(tag);
   if(text!==undefined && text!==null) node.textContent=String(text);
@@ -10,6 +18,7 @@ function seasonNode(tag, text, parent, className) {
 }
 function formatSeasonNumber(value){return Number(value||0).toLocaleString("en-PK");}
 async function loadSeasonLeaderboard(){
+  startSeasonLeaderboardAutoRefresh();
   const select=document.getElementById("seasonSelect");
   const rows=document.getElementById("seasonLeaderboardRows");
   const podium=document.getElementById("seasonPodium");
